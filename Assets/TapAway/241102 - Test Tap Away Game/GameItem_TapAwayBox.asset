@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 065068f5b754b204f94cde8e4170217a, type: 3}
+  m_Name: GameItem_TapAwayBox
+  m_EditorClassIdentifier: 
+  Name: 
+  Types: []
+  Prefab: {fileID: 9064347150894824218, guid: c0adad8baed27fe4c9d7f73d8ae66712, type: 3}
+  Sprite: {fileID: 0}
+  MaxStack: 1
+  Price: 0
+  Weight: 0
+  InteractTextRule: {fileID: 0}
+  PickableItem: {fileID: 0}
+  DroppableItem: {fileID: 0}
+  UseSource: {fileID: 0}
+  UseTarget: {fileID: 0}
+  Zones: []
