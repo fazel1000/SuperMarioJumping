@@ -1,0 +1,11 @@
+<ui:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" noNamespaceSchemaLocation="../../UIElementsSchema/UIElements.xsd" editor-extension-mode="False">
+    <Style src="project://database/Assets/UI/MainMenu.uss?fileID=7433441132597879392&amp;guid=c5719e8a3c4ff624f93fdc1aa452869f&amp;type=3#MainMenu" />
+    <ui:VisualElement style="flex-grow: 1; align-items: center; justify-content: center; display: flex; padding-top: 0; padding-bottom: 0; margin-bottom: 0; font-size: 60px; -unity-font-definition: url(&quot;project://database/Assets/Fonts/gabriola%20Font%20Download.ttf?fileID=12800000&amp;guid=7d00a82984b76d946962738ac6c9a397&amp;type=3#gabriola Font Download&quot;); -unity-font-style: bold; border-bottom-width: 0; transform-origin: center; flex-shrink: 1; -unity-text-align: upper-left;">
+        <ui:Button text="Play" name="playButton" style="width: 700px; height: 220px; transform-origin: center; translate: 1px 1px; -unity-text-align: middle-center; top: 0; bottom: 20px; padding-bottom: 10px; margin-bottom: 20px; font-size: 55px; color: rgb(255, 253, 164);" />
+        <ui:Button text="Options" name="optionsButton" style="width: 700px; height: 220px; translate: 1px 1px; font-size: 55px; margin-bottom: 20px; color: rgb(255, 255, 203);" />
+        <ui:Button text="Exit" name="exitButton" style="width: 700px; height: 220px; translate: 1px 1px; font-size: 55px; margin-bottom: 40px; color: rgb(254, 255, 245);" />
+        <ui:TextField label="Player Name" placeholder-text="filler text" name="playerNameField" class="TextField" style="width: 600px; height: 60px; font-size: 30px; padding-left: 14px; -unity-background-image-tint-color: rgb(255, 255, 255); border-left-color: rgba(255, 255, 255, 0.2); border-right-color: rgba(255, 255, 255, 0.2); border-top-color: rgba(255, 255, 255, 0.2); border-bottom-color: rgba(255, 255, 255, 0.2); color: rgb(203, 196, 255);" />
+        <ui:TextField label="CountryName" placeholder-text="filler text" name="countryField" class="TextField" style="width: 600px; height: 60px; font-size: 30px; color: rgb(234, 168, 255);" />
+    </ui:VisualElement>
+    <ui:VisualElement name="optionsPanel" style="flex-grow: 1; display: none;" />
+</ui:UXML>

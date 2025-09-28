@@ -176,7 +176,7 @@ MonoBehaviour:
     - rid: 4594694226007294112
       type: {class: GetColorValue, ns: GameCreator.Runtime.Common, asm: GameCreator.Runtime.Core}
       data:
-        m_Value: {r: 1, g: 0, b: 0, a: 1}
+        m_Value: {r: 0.9433962, g: 0.3960484, b: 0.3960484, a: 1}
     - rid: 4594694313010790492
       type: {class: InstructionTransformChangeScale, ns: GameCreator.Runtime.VisualScripting, asm: GameCreator.Runtime.Core}
       data:
@@ -782,7 +782,7 @@ Transform:
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
+  m_ConstrainProportionsScale: 1
   m_Children:
   - {fileID: 4264025633797314833}
   - {fileID: 1607323444065217989}

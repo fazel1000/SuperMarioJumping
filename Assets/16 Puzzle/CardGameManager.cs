@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using TMPro;
 
 public class CardGameManager : MonoBehaviour
 {
@@ -18,6 +19,14 @@ public class CardGameManager : MonoBehaviour
     public GameObject rewardCube;
     [SerializeField] private float rewardRotationDuration = 1f;
 
+    [Header("Timer UI")]
+    public TMP_Text timerText; // برای نمایش زمان
+    private float timer = 0f;
+    private bool timerRunning = false;
+
+    [Header("Leaderboard Reference")]
+    public LeaderboardManager leaderboardManager;
+
     private GameObject firstCard = null;
     private GameObject secondCard = null;
     private bool canClick = true;
@@ -28,7 +37,6 @@ public class CardGameManager : MonoBehaviour
 
     void Start()
     {
-        // پیدا کردن همه کارت‌ها و ذخیره موقعیت اولیه
         GameObject[] cards = GameObject.FindObjectsOfType<GameObject>();
         foreach (GameObject c in cards)
         {
@@ -39,13 +47,21 @@ public class CardGameManager : MonoBehaviour
             }
         }
 
-        // Shuffle کارت‌ها در ابتدای بازی
         ShuffleCardPositions();
+
+        if (timerText != null)
+            timerText.gameObject.SetActive(false);
     }
 
     void Update()
     {
         if (!canClick || gameOver) return;
+
+        if (timerRunning)
+        {
+            timer += Time.deltaTime;
+            UpdateTimerUI();
+        }
 
         if (Input.GetMouseButtonDown(0))
         {
@@ -59,6 +75,13 @@ public class CardGameManager : MonoBehaviour
 
                 CardBehaviour card = clickedCard.GetComponent<CardBehaviour>();
                 if (card == null || card.isFlipped) return;
+
+                if (!timerRunning)
+                {
+                    timerRunning = true;
+                    if (timerText != null)
+                        timerText.gameObject.SetActive(true);
+                }
 
                 StartCoroutine(card.Flip(true));
 
@@ -99,12 +122,22 @@ public class CardGameManager : MonoBehaviour
         secondCard = null;
         canClick = true;
 
-        // پایان بازی
         if (CheckAllMatched())
         {
+            timerRunning = false;
             yield return new WaitForSeconds(1f);
             StartCoroutine(SpinRewardCube());
-            gameOver = true; // کارت‌ها دیگر نچرخند
+            gameOver = true;
+
+            // مخفی کردن تایمر بعد از پایان بازی
+            if (timerText != null)
+                timerText.gameObject.SetActive(false);
+
+            // ثبت رکورد در لیدربورد فقط اگر جزو 50 نفر اول باشد
+            if (leaderboardManager != null)
+            {
+                leaderboardManager.AddScore(MainMenuController.playerName, MainMenuController.playerCountry, timer);
+            }
         }
     }
 
@@ -144,13 +177,22 @@ public class CardGameManager : MonoBehaviour
 
     private void ShuffleCardPositions()
     {
-        // لیست موقت موقعیت‌ها
         List<Vector3> positions = new List<Vector3>(originalPositions);
         foreach (GameObject card in allCards)
         {
             int rand = Random.Range(0, positions.Count);
             card.transform.position = positions[rand];
             positions.RemoveAt(rand);
+        }
+    }
+
+    private void UpdateTimerUI()
+    {
+        if (timerText != null)
+        {
+            int minutes = Mathf.FloorToInt(timer / 60f);
+            int seconds = Mathf.FloorToInt(timer % 60f);
+            timerText.text = string.Format("{0:00}:{1:00}", minutes, seconds);
         }
     }
 }

@@ -1,0 +1,6 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+    <ui:ScrollView class="leader-scroll">
+        <ui:VisualElement name="LeaderboardContainer" class="leaderboard-container"/>
+    </ui:ScrollView>
+</ui:UXML>

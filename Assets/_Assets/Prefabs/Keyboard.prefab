@@ -195,11 +195,9 @@ MonoBehaviour:
           m_StringArgument: S
           m_BoolArgument: 0
         m_CallState: 2
-  cam: {fileID: 0}
   PressButton: {fileID: 8300000, guid: de33d9eee61f9f44d9f8dfa237d5f1bb, type: 3}
   audio: {fileID: 7224172822269772513}
-  pressDepth: 0.05
-  pressTime: 0.2
+  cam: {fileID: 0}
 --- !u!65 &8145115719675350107
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -336,11 +334,9 @@ MonoBehaviour:
           m_StringArgument: X
           m_BoolArgument: 0
         m_CallState: 2
-  cam: {fileID: 0}
   PressButton: {fileID: 8300000, guid: de33d9eee61f9f44d9f8dfa237d5f1bb, type: 3}
   audio: {fileID: 7224172822269772513}
-  pressDepth: 0.05
-  pressTime: 0.2
+  cam: {fileID: 0}
 --- !u!65 &3253455429988096955
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -477,11 +473,9 @@ MonoBehaviour:
           m_StringArgument: Q
           m_BoolArgument: 0
         m_CallState: 2
-  cam: {fileID: 0}
   PressButton: {fileID: 8300000, guid: de33d9eee61f9f44d9f8dfa237d5f1bb, type: 3}
   audio: {fileID: 7224172822269772513}
-  pressDepth: 0.05
-  pressTime: 0.2
+  cam: {fileID: 0}
 --- !u!65 &7420156103281481832
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -618,11 +612,9 @@ MonoBehaviour:
           m_StringArgument: Q
           m_BoolArgument: 0
         m_CallState: 2
-  cam: {fileID: 0}
   PressButton: {fileID: 8300000, guid: de33d9eee61f9f44d9f8dfa237d5f1bb, type: 3}
   audio: {fileID: 7224172822269772513}
-  pressDepth: 0.05
-  pressTime: 0.2
+  cam: {fileID: 0}
 --- !u!65 &1010082665675917108
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -759,11 +751,9 @@ MonoBehaviour:
           m_StringArgument: F
           m_BoolArgument: 0
         m_CallState: 2
-  cam: {fileID: 0}
   PressButton: {fileID: 8300000, guid: de33d9eee61f9f44d9f8dfa237d5f1bb, type: 3}
   audio: {fileID: 7224172822269772513}
-  pressDepth: 0.05
-  pressTime: 0.2
+  cam: {fileID: 0}
 --- !u!65 &5720622029355348960
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -850,17 +840,17 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 
+  m_text: ctgb
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 2a936c6c37e2c8b43b3546092af40230, type: 2}
+  m_sharedMaterial: {fileID: -7316487351394412138, guid: 2a936c6c37e2c8b43b3546092af40230, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
-  m_fontColor: {r: 1, g: 1, b: 1, a: 1}
+    rgba: 4289592822
+  m_fontColor: {r: 0.96587765, g: 0.9924528, b: 0.6797365, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -877,17 +867,17 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 36
-  m_fontSizeBase: 36
+  m_fontSize: 25
+  m_fontSizeBase: 25
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
   m_fontSizeMax: 72
-  m_fontStyle: 0
+  m_fontStyle: 17
   m_HorizontalAlignment: 2
   m_VerticalAlignment: 512
   m_textAlignment: 65535
-  m_characterSpacing: 0
+  m_characterSpacing: 44.81
   m_wordSpacing: 0
   m_lineSpacing: 0
   m_lineSpacingMax: 0
@@ -1036,11 +1026,9 @@ MonoBehaviour:
           m_StringArgument: N
           m_BoolArgument: 0
         m_CallState: 2
-  cam: {fileID: 0}
   PressButton: {fileID: 8300000, guid: de33d9eee61f9f44d9f8dfa237d5f1bb, type: 3}
   audio: {fileID: 7224172822269772513}
-  pressDepth: 0.05
-  pressTime: 0.2
+  cam: {fileID: 0}
 --- !u!65 &844512185001227202
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -1306,11 +1294,9 @@ MonoBehaviour:
           m_StringArgument: W
           m_BoolArgument: 0
         m_CallState: 2
-  cam: {fileID: 0}
   PressButton: {fileID: 8300000, guid: de33d9eee61f9f44d9f8dfa237d5f1bb, type: 3}
   audio: {fileID: 7224172822269772513}
-  pressDepth: 0.05
-  pressTime: 0.2
+  cam: {fileID: 0}
 --- !u!65 &2507816308345844182
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -1549,11 +1535,9 @@ MonoBehaviour:
           m_StringArgument: R
           m_BoolArgument: 0
         m_CallState: 2
-  cam: {fileID: 0}
   PressButton: {fileID: 8300000, guid: de33d9eee61f9f44d9f8dfa237d5f1bb, type: 3}
   audio: {fileID: 7224172822269772513}
-  pressDepth: 0.05
-  pressTime: 0.2
+  cam: {fileID: 0}
 --- !u!65 &5146311267150516621
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -1690,11 +1674,9 @@ MonoBehaviour:
           m_StringArgument: I
           m_BoolArgument: 0
         m_CallState: 2
-  cam: {fileID: 0}
   PressButton: {fileID: 8300000, guid: de33d9eee61f9f44d9f8dfa237d5f1bb, type: 3}
   audio: {fileID: 7224172822269772513}
-  pressDepth: 0.05
-  pressTime: 0.2
+  cam: {fileID: 0}
 --- !u!65 &467463446043618940
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -1831,11 +1813,9 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
-  cam: {fileID: 0}
   PressButton: {fileID: 8300000, guid: de33d9eee61f9f44d9f8dfa237d5f1bb, type: 3}
   audio: {fileID: 7224172822269772513}
-  pressDepth: 0.05
-  pressTime: 0.2
+  cam: {fileID: 0}
 --- !u!65 &7736372641893215569
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -1972,11 +1952,9 @@ MonoBehaviour:
           m_StringArgument: L
           m_BoolArgument: 0
         m_CallState: 2
-  cam: {fileID: 0}
   PressButton: {fileID: 8300000, guid: de33d9eee61f9f44d9f8dfa237d5f1bb, type: 3}
   audio: {fileID: 7224172822269772513}
-  pressDepth: 0.05
-  pressTime: 0.2
+  cam: {fileID: 0}
 --- !u!65 &2792634497749012848
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -2113,11 +2091,9 @@ MonoBehaviour:
           m_StringArgument: Z
           m_BoolArgument: 0
         m_CallState: 2
-  cam: {fileID: 0}
   PressButton: {fileID: 8300000, guid: de33d9eee61f9f44d9f8dfa237d5f1bb, type: 3}
   audio: {fileID: 7224172822269772513}
-  pressDepth: 0.05
-  pressTime: 0.2
+  cam: {fileID: 0}
 --- !u!65 &8925342251153928190
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -2254,11 +2230,9 @@ MonoBehaviour:
           m_StringArgument: H
           m_BoolArgument: 0
         m_CallState: 2
-  cam: {fileID: 0}
   PressButton: {fileID: 8300000, guid: de33d9eee61f9f44d9f8dfa237d5f1bb, type: 3}
   audio: {fileID: 7224172822269772513}
-  pressDepth: 0.05
-  pressTime: 0.2
+  cam: {fileID: 0}
 --- !u!65 &2875397892789135799
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -2395,11 +2369,9 @@ MonoBehaviour:
           m_StringArgument: A
           m_BoolArgument: 0
         m_CallState: 2
-  cam: {fileID: 0}
   PressButton: {fileID: 8300000, guid: de33d9eee61f9f44d9f8dfa237d5f1bb, type: 3}
   audio: {fileID: 7224172822269772513}
-  pressDepth: 0.05
-  pressTime: 0.2
+  cam: {fileID: 0}
 --- !u!65 &4778205216424137486
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -2537,11 +2509,9 @@ MonoBehaviour:
           m_StringArgument: V
           m_BoolArgument: 0
         m_CallState: 2
-  cam: {fileID: 0}
   PressButton: {fileID: 8300000, guid: de33d9eee61f9f44d9f8dfa237d5f1bb, type: 3}
   audio: {fileID: 7224172822269772513}
-  pressDepth: 0.05
-  pressTime: 0.2
+  cam: {fileID: 0}
 --- !u!65 &9183683189551457658
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -2697,11 +2667,9 @@ MonoBehaviour:
           m_StringArgument: U
           m_BoolArgument: 0
         m_CallState: 2
-  cam: {fileID: 0}
   PressButton: {fileID: 8300000, guid: de33d9eee61f9f44d9f8dfa237d5f1bb, type: 3}
   audio: {fileID: 7224172822269772513}
-  pressDepth: 0.05
-  pressTime: 0.2
+  cam: {fileID: 0}
 --- !u!65 &8734339496102494679
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -2838,11 +2806,9 @@ MonoBehaviour:
           m_StringArgument: M
           m_BoolArgument: 0
         m_CallState: 2
-  cam: {fileID: 0}
   PressButton: {fileID: 8300000, guid: de33d9eee61f9f44d9f8dfa237d5f1bb, type: 3}
   audio: {fileID: 7224172822269772513}
-  pressDepth: 0.05
-  pressTime: 0.2
+  cam: {fileID: 0}
 --- !u!65 &7127471162029190992
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -3065,11 +3031,9 @@ MonoBehaviour:
           m_StringArgument: Y
           m_BoolArgument: 0
         m_CallState: 2
-  cam: {fileID: 0}
   PressButton: {fileID: 8300000, guid: de33d9eee61f9f44d9f8dfa237d5f1bb, type: 3}
   audio: {fileID: 7224172822269772513}
-  pressDepth: 0.05
-  pressTime: 0.2
+  cam: {fileID: 0}
 --- !u!65 &642207776537482149
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -3206,11 +3170,9 @@ MonoBehaviour:
           m_StringArgument: K
           m_BoolArgument: 0
         m_CallState: 2
-  cam: {fileID: 0}
   PressButton: {fileID: 8300000, guid: de33d9eee61f9f44d9f8dfa237d5f1bb, type: 3}
   audio: {fileID: 7224172822269772513}
-  pressDepth: 0.05
-  pressTime: 0.2
+  cam: {fileID: 0}
 --- !u!65 &416848033117000759
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -3347,11 +3309,9 @@ MonoBehaviour:
           m_StringArgument: T
           m_BoolArgument: 0
         m_CallState: 2
-  cam: {fileID: 0}
   PressButton: {fileID: 8300000, guid: de33d9eee61f9f44d9f8dfa237d5f1bb, type: 3}
   audio: {fileID: 7224172822269772513}
-  pressDepth: 0.05
-  pressTime: 0.2
+  cam: {fileID: 0}
 --- !u!65 &8604658078691984912
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -3488,11 +3448,9 @@ MonoBehaviour:
           m_StringArgument: G
           m_BoolArgument: 0
         m_CallState: 2
-  cam: {fileID: 0}
   PressButton: {fileID: 8300000, guid: de33d9eee61f9f44d9f8dfa237d5f1bb, type: 3}
   audio: {fileID: 7224172822269772513}
-  pressDepth: 0.05
-  pressTime: 0.2
+  cam: {fileID: 0}
 --- !u!65 &3636843924757680419
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -3629,11 +3587,9 @@ MonoBehaviour:
           m_StringArgument: C
           m_BoolArgument: 0
         m_CallState: 2
-  cam: {fileID: 0}
   PressButton: {fileID: 8300000, guid: de33d9eee61f9f44d9f8dfa237d5f1bb, type: 3}
   audio: {fileID: 7224172822269772513}
-  pressDepth: 0.05
-  pressTime: 0.2
+  cam: {fileID: 0}
 --- !u!65 &962045165623546220
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -3803,11 +3759,9 @@ MonoBehaviour:
           m_StringArgument: J
           m_BoolArgument: 0
         m_CallState: 2
-  cam: {fileID: 0}
   PressButton: {fileID: 8300000, guid: de33d9eee61f9f44d9f8dfa237d5f1bb, type: 3}
   audio: {fileID: 7224172822269772513}
-  pressDepth: 0.05
-  pressTime: 0.2
+  cam: {fileID: 0}
 --- !u!65 &7800414819589500747
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -3944,11 +3898,9 @@ MonoBehaviour:
           m_StringArgument: E
           m_BoolArgument: 0
         m_CallState: 2
-  cam: {fileID: 0}
   PressButton: {fileID: 8300000, guid: de33d9eee61f9f44d9f8dfa237d5f1bb, type: 3}
   audio: {fileID: 7224172822269772513}
-  pressDepth: 0.05
-  pressTime: 0.2
+  cam: {fileID: 0}
 --- !u!65 &1944683188126201518
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -4085,11 +4037,9 @@ MonoBehaviour:
           m_StringArgument: D
           m_BoolArgument: 0
         m_CallState: 2
-  cam: {fileID: 0}
   PressButton: {fileID: 8300000, guid: de33d9eee61f9f44d9f8dfa237d5f1bb, type: 3}
   audio: {fileID: 7224172822269772513}
-  pressDepth: 0.05
-  pressTime: 0.2
+  cam: {fileID: 0}
 --- !u!65 &6874400333031100714
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -4226,11 +4176,9 @@ MonoBehaviour:
           m_StringArgument: B
           m_BoolArgument: 0
         m_CallState: 2
-  cam: {fileID: 0}
   PressButton: {fileID: 8300000, guid: de33d9eee61f9f44d9f8dfa237d5f1bb, type: 3}
   audio: {fileID: 7224172822269772513}
-  pressDepth: 0.05
-  pressTime: 0.2
+  cam: {fileID: 0}
 --- !u!65 &5872534087899931134
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -4367,11 +4315,9 @@ MonoBehaviour:
           m_StringArgument: P
           m_BoolArgument: 0
         m_CallState: 2
-  cam: {fileID: 0}
   PressButton: {fileID: 8300000, guid: de33d9eee61f9f44d9f8dfa237d5f1bb, type: 3}
   audio: {fileID: 7224172822269772513}
-  pressDepth: 0.05
-  pressTime: 0.2
+  cam: {fileID: 0}
 --- !u!65 &2070006072958009282
 BoxCollider:
   m_ObjectHideFlags: 0

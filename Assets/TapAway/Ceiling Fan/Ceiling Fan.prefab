@@ -9,7 +9,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3149839208990156526}
-  - component: {fileID: 4741464638494483688}
   m_Layer: 0
   m_Name: Ceiling Fan
   m_TagString: Untagged
@@ -33,30 +32,6 @@ Transform:
   - {fileID: 437100402991447950}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &4741464638494483688
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7941172645614337515}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 89ab578add16a2547acbde103344cf2d, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  minSpeed: 50
-  maxSpeed: 200
-  acceleration: 2
-  wobbleAmount: 1
-  wobbleSpeed: 20
-  speedCurve:
-    serializedVersion: 2
-    m_Curve: []
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
-  curveTimeScale: 1
 --- !u!1001 &115508083098212453
 PrefabInstance:
   m_ObjectHideFlags: 0

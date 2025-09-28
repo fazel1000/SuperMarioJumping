@@ -1,5 +1,6 @@
 using UnityEngine;
 using System.Collections;
+using TMPro;
 
 public class RadioController : MonoBehaviour
 {
@@ -7,8 +8,8 @@ public class RadioController : MonoBehaviour
     public Transform powerButton;        
     public Light radioLight;             
     public AudioSource audioSource;      
-    public AudioClip staticNoise;        // صدای خش خش
-    public AudioClip[] songs;            // لیست آهنگ‌ها
+    public AudioClip staticNoise;        
+    public AudioClip[] songs;            
     private bool isOn = false;
     private Vector3 powerButtonStartPos; 
     private Vector3 powerButtonPressedPos;
@@ -24,8 +25,19 @@ public class RadioController : MonoBehaviour
     private Quaternion songKnobStartRot;
 
     [Header("Animation Speeds")]
-    public float powerButtonSpeed = 0.3f; // دکمه پاور کندتر
-    public float knobSpeed = 0.2f;        // سرعت برای ولوم و آهنگ
+    public float powerButtonSpeed = 0.3f; 
+    public float knobSpeed = 0.2f;        
+
+    [Header("First Power On Message")]
+    public TextMeshProUGUI textUI;      
+    [TextArea] public string fullText;  
+    public float typingSpeed = 0.05f;   
+    public AudioClip typingSound;       
+    public AudioSource uiAudioSource;   
+    public float messageDuration = 3f;  // مدت زمان نگه داشتن متن قبل از Fade Out
+    public float fadeTime = 1.5f;       // مدت زمان Fade Out
+
+    private bool hasShownMessage = false;
 
     void Start()
     {
@@ -39,6 +51,8 @@ public class RadioController : MonoBehaviour
 
         if (volumeKnob != null) volumeKnobStartRot = volumeKnob.localRotation;
         if (songKnob != null) songKnobStartRot = songKnob.localRotation;
+
+        if (textUI != null) textUI.text = ""; 
     }
 
     void Update()
@@ -79,6 +93,12 @@ public class RadioController : MonoBehaviour
             audioSource.clip = staticNoise;
             audioSource.loop = true;
             audioSource.Play();
+
+            if (!hasShownMessage && textUI != null)
+            {
+                hasShownMessage = true;
+                StartCoroutine(TypeTextAndFade());
+            }
         }
         else
         {
@@ -95,7 +115,7 @@ public class RadioController : MonoBehaviour
         if (!isOn) return;
 
         volumeState = (volumeState + 1) % 3;
-        Quaternion targetRot = volumeKnob.localRotation * Quaternion.Euler(0, 0, 50f); // زاویه 50 درجه
+        Quaternion targetRot = volumeKnob.localRotation * Quaternion.Euler(0, 0, 50f); 
         StartCoroutine(AnimateRotation(volumeKnob, targetRot, knobSpeed));
 
         switch (volumeState)
@@ -114,7 +134,6 @@ public class RadioController : MonoBehaviour
         Quaternion targetRot = Quaternion.Euler(0, 0, songKnobRotation) * songKnobStartRot;
         StartCoroutine(AnimateRotation(songKnob, targetRot, knobSpeed));
 
-        // وقتی آهنگ شروع میشه صدای خش خش قطع بشه
         int randIndex = Random.Range(0, songs.Length);
         audioSource.loop = false;
         audioSource.clip = songs[randIndex];
@@ -149,5 +168,52 @@ public class RadioController : MonoBehaviour
         }
 
         knob.localRotation = targetRot;
+    }
+
+    // ✨ افکت تایپی + صدای تایپ + Fade Out
+    IEnumerator TypeTextAndFade()
+    {
+        textUI.text = "";
+        Color originalColor = textUI.color;
+        originalColor.a = 1f;
+        textUI.color = originalColor;
+
+        // شروع صدای تایپ
+        if (typingSound != null && uiAudioSource != null)
+        {
+            uiAudioSource.clip = typingSound;
+            uiAudioSource.loop = true;
+            uiAudioSource.Play();
+        }
+
+        // تایپ متن
+        foreach (char c in fullText)
+        {
+            textUI.text += c;
+            yield return new WaitForSeconds(typingSpeed);
+        }
+
+        // قطع صدای تایپ
+        if (uiAudioSource != null)
+        {
+            uiAudioSource.Stop();
+            uiAudioSource.loop = false;
+        }
+
+        // صبر قبل از Fade Out
+        yield return new WaitForSeconds(messageDuration);
+
+        // Fade Out
+        float elapsed = 0f;
+        while (elapsed < fadeTime)
+        {
+            elapsed += Time.deltaTime;
+            float alpha = Mathf.Lerp(1f, 0f, elapsed / fadeTime);
+            textUI.color = new Color(originalColor.r, originalColor.g, originalColor.b, alpha);
+            yield return null;
+        }
+
+        textUI.text = "";
+        textUI.color = originalColor; // برای بار بعد رنگ اولیه بازگردد
     }
 }
