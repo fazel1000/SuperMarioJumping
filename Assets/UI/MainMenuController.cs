@@ -37,7 +37,7 @@ public class MainMenuController : MonoBehaviour
         UnityEngine.Cursor.visible = true;
         UnityEngine.Cursor.lockState = CursorLockMode.None;
 
-        // مقداردهی اولیه نام و کشور پلیر با رشته خالی تا موقع شروع بازی هیچ متنی نباشد
+        // مقداردهی اولیه نام و کشور پلیر
         playerName = "";
         playerCountry = "";
     }
@@ -80,7 +80,6 @@ public class MainMenuController : MonoBehaviour
         UnityEngine.Cursor.lockState = CursorLockMode.Locked;
 
         isGameStarted = true;
-
         playButton.text = "Resume";
     }
 

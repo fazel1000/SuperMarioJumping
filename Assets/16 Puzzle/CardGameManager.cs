@@ -20,7 +20,7 @@ public class CardGameManager : MonoBehaviour
     [SerializeField] private float rewardRotationDuration = 1f;
 
     [Header("Timer UI")]
-    public TMP_Text timerText; // برای نمایش زمان
+    public TMP_Text timerText;
     private float timer = 0f;
     private bool timerRunning = false;
 
@@ -129,12 +129,13 @@ public class CardGameManager : MonoBehaviour
             StartCoroutine(SpinRewardCube());
             gameOver = true;
 
-            // مخفی کردن تایمر بعد از پایان بازی
             if (timerText != null)
                 timerText.gameObject.SetActive(false);
 
-            // ثبت رکورد در لیدربورد فقط اگر جزو 50 نفر اول باشد
-            if (leaderboardManager != null)
+            // ثبت رکورد فقط اگر نام و کشور پر شده باشد
+            if (leaderboardManager != null &&
+                !string.IsNullOrEmpty(MainMenuController.playerName) &&
+                !string.IsNullOrEmpty(MainMenuController.playerCountry))
             {
                 leaderboardManager.AddScore(MainMenuController.playerName, MainMenuController.playerCountry, timer);
             }

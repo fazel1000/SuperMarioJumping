@@ -1,14 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
-using System.IO;
+using Firebase.Firestore;
 using System.Linq;
-
-[System.Serializable]
-public class LeaderboardData
-{
-    public List<LeaderboardEntryData> entries = new List<LeaderboardEntryData>();
-}
 
 [System.Serializable]
 public class LeaderboardEntryData
@@ -21,9 +15,7 @@ public class LeaderboardEntryData
 public class LeaderboardManager : MonoBehaviour
 {
     [Header("UI")]
-    [Tooltip("Assign the UIDocument of the Canvas where leaderboard should appear.")]
     [SerializeField] private UIDocument uiDocument;
-    [SerializeField] private Canvas targetCanvas;
     [SerializeField] private VisualTreeAsset leaderboardEntryTemplate;
     private VisualElement leaderboardContainer;
 
@@ -31,79 +23,80 @@ public class LeaderboardManager : MonoBehaviour
     [SerializeField] private int maxEntries = 50;
 
     private List<LeaderboardEntryData> entryDataList = new List<LeaderboardEntryData>();
-    private string savePath;
+    private FirebaseFirestore firestore;
 
     private void Awake()
     {
-        if (uiDocument == null)
-        {
-            Debug.LogError("UIDocument not assigned in LeaderboardManager!");
-            return;
-        }
-
+        if (uiDocument == null) return;
         var root = uiDocument.rootVisualElement;
         leaderboardContainer = root.Q<VisualElement>("LeaderboardContainer");
 
-        if (leaderboardContainer == null)
-            Debug.LogWarning("LeaderboardContainer not found! نام آن باید دقیقاً 'LeaderboardContainer' باشد و در UXML تعریف شود.");
-        else
-            leaderboardContainer.visible = true;
-
-        savePath = Path.Combine(Application.persistentDataPath, "leaderboard.json");
+        firestore = FirebaseFirestore.DefaultInstance;
 
         LoadLeaderboardData();
-        RefreshUI();
     }
 
-    public bool AddScore(string playerName, string playerCountry, float time)
+    public void LoadLeaderboardData()
     {
-        if (leaderboardContainer == null)
-        {
-            Debug.LogWarning("LeaderboardContainer is null, cannot add score!");
-            return false;
-        }
+        var future = firestore.Collection("leaderboard")
+                              .OrderBy("time")
+                              .Limit(maxEntries)
+                              .GetSnapshotAsync();
 
-        entryDataList.Add(new LeaderboardEntryData
+        future.ContinueWith(task =>
+        {
+            if (task.IsCompleted)
+            {
+                var snapshot = task.Result;
+                entryDataList.Clear();
+                foreach (var doc in snapshot.Documents)
+                {
+                    var data = doc.ConvertTo<LeaderboardEntryData>();
+                    if (!string.IsNullOrEmpty(data.playerName) && !string.IsNullOrEmpty(data.playerCountry))
+                        entryDataList.Add(data);
+                }
+                RefreshUI();
+            }
+
+            // Release explicit
+            task.Dispose();
+        });
+    }
+
+    public void AddScore(string playerName, string playerCountry, float time)
+    {
+        if (string.IsNullOrEmpty(playerName) || string.IsNullOrEmpty(playerCountry)) return;
+
+        var data = new LeaderboardEntryData
         {
             playerName = playerName,
             playerCountry = playerCountry,
             time = time
-        });
+        };
 
-        // مرتب‌سازی بر اساس زمان
-        entryDataList = entryDataList.OrderBy(e => e.time).ToList();
-
-        // محدود کردن تعداد رکوردها به maxEntries
-        if (entryDataList.Count > maxEntries)
-        {
-            entryDataList = entryDataList.Take(maxEntries).ToList();
-        }
-
-        SaveLeaderboardData();
+        entryDataList.Add(data);
+        entryDataList = entryDataList.OrderBy(e => e.time).Take(maxEntries).ToList();
         RefreshUI();
 
-        bool isTop = entryDataList.Any(e => e.playerName == playerName && e.playerCountry == playerCountry && Mathf.Approximately(e.time, time));
-        return isTop;
+        var future = firestore.Collection("leaderboard").AddAsync(data);
+        future.ContinueWith(task =>
+        {
+            // Release explicit
+            task.Dispose();
+        });
     }
 
     private void RefreshUI()
     {
-        if (leaderboardContainer != null)
-            leaderboardContainer.Clear();
+        if (leaderboardContainer == null) return;
+        leaderboardContainer.Clear();
 
-        // فقط حداکثر maxEntries رکورد را نمایش بده
         foreach (var entry in entryDataList.Take(maxEntries))
         {
-            VisualElement entryElement = leaderboardEntryTemplate.CloneTree();
-
-            var nameLabel = entryElement.Q<Label>("PlayerName");
-            var countryLabel = entryElement.Q<Label>("PlayerCountry");
-            var timeLabel = entryElement.Q<Label>("PlayerTime");
-
-            if (nameLabel != null) { nameLabel.text = entry.playerName; nameLabel.style.color = Color.white; }
-            if (countryLabel != null) { countryLabel.text = entry.playerCountry; countryLabel.style.color = Color.white; }
-            if (timeLabel != null) { timeLabel.text = FormatTime(entry.time); timeLabel.style.color = Color.white; }
-
+            var entryElement = leaderboardEntryTemplate.CloneTree();
+            entryElement.Q<Label>("PlayerName").text = entry.playerName;
+            entryElement.Q<Label>("PlayerCountry").text = entry.playerCountry;
+            entryElement.Q<Label>("PlayerTime").text = FormatTime(entry.time);
             leaderboardContainer.Add(entryElement);
         }
     }
@@ -112,22 +105,6 @@ public class LeaderboardManager : MonoBehaviour
     {
         int minutes = Mathf.FloorToInt(time / 60f);
         int seconds = Mathf.FloorToInt(time % 60f);
-        return string.Format("{0:00}:{1:00}", minutes, seconds);
-    }
-
-    private void SaveLeaderboardData()
-    {
-        LeaderboardData data = new LeaderboardData { entries = entryDataList };
-        File.WriteAllText(savePath, JsonUtility.ToJson(data));
-    }
-
-    private void LoadLeaderboardData()
-    {
-        if (!File.Exists(savePath)) return;
-        string content = File.ReadAllText(savePath);
-        LeaderboardData data = JsonUtility.FromJson<LeaderboardData>(content);
-        entryDataList.Clear();
-        if (data != null && data.entries != null)
-            entryDataList.AddRange(data.entries.OrderBy(e => e.time).Take(maxEntries));
+        return $"{minutes:00}:{seconds:00}";
     }
 }

@@ -4740,7 +4740,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   uiDocument: {fileID: 780173302}
-  targetCanvas: {fileID: 0}
   leaderboardEntryTemplate: {fileID: 9197481963319205126, guid: 7f9f29eca7de6584bb16fdc08f4c65f8, type: 3}
   maxEntries: 10
 --- !u!4 &798129133 stripped
@@ -6759,9 +6758,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents:
     - {fileID: 5671912498951499287, guid: e211680d54bd8e247a71ba6e9557c6d4, type: 3}
+    - {fileID: 7405348090005674704, guid: e211680d54bd8e247a71ba6e9557c6d4, type: 3}
+    - {fileID: 565778244473175701, guid: e211680d54bd8e247a71ba6e9557c6d4, type: 3}
     m_RemovedGameObjects:
-    - {fileID: 7988008034918050785, guid: e211680d54bd8e247a71ba6e9557c6d4, type: 3}
     - {fileID: 4913637836224608145, guid: e211680d54bd8e247a71ba6e9557c6d4, type: 3}
+    - {fileID: 7988008034918050785, guid: e211680d54bd8e247a71ba6e9557c6d4, type: 3}
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: e211680d54bd8e247a71ba6e9557c6d4, type: 3}
@@ -7459,18 +7460,6 @@ PrefabInstance:
       propertyPath: m_Name
       value: Door Frame
       objectReference: {fileID: 0}
-    - target: {fileID: 599368059044230558, guid: 1aa99182660bc324393d019b649d3776, type: 3}
-      propertyPath: m_IsActive
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 2329104031527614265, guid: 1aa99182660bc324393d019b649d3776, type: 3}
-      propertyPath: m_IsActive
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 4274584235820291820, guid: 1aa99182660bc324393d019b649d3776, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value: 
-      objectReference: {fileID: 2100000, guid: 023c78f7333120346b92103eba45eff2, type: 2}
     - target: {fileID: 7538379215311540401, guid: 1aa99182660bc324393d019b649d3776, type: 3}
       propertyPath: m_LocalPosition.x
       value: -0.47371006
