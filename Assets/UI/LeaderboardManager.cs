@@ -1,8 +1,10 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
-using Firebase.Firestore;
 using System.Linq;
+using System.Text;
+using UnityEngine.Networking;
 
 [System.Serializable]
 public class LeaderboardEntryData
@@ -10,6 +12,12 @@ public class LeaderboardEntryData
     public string playerName;
     public string playerCountry;
     public float time;
+}
+
+[System.Serializable]
+public class FirebaseLeaderboardWrapper
+{
+    public List<LeaderboardEntryData> entries = new List<LeaderboardEntryData>();
 }
 
 public class LeaderboardManager : MonoBehaviour
@@ -20,78 +28,113 @@ public class LeaderboardManager : MonoBehaviour
     private VisualElement leaderboardContainer;
 
     [Header("Settings")]
-    [SerializeField] private int maxEntries = 50;
+    [SerializeField] private int maxEntries = 10;
+
+    private string firebaseDatabaseUrl = "https://fazelshrek-default-rtdb.firebaseio.com";
 
     private List<LeaderboardEntryData> entryDataList = new List<LeaderboardEntryData>();
-    private FirebaseFirestore firestore;
 
-    private void Awake()
+    private void Start()
     {
         if (uiDocument == null) return;
         var root = uiDocument.rootVisualElement;
         leaderboardContainer = root.Q<VisualElement>("LeaderboardContainer");
-
-        firestore = FirebaseFirestore.DefaultInstance;
-
-        LoadLeaderboardData();
-    }
-
-    public void LoadLeaderboardData()
-    {
-        var future = firestore.Collection("leaderboard")
-                              .OrderBy("time")
-                              .Limit(maxEntries)
-                              .GetSnapshotAsync();
-
-        future.ContinueWith(task =>
-        {
-            if (task.IsCompleted)
-            {
-                var snapshot = task.Result;
-                entryDataList.Clear();
-                foreach (var doc in snapshot.Documents)
-                {
-                    var data = doc.ConvertTo<LeaderboardEntryData>();
-                    if (!string.IsNullOrEmpty(data.playerName) && !string.IsNullOrEmpty(data.playerCountry))
-                        entryDataList.Add(data);
-                }
-                RefreshUI();
-            }
-
-            // Release explicit
-            task.Dispose();
-        });
+        StartCoroutine(LoadLeaderboardData());
     }
 
     public void AddScore(string playerName, string playerCountry, float time)
     {
         if (string.IsNullOrEmpty(playerName) || string.IsNullOrEmpty(playerCountry)) return;
-
         var data = new LeaderboardEntryData
         {
             playerName = playerName,
             playerCountry = playerCountry,
             time = time
         };
+        StartCoroutine(PostScoreToFirebase(data));
+    }
 
-        entryDataList.Add(data);
-        entryDataList = entryDataList.OrderBy(e => e.time).Take(maxEntries).ToList();
-        RefreshUI();
+    private IEnumerator PostScoreToFirebase(LeaderboardEntryData data)
+    {
+        string jsonData = JsonUtility.ToJson(data);
+        string url = $"{firebaseDatabaseUrl}/leaderboard.json";
+        UnityWebRequest request = new UnityWebRequest(url, "POST");
+        byte[] bodyRaw = Encoding.UTF8.GetBytes(jsonData);
+        request.uploadHandler = new UploadHandlerRaw(bodyRaw);
+        request.downloadHandler = new DownloadHandlerBuffer();
+        request.SetRequestHeader("Content-Type", "application/json");
+        yield return request.SendWebRequest();
 
-        var future = firestore.Collection("leaderboard").AddAsync(data);
-        future.ContinueWith(task =>
+        if (request.result == UnityWebRequest.Result.Success)
         {
-            // Release explicit
-            task.Dispose();
-        });
+            StartCoroutine(LoadLeaderboardData());
+        }
+        else
+        {
+            Debug.LogWarning("PostScoreToFirebase failed: " + request.error);
+        }
+    }
+
+    public IEnumerator LoadLeaderboardData()
+    {
+        string url = $"{firebaseDatabaseUrl}/leaderboard.json";
+        UnityWebRequest request = UnityWebRequest.Get(url);
+        yield return request.SendWebRequest();
+
+        string json = request.downloadHandler.text;
+        Debug.Log("Firebase Raw JSON: " + json);
+
+        entryDataList.Clear();
+
+        if (request.result != UnityWebRequest.Result.Success || string.IsNullOrEmpty(json) || json == "null")
+        {
+            Debug.LogWarning("Leaderboard empty or not available.");
+            RefreshUI();
+            yield break;
+        }
+
+        // تبدیل json به دیکشنری ساده بدون MiniJSON
+        var dict = SimpleJsonDictionary(json);
+        foreach (var entry in dict)
+        {
+            var entryJson = entry.Value;
+            LeaderboardEntryData entryData = JsonUtility.FromJson<LeaderboardEntryData>(entryJson);
+            if (!string.IsNullOrEmpty(entryData.playerName) && !string.IsNullOrEmpty(entryData.playerCountry))
+                entryDataList.Add(entryData);
+        }
+
+        entryDataList = entryDataList.OrderBy(e => e.time).Take(maxEntries).ToList();
+        Debug.Log($"Total loaded entries: {entryDataList.Count}");
+        RefreshUI();
+    }
+
+    // تبدیل JSON به دیکشنری key/value ساده (هر رکورد leaderboard یک شیء است)
+    private Dictionary<string, string> SimpleJsonDictionary(string json)
+    {
+        var dict = new Dictionary<string, string>();
+        // فقط حالت {"id":{"playerName":"...","playerCountry":"...","time":...}, ...}
+        int depth = 0;
+        int keyStart = -1, keyEnd = -1, objStart = -1, objEnd = -1;
+        string key = "";
+        for (int i = 0; i < json.Length; i++)
+        {
+            if (json[i] == '{') { depth++; if (depth == 2) objStart = i; }
+            if (json[i] == '}') { if (depth == 2) { objEnd = i; if (key != "" && objStart != -1) dict[key] = json.Substring(objStart, objEnd - objStart + 1); key = ""; objStart = -1; objEnd = -1; } depth--; }
+            if (depth == 1 && json[i] == '"') { keyStart = i + 1; keyEnd = json.IndexOf('"', keyStart); key = json.Substring(keyStart, keyEnd - keyStart); i = keyEnd; }
+        }
+        return dict;
     }
 
     private void RefreshUI()
     {
-        if (leaderboardContainer == null) return;
+        if (leaderboardContainer == null)
+        {
+            Debug.LogError("Leaderboard container not found!");
+            return;
+        }
         leaderboardContainer.Clear();
 
-        foreach (var entry in entryDataList.Take(maxEntries))
+        foreach (var entry in entryDataList)
         {
             var entryElement = leaderboardEntryTemplate.CloneTree();
             entryElement.Q<Label>("PlayerName").text = entry.playerName;
@@ -99,6 +142,7 @@ public class LeaderboardManager : MonoBehaviour
             entryElement.Q<Label>("PlayerTime").text = FormatTime(entry.time);
             leaderboardContainer.Add(entryElement);
         }
+        Debug.Log("Leaderboard UI refreshed!");
     }
 
     private string FormatTime(float time)
