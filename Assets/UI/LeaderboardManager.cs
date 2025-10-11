@@ -3,22 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
 using System.Linq;
-using System.Text;
-using UnityEngine.Networking;
-
-[System.Serializable]
-public class LeaderboardEntryData
-{
-    public string playerName;
-    public string playerCountry;
-    public float time;
-}
-
-[System.Serializable]
-public class FirebaseLeaderboardWrapper
-{
-    public List<LeaderboardEntryData> entries = new List<LeaderboardEntryData>();
-}
+using Game.Leaderboard;
 
 public class LeaderboardManager : MonoBehaviour
 {
@@ -30,99 +15,90 @@ public class LeaderboardManager : MonoBehaviour
     [Header("Settings")]
     [SerializeField] private int maxEntries = 10;
 
-    private string firebaseDatabaseUrl = "https://fazelshrek-default-rtdb.firebaseio.com";
+    [Header("Proxy Client")]
+    [SerializeField] private LeaderboardProxyClient proxyClient;
 
     private List<LeaderboardEntryData> entryDataList = new List<LeaderboardEntryData>();
 
     private void Start()
     {
-        if (uiDocument == null) return;
+        if (uiDocument == null)
+        {
+            Debug.LogError("LeaderboardManager: UIDocument not assigned");
+            return;
+        }
+
         var root = uiDocument.rootVisualElement;
+
+        // اگر LeaderboardContainer پیدا نشد، از ScrollView استفاده کن و سپس VisualElement مورد نظر را از داخل آن پیدا کن
         leaderboardContainer = root.Q<VisualElement>("LeaderboardContainer");
-        StartCoroutine(LoadLeaderboardData());
-    }
-
-    public void AddScore(string playerName, string playerCountry, float time)
-    {
-        if (string.IsNullOrEmpty(playerName) || string.IsNullOrEmpty(playerCountry)) return;
-        var data = new LeaderboardEntryData
+        if (leaderboardContainer == null)
         {
-            playerName = playerName,
-            playerCountry = playerCountry,
-            time = time
-        };
-        StartCoroutine(PostScoreToFirebase(data));
-    }
-
-    private IEnumerator PostScoreToFirebase(LeaderboardEntryData data)
-    {
-        string jsonData = JsonUtility.ToJson(data);
-        string url = $"{firebaseDatabaseUrl}/leaderboard.json";
-        UnityWebRequest request = new UnityWebRequest(url, "POST");
-        byte[] bodyRaw = Encoding.UTF8.GetBytes(jsonData);
-        request.uploadHandler = new UploadHandlerRaw(bodyRaw);
-        request.downloadHandler = new DownloadHandlerBuffer();
-        request.SetRequestHeader("Content-Type", "application/json");
-        yield return request.SendWebRequest();
-
-        if (request.result == UnityWebRequest.Result.Success)
-        {
-            StartCoroutine(LoadLeaderboardData());
+            var scroll = root.Q<ScrollView>();
+            if (scroll != null)
+            {
+                leaderboardContainer = scroll.Q<VisualElement>("LeaderboardContainer");
+            }
         }
+
+        if (leaderboardContainer == null)
+        {
+            Debug.LogError("LeaderboardManager: LeaderboardContainer not found in UXML");
+        }
+
+        // Try to auto-assign proxyClient if not assigned in Inspector
+        if (proxyClient == null)
+        {
+            proxyClient = GetComponent<LeaderboardProxyClient>();
+            if (proxyClient == null)
+                proxyClient = FindObjectOfType<LeaderboardProxyClient>();
+        }
+
+        if (proxyClient == null)
+            Debug.LogWarning("LeaderboardManager: Proxy client not assigned; leaderboard will not fetch remote data");
         else
-        {
-            Debug.LogWarning("PostScoreToFirebase failed: " + request.error);
-        }
+            StartCoroutine(RefreshFromProxy());
     }
 
-    public IEnumerator LoadLeaderboardData()
+    public void SubmitScore(string playerName, string playerCountry, float time)
     {
-        string url = $"{firebaseDatabaseUrl}/leaderboard.json";
-        UnityWebRequest request = UnityWebRequest.Get(url);
-        yield return request.SendWebRequest();
+        if (proxyClient == null) return;
+        if (string.IsNullOrEmpty(playerName) || string.IsNullOrEmpty(playerCountry)) return;
 
-        string json = request.downloadHandler.text;
-        Debug.Log("Firebase Raw JSON: " + json);
+        StartCoroutine(proxyClient.SubmitScore(playerName, playerCountry, time, (ok, resp) =>
+        {
+            if (ok)
+            {
+                StartCoroutine(RefreshFromProxy());
+            }
+            else
+            {
+                Debug.LogWarning("SubmitScore failed: " + resp);
+            }
+        }));
+    }
+
+    public IEnumerator RefreshFromProxy()
+    {
+        if (proxyClient == null) yield break;
+
+        bool completed = false;
+        LeaderboardEntryData[] results = null;
+
+        yield return proxyClient.GetTopScores(maxEntries, (ok, entries) =>
+        {
+            if (ok) results = entries;
+            completed = true;
+        });
+
+        while (!completed) yield return null;
 
         entryDataList.Clear();
-
-        if (request.result != UnityWebRequest.Result.Success || string.IsNullOrEmpty(json) || json == "null")
-        {
-            Debug.LogWarning("Leaderboard empty or not available.");
-            RefreshUI();
-            yield break;
-        }
-
-        // تبدیل json به دیکشنری ساده بدون MiniJSON
-        var dict = SimpleJsonDictionary(json);
-        foreach (var entry in dict)
-        {
-            var entryJson = entry.Value;
-            LeaderboardEntryData entryData = JsonUtility.FromJson<LeaderboardEntryData>(entryJson);
-            if (!string.IsNullOrEmpty(entryData.playerName) && !string.IsNullOrEmpty(entryData.playerCountry))
-                entryDataList.Add(entryData);
-        }
+        if (results != null)
+            entryDataList = results.Where(e => e != null && !string.IsNullOrEmpty(e.playerName) && !string.IsNullOrEmpty(e.playerCountry)).ToList();
 
         entryDataList = entryDataList.OrderBy(e => e.time).Take(maxEntries).ToList();
-        Debug.Log($"Total loaded entries: {entryDataList.Count}");
         RefreshUI();
-    }
-
-    // تبدیل JSON به دیکشنری key/value ساده (هر رکورد leaderboard یک شیء است)
-    private Dictionary<string, string> SimpleJsonDictionary(string json)
-    {
-        var dict = new Dictionary<string, string>();
-        // فقط حالت {"id":{"playerName":"...","playerCountry":"...","time":...}, ...}
-        int depth = 0;
-        int keyStart = -1, keyEnd = -1, objStart = -1, objEnd = -1;
-        string key = "";
-        for (int i = 0; i < json.Length; i++)
-        {
-            if (json[i] == '{') { depth++; if (depth == 2) objStart = i; }
-            if (json[i] == '}') { if (depth == 2) { objEnd = i; if (key != "" && objStart != -1) dict[key] = json.Substring(objStart, objEnd - objStart + 1); key = ""; objStart = -1; objEnd = -1; } depth--; }
-            if (depth == 1 && json[i] == '"') { keyStart = i + 1; keyEnd = json.IndexOf('"', keyStart); key = json.Substring(keyStart, keyEnd - keyStart); i = keyEnd; }
-        }
-        return dict;
     }
 
     private void RefreshUI()
@@ -134,15 +110,26 @@ public class LeaderboardManager : MonoBehaviour
         }
         leaderboardContainer.Clear();
 
+        if (leaderboardEntryTemplate == null)
+        {
+            Debug.LogWarning("LeaderboardManager: leaderboardEntryTemplate not assigned");
+            return;
+        }
+
         foreach (var entry in entryDataList)
         {
             var entryElement = leaderboardEntryTemplate.CloneTree();
-            entryElement.Q<Label>("PlayerName").text = entry.playerName;
-            entryElement.Q<Label>("PlayerCountry").text = entry.playerCountry;
-            entryElement.Q<Label>("PlayerTime").text = FormatTime(entry.time);
+
+            var nameLabel = entryElement.Q<Label>("PlayerName");
+            var countryLabel = entryElement.Q<Label>("PlayerCountry");
+            var timeLabel = entryElement.Q<Label>("PlayerTime");
+
+            if (nameLabel != null) nameLabel.text = entry.playerName;
+            if (countryLabel != null) countryLabel.text = entry.playerCountry;
+            if (timeLabel != null) timeLabel.text = FormatTime(entry.time);
+
             leaderboardContainer.Add(entryElement);
         }
-        Debug.Log("Leaderboard UI refreshed!");
     }
 
     private string FormatTime(float time)
@@ -151,4 +138,5 @@ public class LeaderboardManager : MonoBehaviour
         int seconds = Mathf.FloorToInt(time % 60f);
         return $"{minutes:00}:{seconds:00}";
     }
+
 }

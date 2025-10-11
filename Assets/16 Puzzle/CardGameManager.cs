@@ -1,3 +1,6 @@
+// Assets/Scripts/CardGameManager.cs
+// فقط بخش کامل فایل جایگزین کن تا فراخوان AddScore => SubmitScore اصلاح شود
+
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -132,12 +135,12 @@ public class CardGameManager : MonoBehaviour
             if (timerText != null)
                 timerText.gameObject.SetActive(false);
 
-            // ثبت رکورد فقط اگر نام و کشور پر شده باشد
             if (leaderboardManager != null &&
                 !string.IsNullOrEmpty(MainMenuController.playerName) &&
                 !string.IsNullOrEmpty(MainMenuController.playerCountry))
             {
-                leaderboardManager.AddScore(MainMenuController.playerName, MainMenuController.playerCountry, timer);
+                // استفاده از SubmitScore که اکنون به پراکسی می‌زند
+                leaderboardManager.SubmitScore(MainMenuController.playerName, MainMenuController.playerCountry, timer);
             }
         }
     }

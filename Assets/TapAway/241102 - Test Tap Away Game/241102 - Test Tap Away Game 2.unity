@@ -3085,6 +3085,52 @@ Transform:
   - {fileID: 526678029}
   m_Father: {fileID: 340468240}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &537927478
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 537927479}
+  - component: {fileID: 537927480}
+  m_Layer: 0
+  m_Name: LeaderboardClient
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &537927479
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 537927478}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 5.746077, y: 1.0713449, z: -3.8279617}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &537927480
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 537927478}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 59753b7242374a84abdb09a2d64d0417, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  proxyBaseUrl: https://fazelshrek.fazelalizadeh800.workers.dev/
+  apiKey: AIzaSyBcXaC9TNKqo0yzl5Q7LpU8yZlYAc1fCGI
 --- !u!1 &545942350
 GameObject:
   m_ObjectHideFlags: 0
@@ -4742,6 +4788,7 @@ MonoBehaviour:
   uiDocument: {fileID: 780173302}
   leaderboardEntryTemplate: {fileID: 9197481963319205126, guid: 7f9f29eca7de6584bb16fdc08f4c65f8, type: 3}
   maxEntries: 10
+  proxyClient: {fileID: 537927480}
 --- !u!4 &798129133 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 1563725949223199260, guid: 110e5f9db97c27a458d2788085afb1e2, type: 3}
@@ -15833,13 +15880,17 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 310873698210812420, guid: e2b73557ddd4e584fb5fe2bd3b77564c, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 295
+      objectReference: {fileID: 0}
     - target: {fileID: 2992619572151911360, guid: e2b73557ddd4e584fb5fe2bd3b77564c, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 5.242
+      value: 7.078
       objectReference: {fileID: 0}
     - target: {fileID: 2992619572151911360, guid: e2b73557ddd4e584fb5fe2bd3b77564c, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.586
+      value: 0.38
       objectReference: {fileID: 0}
     - target: {fileID: 2992619572151911360, guid: e2b73557ddd4e584fb5fe2bd3b77564c, type: 3}
       propertyPath: m_LocalPosition.z
@@ -20937,3 +20988,4 @@ SceneRoots:
   - {fileID: 2054990823}
   - {fileID: 1039867634}
   - {fileID: 543450653387768879}
+  - {fileID: 537927479}

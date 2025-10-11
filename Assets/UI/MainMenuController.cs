@@ -17,9 +17,14 @@ public class MainMenuController : MonoBehaviour
     private void Start()
     {
         uiDocument = GetComponent<UIDocument>();
+        if (uiDocument == null)
+        {
+            Debug.LogError("UIDocument not found on MainMenuController GameObject");
+            return;
+        }
+
         root = uiDocument.rootVisualElement;
 
-        // پیدا کردن المان‌ها
         playerNameField = root.Q<TextField>("playerNameField");
         countryField = root.Q<TextField>("countryField");
         playButton = root.Q<Button>("playButton");
@@ -27,19 +32,27 @@ public class MainMenuController : MonoBehaviour
         exitButton = root.Q<Button>("exitButton");
         optionsPanel = root.Q<VisualElement>("optionsPanel");
 
-        // وصل کردن دکمه‌ها
         if (playButton != null) playButton.clicked += OnPlayClicked;
         if (optionsButton != null) optionsButton.clicked += OnOptionsClicked;
         if (exitButton != null) exitButton.clicked += OnExitClicked;
 
-        // توقف بازی و آزاد کردن کرسر
+        // توقف بازی و آزاد کردن کرسر - از نام کامل UnityEngine.Cursor استفاده شد
         Time.timeScale = 0f;
         UnityEngine.Cursor.visible = true;
-        UnityEngine.Cursor.lockState = CursorLockMode.None;
+        UnityEngine.Cursor.lockState = UnityEngine.CursorLockMode.None;
 
-        // مقداردهی اولیه نام و کشور پلیر
         playerName = "";
         playerCountry = "";
+
+        if (playerNameField != null && !string.IsNullOrEmpty(playerNameField.value))
+            playerName = playerNameField.value;
+        if (countryField != null && !string.IsNullOrEmpty(countryField.value))
+            playerCountry = countryField.value;
+
+        if (playerNameField != null)
+            playerNameField.RegisterValueChangedCallback(evt => playerName = evt.newValue);
+        if (countryField != null)
+            countryField.RegisterValueChangedCallback(evt => playerCountry = evt.newValue);
     }
 
     private void Update()
@@ -58,7 +71,9 @@ public class MainMenuController : MonoBehaviour
     private void OnOptionsClicked()
     {
         if (optionsPanel != null)
-            optionsPanel.style.display = DisplayStyle.Flex;
+        {
+            optionsPanel.style.display = optionsPanel.style.display == DisplayStyle.None ? DisplayStyle.Flex : DisplayStyle.None;
+        }
     }
 
     private void OnExitClicked()
@@ -77,10 +92,10 @@ public class MainMenuController : MonoBehaviour
         root.style.display = DisplayStyle.None;
         Time.timeScale = 1f;
         UnityEngine.Cursor.visible = false;
-        UnityEngine.Cursor.lockState = CursorLockMode.Locked;
+        UnityEngine.Cursor.lockState = UnityEngine.CursorLockMode.Locked;
 
         isGameStarted = true;
-        playButton.text = "Resume";
+        if (playButton != null) playButton.text = "Resume";
     }
 
     private void ShowMenu()
@@ -88,6 +103,6 @@ public class MainMenuController : MonoBehaviour
         root.style.display = DisplayStyle.Flex;
         Time.timeScale = 0f;
         UnityEngine.Cursor.visible = true;
-        UnityEngine.Cursor.lockState = CursorLockMode.None;
+        UnityEngine.Cursor.lockState = UnityEngine.CursorLockMode.None;
     }
 }
