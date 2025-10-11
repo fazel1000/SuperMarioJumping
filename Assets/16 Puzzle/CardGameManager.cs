@@ -1,6 +1,3 @@
-// Assets/Scripts/CardGameManager.cs
-// فقط بخش کامل فایل جایگزین کن تا فراخوان AddScore => SubmitScore اصلاح شود
-
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -16,7 +13,8 @@ public class CardGameManager : MonoBehaviour
     [Header("Cards Settings")]
     [SerializeField] private float flipDuration = 0.3f;
     [SerializeField] private float waitBeforeFlipBack = 1f;
-    [SerializeField] private string[] validTags = { "1","2","3","4","5","6","7","8" };
+    [SerializeField] private string[] validTags = 
+        { "1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16" };
 
     [Header("End Game Cube")]
     public GameObject rewardCube;
@@ -139,7 +137,6 @@ public class CardGameManager : MonoBehaviour
                 !string.IsNullOrEmpty(MainMenuController.playerName) &&
                 !string.IsNullOrEmpty(MainMenuController.playerCountry))
             {
-                // استفاده از SubmitScore که اکنون به پراکسی می‌زند
                 leaderboardManager.SubmitScore(MainMenuController.playerName, MainMenuController.playerCountry, timer);
             }
         }

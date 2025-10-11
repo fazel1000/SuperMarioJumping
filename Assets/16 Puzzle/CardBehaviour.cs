@@ -7,7 +7,6 @@ public class CardBehaviour : MonoBehaviour
     private bool isLocked = false;
     [SerializeField] private float flipDuration = 0.3f;
 
-    // چرخش کارت
     public IEnumerator Flip(bool open)
     {
         if (isLocked) yield break;
@@ -36,13 +35,6 @@ public class CardBehaviour : MonoBehaviour
         transform.rotation = endRot;
     }
 
-    public void Lock()
-    {
-        isLocked = true;  // کارت دیگر قابل برگشت نیست
-    }
-
-    public void Unlock()
-    {
-        isLocked = false;
-    }
+    public void Lock() => isLocked = true;
+    public void Unlock() => isLocked = false;
 }
