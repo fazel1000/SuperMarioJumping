@@ -885,9 +885,9 @@ MonoBehaviour:
   powerButtonSpeed: 0.3
   knobSpeed: 0.2
   textUI: {fileID: 0}
-  fullText: 'Hello friend. This radio is one of the oldest and Hello friend. This
-    radio is one of the oldest and best. It connects to the best possible waves.
-    You can adjust the volume and also search and find the best wave.
+  fullText: ' Hello friend. This radio is one of the oldest and best. It connects
+    to the best possible waves. You can adjust the volume and also search and find
+    the best wave.
 
 '
   typingSpeed: 0.1

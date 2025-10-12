@@ -72,7 +72,7 @@ MonoBehaviour:
             rid: 4594694313010790885
         m_WaitToComplete: 0
         m_Config:
-          m_Volume: 0.2
+          m_Volume: 0.4
           m_Pitch: {x: 1, y: 1}
           m_TransitionIn: 0
           m_UpdateMode: 0
@@ -239,7 +239,7 @@ MonoBehaviour:
             rid: 4594694313010790775
         m_WaitToComplete: 0
         m_Config:
-          m_Volume: 0.2
+          m_Volume: 0.4
           m_Pitch: {x: 1, y: 1}
           m_TransitionIn: 0
           m_UpdateMode: 0
@@ -377,7 +377,7 @@ BoxCollider:
     serializedVersion: 2
     m_Bits: 0
   m_LayerOverridePriority: 0
-  m_IsTrigger: 1
+  m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
@@ -458,7 +458,7 @@ MonoBehaviour:
             rid: 4594694321227169887
         m_WaitToComplete: 0
         m_Config:
-          m_Volume: 0.2
+          m_Volume: 0.4
           m_Pitch: {x: 1, y: 1}
           m_TransitionIn: 0
           m_UpdateMode: 0
