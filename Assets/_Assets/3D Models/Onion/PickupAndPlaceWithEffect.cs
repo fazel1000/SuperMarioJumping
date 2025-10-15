@@ -1,4 +1,5 @@
 using UnityEngine;
+using Assets._Scripts.FFF.InGame.TapAwayPuzzle.Managers; // اگر مسیر متفاوت است اصلاح کن
 
 public class PickupAndPlaceWithEffect : MonoBehaviour
 {
@@ -54,6 +55,17 @@ public class PickupAndPlaceWithEffect : MonoBehaviour
         Ray ray = new Ray(Camera.main.transform.position, Camera.main.transform.forward);
         if (Physics.Raycast(ray, out RaycastHit hit, rayDistance, pickupLayer))
         {
+            // چک کن اگر این آبجکت پیاز است، فقط وقتی اجازه بده که همه سلول‌ها حذف شده باشند
+            if (hit.collider.gameObject == this.gameObject)
+            {
+                if (!Manager_TapAway.CanPickOnion)
+                {
+                    // هنوز اجازه برداشتن پیاز نیست
+                    Debug.Log("You can't pick up the onion until all cells are removed.");
+                    return;
+                }
+            }
+
             heldObject = hit.collider.transform;
 
             if (heldObject.TryGetComponent<Rigidbody>(out Rigidbody rb))

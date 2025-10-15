@@ -19,6 +19,7 @@ namespace Assets._Scripts.FFF.InGame.TapAwayPuzzle.Instructions
         [SerializeField] private PropertyGetGameObject _cellPrefab = new();
         [SerializeField] private PropertyGetDecimal _cellDistance = new(1);
         [SerializeField] private PropertyGetGameObject _parentGameObject = new();
+        [SerializeField] private PropertyGetGameObject _onionObject = new(); // 🔹 اضافه شد
         #endregion
 
         #region Override
@@ -29,10 +30,11 @@ namespace Assets._Scripts.FFF.InGame.TapAwayPuzzle.Instructions
             var cellPrefab = _cellPrefab.Get(args);
             var parentGameObject = _parentGameObject.Get(args);
             var cellDistance = (float)_cellDistance.Get(args);
+            var onionObject = _onionObject.Get(args); // 🔹 اضافه شد
 
             //todo: validate values
 
-            Manager_TapAway.Init(puzzleSize, parentGameObject, cellPrefab, cellDistance);
+            Manager_TapAway.Init(puzzleSize, parentGameObject, cellPrefab, cellDistance, onionObject); // 🔹 اضافه شد
             return DefaultResult;
         }
         #endregion

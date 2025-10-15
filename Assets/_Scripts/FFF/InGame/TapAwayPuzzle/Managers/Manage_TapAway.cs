@@ -9,28 +9,15 @@ using Random = UnityEngine.Random;
 
 namespace Assets._Scripts.FFF.InGame.TapAwayPuzzle.Managers
 {
-
-
-
-
-
     public static class Manager_TapAway
-
-
-
     {
-
         #region Const
 
-
         // forced remove counter
-        private const int MAX_FORCED_REMOVES = 30;
+        private const int MAX_FORCED_REMOVES = 15;
         private static int _forcedRemoveCount = 0;
         public static int ForcedRemovesLeft => MAX_FORCED_REMOVES - _forcedRemoveCount;
         public static event Action<int> OnForcedRemoveCountChanged;
-
-
-
 
         private const int MAX_SIZE = 9;
         #endregion
@@ -41,24 +28,34 @@ namespace Assets._Scripts.FFF.InGame.TapAwayPuzzle.Managers
         private static GameObject _cellPrefab;
         private static Transform _parent;
         private static readonly List<TapAwayBoxData> PUZZLE_DATA = new();
+
+        // پیاز
+        private static GameObject _onionObject;
+        private static bool _canPickOnion = false;
+        public static bool CanPickOnion => _canPickOnion;
+        public static event Action<bool> OnCanPickOnionChanged;
         #endregion
 
         #region Instructions
-        public static void Init(int puzzleSize, GameObject parent, GameObject cellPrefab, float cellDistance)
+
+        public static void Init(int puzzleSize, GameObject parent, GameObject cellPrefab, float cellDistance, GameObject onionObject)
         {
             _cellDistance = cellDistance;
             _parent = parent.transform;
             _cellPrefab = cellPrefab;
+            _onionObject = onionObject;
 
             // --- ریست شمارنده حذف اجباری ---
             _forcedRemoveCount = 0;
             OnForcedRemoveCountChanged?.Invoke(ForcedRemovesLeft);
 
+            _canPickOnion = false;
+            OnCanPickOnionChanged?.Invoke(_canPickOnion);
+
             // داده و مش رو بساز
             GeneratePuzzleData(puzzleSize);
             GenerateMesh();
         }
-
 
         public static void InteractWithCell(Mono_TapAway_Cell cellComponent)
         {
@@ -81,31 +78,26 @@ namespace Assets._Scripts.FFF.InGame.TapAwayPuzzle.Managers
 
             if (canMove)
             {
-                // حالت عادی
                 RaiseOnCanMove(new TapAwayEventArg { Mono = cellComponent });
+                CheckCellsAndOnion();
             }
             else
             {
-                // حالت بسته اما هنوز فرصت حذف اجباری داریم
                 if (_forcedRemoveCount < MAX_FORCED_REMOVES)
                 {
                     _forcedRemoveCount++;
                     OnForcedRemoveCountChanged?.Invoke(ForcedRemovesLeft);
 
                     Debug.Log($"TapAway: Forced remove used on cell ({x},{y},{z}). Remaining: {ForcedRemovesLeft}");
-
-                    // مثل حالت عادی رفتار کن
                     RaiseOnCanMove(new TapAwayEventArg { Mono = cellComponent });
+                    CheckCellsAndOnion();
                 }
                 else
                 {
-                    // نه می‌تونه حرکت کنه و نه حذف اجباری باقی مونده
                     RaiseOnCanNotMove(new TapAwayEventArg { Mono = cellComponent });
                 }
             }
         }
-
-
 
         public static void SetFill(Mono_TapAway_Cell cellComponent, bool isFilled)
         {
@@ -114,6 +106,17 @@ namespace Assets._Scripts.FFF.InGame.TapAwayPuzzle.Managers
                                               n.VirtualY == y &&
                                               n.VirtualZ == z);
             cell.IsFilled = isFilled;
+            CheckCellsAndOnion();
+        }
+
+        private static void CheckCellsAndOnion()
+        {
+            // اگر هیچ سلولی پر نباشد، اجازه برداشتن پیاز فعال شود
+            if (PUZZLE_DATA.All(n => !n.IsFilled))
+            {
+                _canPickOnion = true;
+                OnCanPickOnionChanged?.Invoke(_canPickOnion);
+            }
         }
         #endregion
 
@@ -157,7 +160,6 @@ namespace Assets._Scripts.FFF.InGame.TapAwayPuzzle.Managers
                 }
             }
         }
-
 
         private static void PopulateDirections()
         {
@@ -242,7 +244,6 @@ namespace Assets._Scripts.FFF.InGame.TapAwayPuzzle.Managers
                 }
             }
         }
-
 
         private static Quaternion GetDirectionAsQuaternion(TapAwayDirection cellDirection)
         {
