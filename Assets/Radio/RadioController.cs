@@ -120,9 +120,9 @@ public class RadioController : MonoBehaviour
 
         switch (volumeState)
         {
-            case 0: audioSource.volume = 0.3f; break;
-            case 1: audioSource.volume = 0.6f; break;
-            case 2: audioSource.volume = 1f; break;
+            case 0: audioSource.volume = 0.02f; break;
+            case 1: audioSource.volume = 0.1f; break;
+            case 2: audioSource.volume = 0.2f; break;
         }
     }
 
