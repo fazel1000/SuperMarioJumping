@@ -9,7 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3149839208990156526}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: Ceiling Fan
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -26,8 +26,8 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
+  m_LocalScale: {x: 1.51, y: 0.83531916, z: 1.51}
+  m_ConstrainProportionsScale: 1
   m_Children:
   - {fileID: 437100402991447950}
   m_Father: {fileID: 0}
@@ -80,6 +80,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -6900385278981632002, guid: e6dd56bd044bd2949980b0188d1de933, type: 3}
+      propertyPath: m_Layer
+      value: 7
+      objectReference: {fileID: 0}
     - target: {fileID: -5122729196051506736, guid: e6dd56bd044bd2949980b0188d1de933, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
@@ -87,6 +91,14 @@ PrefabInstance:
     - target: {fileID: 919132149155446097, guid: e6dd56bd044bd2949980b0188d1de933, type: 3}
       propertyPath: m_Name
       value: Ceiling Fan
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: e6dd56bd044bd2949980b0188d1de933, type: 3}
+      propertyPath: m_Layer
+      value: 7
+      objectReference: {fileID: 0}
+    - target: {fileID: 3198896233827727512, guid: e6dd56bd044bd2949980b0188d1de933, type: 3}
+      propertyPath: m_Layer
+      value: 7
       objectReference: {fileID: 0}
     - target: {fileID: 7821625320815587429, guid: e6dd56bd044bd2949980b0188d1de933, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'

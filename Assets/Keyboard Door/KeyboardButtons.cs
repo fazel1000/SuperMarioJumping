@@ -12,7 +12,7 @@ public class KeyboardButtons : MonoBehaviour
 
     [Header("Button Animation")]
     public Camera cam;
-    private float pressDepth = 0.037f;
+    private float pressDepth = 0.015f;
     private float pressDuration = 0.55f;
 
     private bool isLocked = false;
