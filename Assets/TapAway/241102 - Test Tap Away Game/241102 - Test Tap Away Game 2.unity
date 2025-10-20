@@ -5828,8 +5828,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 11
   m_Type: 2
-  m_Color: {r: 0.9559748, g: 0.4779873, b: 0.4779873, a: 1}
-  m_Intensity: 0.64
+  m_Color: {r: 0.9559748, g: 0.79063326, b: 0.79063326, a: 1}
+  m_Intensity: 0.18
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -23223,10 +23223,6 @@ PrefabInstance:
       propertyPath: m_Camera
       value: 
       objectReference: {fileID: 398357590}
-    - target: {fileID: 1403905357276740720, guid: c0adad8baed27fe4c9d7f73d8ae66712, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
     - target: {fileID: 2121572500494866730, guid: c0adad8baed27fe4c9d7f73d8ae66712, type: 3}
       propertyPath: puzzleParent
       value: 
