@@ -13617,6 +13617,52 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 6189491625318335877, guid: 793f786b272c1c64a9ecd1a4392266e6, type: 3}
   m_PrefabInstance: {fileID: 1717607039}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1718437812
+GameObject:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1718437814}
+  - component: {fileID: 1718437813}
+  m_Layer: 0
+  m_Name: Ultimate Editor Enhancer References
+  m_TagString: EditorOnly
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1718437813
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1718437812}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a46b737512f948c0a1e2352a94d18709, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  bookmarks: []
+  hierarchyBackgrounds: []
+--- !u!4 &1718437814
+Transform:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1718437812}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1724471024
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -19903,6 +19949,26 @@ PrefabInstance:
       propertyPath: textUI
       value: 
       objectReference: {fileID: 10457506}
+    - target: {fileID: 3880659955645466334, guid: 110e5f9db97c27a458d2788085afb1e2, type: 3}
+      propertyPath: songs.Array.size
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 3880659955645466334, guid: 110e5f9db97c27a458d2788085afb1e2, type: 3}
+      propertyPath: 'songs.Array.data[0]'
+      value: 
+      objectReference: {fileID: 8300000, guid: c392ccbaf4457c54482c146dbfa98634, type: 3}
+    - target: {fileID: 3880659955645466334, guid: 110e5f9db97c27a458d2788085afb1e2, type: 3}
+      propertyPath: 'songs.Array.data[1]'
+      value: 
+      objectReference: {fileID: 8300000, guid: c751fddce62f2874e8f47fcd2f9136cd, type: 3}
+    - target: {fileID: 3880659955645466334, guid: 110e5f9db97c27a458d2788085afb1e2, type: 3}
+      propertyPath: 'songs.Array.data[2]'
+      value: 
+      objectReference: {fileID: 8300000, guid: 5759a060caab6b443a63b0753480d510, type: 3}
+    - target: {fileID: 3880659955645466334, guid: 110e5f9db97c27a458d2788085afb1e2, type: 3}
+      propertyPath: 'songs.Array.data[3]'
+      value: 
+      objectReference: {fileID: 8300000, guid: 6bee8fd27cdc9b6439fa635bb210b60c, type: 3}
     - target: {fileID: 8828988978819532563, guid: 110e5f9db97c27a458d2788085afb1e2, type: 3}
       propertyPath: m_Name
       value: Radio
@@ -29833,3 +29899,4 @@ SceneRoots:
   - {fileID: 537927479}
   - {fileID: 1395760984}
   - {fileID: 3579505261025722658}
+  - {fileID: 1718437814}

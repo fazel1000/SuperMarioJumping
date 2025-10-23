@@ -267,6 +267,7 @@ GameObject:
   - component: {fileID: 333660645481487249}
   - component: {fileID: 317315877163149847}
   - component: {fileID: 6462224989499708347}
+  - component: {fileID: 2815231582231050521}
   m_Layer: 3
   m_Name: Fbx - TapAway
   m_TagString: Untagged
@@ -336,8 +337,7 @@ MeshRenderer:
   m_SmallMeshCulling: 1
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
-  m_Materials:
-  - {fileID: 2100000, guid: 1ab6cec8b4a8bb144b9d38f444c165d4, type: 2}
+  m_Materials: []
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -380,6 +380,23 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &2815231582231050521
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 926299836848601697}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 841e375af1773d348b0527c141077c9b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  materials:
+  - {fileID: 2100000, guid: ab26410871f7d0b4f831ba14eac94424, type: 2}
+  - {fileID: 2100000, guid: 88889df588491104da8aba55611ec974, type: 2}
+  - {fileID: 2100000, guid: 1ab6cec8b4a8bb144b9d38f444c165d4, type: 2}
+  targetRenderer: {fileID: 317315877163149847}
 --- !u!1 &1403905357276740720
 GameObject:
   m_ObjectHideFlags: 0
