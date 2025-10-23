@@ -13,7 +13,7 @@ public class CardGameManager : MonoBehaviour
     [Header("Cards Settings")]
     [SerializeField] private float flipDuration = 0.3f;
     [SerializeField] private float waitBeforeFlipBack = 1f;
-    [SerializeField] private string[] validTags = 
+    [SerializeField] private string[] validTags =
         { "1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16" };
 
     [Header("End Game Cube")]
@@ -52,6 +52,32 @@ public class CardGameManager : MonoBehaviour
 
         if (timerText != null)
             timerText.gameObject.SetActive(false);
+
+        // بررسی اینکه آیا onion از قبل قرار گرفته است یا نه
+        if (PickupAndPlaceWithEffect.OnionPlaced)
+        {
+            canClick = true;
+        }
+        else
+        {
+            // تا زمانی که onion قرار نگرفته، کلیک غیرفعال باشد
+            canClick = false;
+            // مشترک شدن در رویداد برای فعال شدن بازی وقتی onion قرار گرفت
+            PickupAndPlaceWithEffect.OnOnionPlaced += OnOnionPlacedHandler;
+            Debug.Log("Waiting for onion to be placed before allowing card clicks.");
+        }
+    }
+
+    void OnDestroy()
+    {
+        // لغو اشتراک از رویداد در صورت نابود شدن این شیء
+        PickupAndPlaceWithEffect.OnOnionPlaced -= OnOnionPlacedHandler;
+    }
+
+    private void OnOnionPlacedHandler()
+    {
+        canClick = true;
+        Debug.Log("CardGameManager: Onion placed - enabling clicks.");
     }
 
     void Update()

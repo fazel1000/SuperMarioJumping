@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using Assets._Scripts.FFF.InGame.TapAwayPuzzle.Managers; // اگر مسیر متفاوت است اصلاح کن
 
@@ -20,6 +21,13 @@ public class PickupAndPlaceWithEffect : MonoBehaviour
     [Header("Effects")]
     public AudioSource placeSound;     // صدای پخش‌شونده بعد از قرارگیری
     public ParticleSystem placeEffect; // افکت نوری یا پارتیکل
+
+    [Header("Onion settings")]
+    public string onionTag = "Onion"; // تگ آبجکتی که باید به عنوان پیاز در نظر گرفته شود
+
+    // وضعیت کلی قرارگیری پیاز (استاتیک تا کلاس‌های دیگر هم بتوانند بررسی کنند)
+    public static bool OnionPlaced = false;
+    public static Action OnOnionPlaced;
 
     private Transform heldObject;
     private bool isHolding = false;
@@ -52,6 +60,8 @@ public class PickupAndPlaceWithEffect : MonoBehaviour
 
     void TryPickup()
     {
+        if (Camera.main == null) return;
+
         Ray ray = new Ray(Camera.main.transform.position, Camera.main.transform.forward);
         if (Physics.Raycast(ray, out RaycastHit hit, rayDistance, pickupLayer))
         {
@@ -121,6 +131,14 @@ public class PickupAndPlaceWithEffect : MonoBehaviour
 
             if (heldObject.TryGetComponent<Rigidbody>(out Rigidbody rb))
                 rb.isKinematic = true;
+
+            // اگر این آبجکت همان onion است، علامت قرارگیری را ثبت کن و رویداد را فراخوانی کن
+            if (!OnionPlaced && heldObject.CompareTag(onionTag))
+            {
+                OnionPlaced = true;
+                OnOnionPlaced?.Invoke();
+                Debug.Log("Onion placed in slot. Matching game can start.");
+            }
 
             isHolding = false;
             isPlacing = false;

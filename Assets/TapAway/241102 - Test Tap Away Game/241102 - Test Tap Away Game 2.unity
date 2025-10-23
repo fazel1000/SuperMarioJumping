@@ -4040,6 +4040,10 @@ PrefabInstance:
       propertyPath: m_IsActive
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: c59264c5cf5aac8468a9131494468ce8, type: 3}
+      propertyPath: m_TagString
+      value: Onion
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -15755,6 +15759,7 @@ MonoBehaviour:
   slotPoint: {fileID: 766671017}
   placeSound: {fileID: 2225950064172990850}
   placeEffect: {fileID: 0}
+  onionTag: Onion
 --- !u!1001 &2145282091
 PrefabInstance:
   m_ObjectHideFlags: 0
