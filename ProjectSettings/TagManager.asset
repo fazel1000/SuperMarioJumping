@@ -21,6 +21,7 @@ TagManager:
   - 14
   - 15
   - 16
+  - Onion
   layers:
   - Default
   - TransparentFX

@@ -89,8 +89,8 @@ AudioSource:
   SpatializePostEffects: 0
   Priority: 128
   DopplerLevel: 1
-  MinDistance: 1
-  MaxDistance: 500
+  MinDistance: 0
+  MaxDistance: 20
   Pan2D: 0
   rolloffMode: 0
   BypassEffects: 0
@@ -878,8 +878,10 @@ MonoBehaviour:
   audioSource: {fileID: 5457211228830820903}
   staticNoise: {fileID: 8300000, guid: ba2529b634a8986409f8e60036193824, type: 3}
   songs:
-  - {fileID: 8300000, guid: a41f1ea7aef13ef45a390d26b099bef7, type: 3}
-  - {fileID: 8300000, guid: af39796b02dcac1489a39372d60474f4, type: 3}
+  - {fileID: 8300000, guid: c392ccbaf4457c54482c146dbfa98634, type: 3}
+  - {fileID: 8300000, guid: c751fddce62f2874e8f47fcd2f9136cd, type: 3}
+  - {fileID: 8300000, guid: 5759a060caab6b443a63b0753480d510, type: 3}
+  - {fileID: 8300000, guid: 6bee8fd27cdc9b6439fa635bb210b60c, type: 3}
   volumeKnob: {fileID: 698881641292083141}
   songKnob: {fileID: 5013941718247697849}
   powerButtonSpeed: 0.3
