@@ -301,6 +301,7 @@ MonoBehaviour:
   m_Instructions:
     m_Instructions:
     - rid: 3379893869616562303
+    - rid: 3379893869616562327
     - rid: 3379893869616562311
   m_TriggerEvent:
     rid: 3379893869616562301
@@ -351,6 +352,39 @@ MonoBehaviour:
           m_Property:
             rid: 3379893869616562312
     - rid: 3379893869616562312
+      type: {class: GetGameObjectInstance, ns: GameCreator.Runtime.Common, asm: GameCreator.Runtime.Core}
+      data:
+        m_GameObject: {fileID: 9064347150894824218}
+    - rid: 3379893869616562327
+      type: {class: InstructionShakeObject, ns: Assets._Scripts.FFF.InGame.TapAwayPuzzle.Instructions, asm: Assembly-CSharp}
+      data:
+        m_Breakpoint: 0
+        m_IsEnabled: 1
+        m_Target:
+          m_Property:
+            rid: 3379893869616562338
+        m_Duration:
+          m_Property:
+            rid: 3379893869616562329
+        m_Intensity:
+          m_Property:
+            rid: 3379893869616562330
+        m_Frequency:
+          m_Property:
+            rid: 3379893869616562331
+    - rid: 3379893869616562329
+      type: {class: GetDecimalDecimal, ns: GameCreator.Runtime.Common, asm: GameCreator.Runtime.Core}
+      data:
+        m_Value: 1
+    - rid: 3379893869616562330
+      type: {class: GetDecimalDecimal, ns: GameCreator.Runtime.Common, asm: GameCreator.Runtime.Core}
+      data:
+        m_Value: 0.10000000149011612
+    - rid: 3379893869616562331
+      type: {class: GetDecimalDecimal, ns: GameCreator.Runtime.Common, asm: GameCreator.Runtime.Core}
+      data:
+        m_Value: 10
+    - rid: 3379893869616562338
       type: {class: GetGameObjectInstance, ns: GameCreator.Runtime.Common, asm: GameCreator.Runtime.Core}
       data:
         m_GameObject: {fileID: 9064347150894824218}

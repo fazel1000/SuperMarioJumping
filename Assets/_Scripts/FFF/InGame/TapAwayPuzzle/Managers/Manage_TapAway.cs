@@ -24,6 +24,7 @@ namespace Assets._Scripts.FFF.InGame.TapAwayPuzzle.Managers
 
         #region Fields
         private static int _realSize;
+        private static int _puzzleSize = 0; // ذخیره‌ی puzzleSize برای reset
         private static float _cellDistance;
         private static GameObject _cellPrefab;
         private static Transform _parent;
@@ -40,8 +41,10 @@ namespace Assets._Scripts.FFF.InGame.TapAwayPuzzle.Managers
 
         public static void Init(int puzzleSize, GameObject parent, GameObject cellPrefab, float cellDistance, GameObject onionObject)
         {
+            // ذخیره پارامترها
+            _puzzleSize = puzzleSize;
             _cellDistance = cellDistance;
-            _parent = parent.transform;
+            _parent = parent != null ? parent.transform : null;
             _cellPrefab = cellPrefab;
             _onionObject = onionObject;
 
@@ -53,7 +56,17 @@ namespace Assets._Scripts.FFF.InGame.TapAwayPuzzle.Managers
             OnCanPickOnionChanged?.Invoke(_canPickOnion);
 
             // داده و مش رو بساز
+            PUZZLE_DATA.Clear();
             GeneratePuzzleData(puzzleSize);
+            // قبل از ساختن مش‌ها، اطمینان حاصل کن که هیچ فرزند اضافی موجود نیست
+            if (_parent != null)
+            {
+                for (int i = _parent.childCount - 1; i >= 0; i--)
+                {
+                    var c = _parent.GetChild(i);
+                    Object.Destroy(c.gameObject);
+                }
+            }
             GenerateMesh();
         }
 
@@ -242,9 +255,46 @@ namespace Assets._Scripts.FFF.InGame.TapAwayPuzzle.Managers
 
                         var mono = mesh.GetComponent<Mono_TapAway_Cell>();
                         mono.SetVirtualIndex(x, y, z);
+                        // در صورت نیاز میتوان جهت را نیز به mono اختصاص داد:
+                        mono.Direction = cell.Direction;
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Completely reset the puzzle: destroy existing spawned cells (children of _parent),
+        /// reset forced remove counter and onion flag, regenerate PUZZLE_DATA and respawn all cells.
+        /// This ensures both previously deleted and existing cells are re-instantiated (fresh).
+        /// </summary>
+        public static void ResetPuzzle()
+        {
+            if (_parent == null || _cellPrefab == null)
+            {
+                Debug.LogWarning("[Manager_TapAway] Cannot ResetPuzzle: Manager not initialized. Call Init first or provide parameters.");
+                return;
+            }
+
+            // Destroy existing children under parent
+            for (int i = _parent.childCount - 1; i >= 0; i--)
+            {
+                var child = _parent.GetChild(i).gameObject;
+                Object.Destroy(child);
+            }
+
+            // Reset counters and states
+            _forcedRemoveCount = 0;
+            OnForcedRemoveCountChanged?.Invoke(ForcedRemovesLeft);
+
+            _canPickOnion = false;
+            OnCanPickOnionChanged?.Invoke(_canPickOnion);
+
+            // Recreate data + mesh using stored puzzle size
+            PUZZLE_DATA.Clear();
+            GeneratePuzzleData(_puzzleSize);
+            GenerateMesh();
+
+            Debug.Log("[Manager_TapAway] Puzzle ResetPuzzle called: all cells respawned and forced removes reset.");
         }
 
         private static Quaternion GetDirectionAsQuaternion(TapAwayDirection cellDirection)

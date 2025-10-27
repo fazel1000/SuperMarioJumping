@@ -1756,6 +1756,11 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3743552958471253232, guid: d8a27c45468a02245a1507648675e44f, type: 3}
   m_PrefabInstance: {fileID: 233184765}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &250698526 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 9064347150894824218, guid: c0adad8baed27fe4c9d7f73d8ae66712, type: 3}
+  m_PrefabInstance: {fileID: 5021913882469788639}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &255774380
 GameObject:
   m_ObjectHideFlags: 0
@@ -1863,6 +1868,7 @@ GameObject:
   m_Component:
   - component: {fileID: 298148366}
   - component: {fileID: 298148367}
+  - component: {fileID: 298148368}
   m_Layer: 0
   m_Name: On Start
   m_TagString: Untagged
@@ -1975,6 +1981,24 @@ MonoBehaviour:
       type: {class: GetDecimalDecimal, ns: GameCreator.Runtime.Common, asm: GameCreator.Runtime.Core}
       data:
         m_Value: 0.3
+--- !u!114 &298148368
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 298148365}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9adaa47f6edb064cb7dca9a8151e508, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  resetKey: 113
+  puzzleSize: 2
+  cellPrefab: {fileID: 250698526}
+  cellDistance: 0.3
+  parentGameObject: {fileID: 361142445}
+  onionObject: {fileID: 2144955404}
 --- !u!1 &306390339
 GameObject:
   m_ObjectHideFlags: 0
@@ -23561,6 +23585,14 @@ PrefabInstance:
     - target: {fileID: 4573335955482197232, guid: c0adad8baed27fe4c9d7f73d8ae66712, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8361262702815364428, guid: c0adad8baed27fe4c9d7f73d8ae66712, type: 3}
+      propertyPath: m_Instructions.m_Instructions.Array.size
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 8361262702815364428, guid: c0adad8baed27fe4c9d7f73d8ae66712, type: 3}
+      propertyPath: 'm_Instructions.m_Instructions.Array.data[1]'
+      value: 3379893869616562311
       objectReference: {fileID: 0}
     - target: {fileID: 9064347150894824218, guid: c0adad8baed27fe4c9d7f73d8ae66712, type: 3}
       propertyPath: m_Name
