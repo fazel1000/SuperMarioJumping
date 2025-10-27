@@ -78,7 +78,8 @@ namespace Assets._Scripts.FFF.InGame.TapAwayPuzzle.Managers
 
             if (canMove)
             {
-                RaiseOnCanMove(new TapAwayEventArg { Mono = cellComponent });
+                // حذف عادی
+                RaiseOnCanMove(new TapAwayEventArg { Mono = cellComponent, IsForcedRemove = false });
                 CheckCellsAndOnion();
             }
             else
@@ -89,12 +90,13 @@ namespace Assets._Scripts.FFF.InGame.TapAwayPuzzle.Managers
                     OnForcedRemoveCountChanged?.Invoke(ForcedRemovesLeft);
 
                     Debug.Log($"TapAway: Forced remove used on cell ({x},{y},{z}). Remaining: {ForcedRemovesLeft}");
-                    RaiseOnCanMove(new TapAwayEventArg { Mono = cellComponent });
+                    // حذف اجباری — اعلام با پرچم IsForcedRemove = true
+                    RaiseOnCanMove(new TapAwayEventArg { Mono = cellComponent, IsForcedRemove = true });
                     CheckCellsAndOnion();
                 }
                 else
                 {
-                    RaiseOnCanNotMove(new TapAwayEventArg { Mono = cellComponent });
+                    RaiseOnCanNotMove(new TapAwayEventArg { Mono = cellComponent, IsForcedRemove = false });
                 }
             }
         }

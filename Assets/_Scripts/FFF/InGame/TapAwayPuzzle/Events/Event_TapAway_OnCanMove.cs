@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace Assets._Scripts.FFF.InGame.TapAwayPuzzle.Events
 {
-    [Title("On TapAway Can Move")]
+    [Title("On TapAway Can Move (Normal)")]
     [Category("FFF/In Game/TapAway Puzzle/On Can Move")]
     [Image(typeof(IconGear), ColorTheme.Type.Purple)]
     [Serializable]
@@ -27,6 +27,9 @@ namespace Assets._Scripts.FFF.InGame.TapAwayPuzzle.Events
 
         private void OnCellCanMove(TapAwayEventArg arg)
         {
+            // فقط حذف عادی را هندل کن (نه حذف اجباری)
+            if (arg.IsForcedRemove) return;
+
             var (x1, y1, z1) = arg.Mono.GetVirtualIndex();
             var go = _cellMono.Get(Args.EMPTY);
             if (go == null) return;

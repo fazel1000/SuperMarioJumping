@@ -254,6 +254,106 @@ MonoBehaviour:
     - rid: 4594694313010790776
       type: {class: GetGameObjectNone, ns: GameCreator.Runtime.Common, asm: GameCreator.Runtime.Core}
       data: 
+--- !u!1 &642285559341119924
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2411731705015321204}
+  - component: {fileID: 8361262702815364428}
+  m_Layer: 3
+  m_Name: On Can Move - Forced
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2411731705015321204
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 642285559341119924}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2123730987541516411}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8361262702815364428
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 642285559341119924}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ecd922218e245e2b85d51f9f08338c2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_Instructions:
+    m_Instructions:
+    - rid: 3379893869616562303
+    - rid: 3379893869616562311
+  m_TriggerEvent:
+    rid: 3379893869616562301
+  references:
+    version: 2
+    RefIds:
+    - rid: 3379893869616562301
+      type: {class: Event_TapAway_OnForcedMove, ns: Assets._Scripts.FFF.InGame.TapAwayPuzzle.Events, asm: Assembly-CSharp}
+      data:
+        _cellMono:
+          m_Property:
+            rid: 3379893869616562302
+    - rid: 3379893869616562302
+      type: {class: GetGameObjectInstance, ns: GameCreator.Runtime.Common, asm: GameCreator.Runtime.Core}
+      data:
+        m_GameObject: {fileID: 9064347150894824218}
+    - rid: 3379893869616562303
+      type: {class: InstructionCommonAudioSFXPlay, ns: GameCreator.Runtime.VisualScripting, asm: GameCreator.Runtime.Core}
+      data:
+        m_Breakpoint: 0
+        m_IsEnabled: 1
+        m_AudioClip:
+          m_Property:
+            rid: 3379893869616562304
+        m_WaitToComplete: 0
+        m_Config:
+          m_Volume: 0.4
+          m_Pitch: {x: 1, y: 1}
+          m_TransitionIn: 0
+          m_UpdateMode: 0
+          m_SpatialBlend: 0
+          m_Target:
+            m_Property:
+              rid: 3379893869616562305
+    - rid: 3379893869616562304
+      type: {class: GetAudioClip, ns: GameCreator.Runtime.Common, asm: GameCreator.Runtime.Core}
+      data:
+        m_Value: {fileID: 8300000, guid: 1a71421b11a9ae6408b6df26d49f5aa0, type: 3}
+    - rid: 3379893869616562305
+      type: {class: GetGameObjectNone, ns: GameCreator.Runtime.Common, asm: GameCreator.Runtime.Core}
+      data: 
+    - rid: 3379893869616562311
+      type: {class: InstructionGameObjectDestroy, ns: GameCreator.Runtime.VisualScripting, asm: GameCreator.Runtime.Core}
+      data:
+        m_Breakpoint: 0
+        m_IsEnabled: 1
+        m_GameObject:
+          m_Property:
+            rid: 3379893869616562312
+    - rid: 3379893869616562312
+      type: {class: GetGameObjectInstance, ns: GameCreator.Runtime.Common, asm: GameCreator.Runtime.Core}
+      data:
+        m_GameObject: {fileID: 9064347150894824218}
 --- !u!1 &926299836848601697
 GameObject:
   m_ObjectHideFlags: 0
@@ -444,14 +544,59 @@ MonoBehaviour:
   m_Instructions:
     m_Instructions:
     - rid: 4594694321227169886
-    - rid: 4594694321227169904
-    - rid: 4594694321227169934
-    - rid: 4594694321227169917
+    - rid: 3379893869616562288
+    - rid: 3379893869616562291
+    - rid: 3379893869616562293
   m_TriggerEvent:
     rid: 4594694321227169869
   references:
     version: 2
     RefIds:
+    - rid: 3379893869616562288
+      type: {class: Instruction_TapAway_SetFill, ns: Assets._Scripts.FFF.InGame.TapAwayPuzzle.Instructions, asm: Assembly-CSharp}
+      data:
+        m_Breakpoint: 0
+        m_IsEnabled: 1
+        _cellMono:
+          m_Property:
+            rid: 3379893869616562289
+        _isFill:
+          m_Property:
+            rid: 3379893869616562290
+    - rid: 3379893869616562289
+      type: {class: GetGameObjectInstance, ns: GameCreator.Runtime.Common, asm: GameCreator.Runtime.Core}
+      data:
+        m_GameObject: {fileID: 9064347150894824218}
+    - rid: 3379893869616562290
+      type: {class: GetBoolValue, ns: GameCreator.Runtime.Common, asm: GameCreator.Runtime.Core}
+      data:
+        m_Value: 0
+    - rid: 3379893869616562291
+      type: {class: InstructionCommonTimeWait, ns: GameCreator.Runtime.VisualScripting, asm: GameCreator.Runtime.Core}
+      data:
+        m_Breakpoint: 0
+        m_IsEnabled: 1
+        m_Seconds:
+          m_Property:
+            rid: 3379893869616562292
+        m_Mode:
+          m_UpdateTime: 0
+    - rid: 3379893869616562292
+      type: {class: GetDecimalDecimal, ns: GameCreator.Runtime.Common, asm: GameCreator.Runtime.Core}
+      data:
+        m_Value: 0.1
+    - rid: 3379893869616562293
+      type: {class: InstructionGameObjectDestroy, ns: GameCreator.Runtime.VisualScripting, asm: GameCreator.Runtime.Core}
+      data:
+        m_Breakpoint: 0
+        m_IsEnabled: 1
+        m_GameObject:
+          m_Property:
+            rid: 3379893869616562294
+    - rid: 3379893869616562294
+      type: {class: GetGameObjectInstance, ns: GameCreator.Runtime.Common, asm: GameCreator.Runtime.Core}
+      data:
+        m_GameObject: {fileID: 9064347150894824218}
     - rid: 4594694321227169869
       type: {class: Event_TapAway_OnCanMove, ns: Assets._Scripts.FFF.InGame.TapAwayPuzzle.Events, asm: Assembly-CSharp}
       data:
@@ -487,51 +632,6 @@ MonoBehaviour:
     - rid: 4594694321227169888
       type: {class: GetGameObjectNone, ns: GameCreator.Runtime.Common, asm: GameCreator.Runtime.Core}
       data: 
-    - rid: 4594694321227169904
-      type: {class: Instruction_TapAway_SetFill, ns: Assets._Scripts.FFF.InGame.TapAwayPuzzle.Instructions, asm: Assembly-CSharp}
-      data:
-        m_Breakpoint: 0
-        m_IsEnabled: 1
-        _cellMono:
-          m_Property:
-            rid: 4594694321227169905
-        _isFill:
-          m_Property:
-            rid: 4594694321227169906
-    - rid: 4594694321227169905
-      type: {class: GetGameObjectInstance, ns: GameCreator.Runtime.Common, asm: GameCreator.Runtime.Core}
-      data:
-        m_GameObject: {fileID: 9064347150894824218}
-    - rid: 4594694321227169906
-      type: {class: GetBoolValue, ns: GameCreator.Runtime.Common, asm: GameCreator.Runtime.Core}
-      data:
-        m_Value: 0
-    - rid: 4594694321227169917
-      type: {class: InstructionGameObjectDestroy, ns: GameCreator.Runtime.VisualScripting, asm: GameCreator.Runtime.Core}
-      data:
-        m_Breakpoint: 0
-        m_IsEnabled: 1
-        m_GameObject:
-          m_Property:
-            rid: 4594694321227169918
-    - rid: 4594694321227169918
-      type: {class: GetGameObjectInstance, ns: GameCreator.Runtime.Common, asm: GameCreator.Runtime.Core}
-      data:
-        m_GameObject: {fileID: 9064347150894824218}
-    - rid: 4594694321227169934
-      type: {class: InstructionCommonTimeWait, ns: GameCreator.Runtime.VisualScripting, asm: GameCreator.Runtime.Core}
-      data:
-        m_Breakpoint: 0
-        m_IsEnabled: 1
-        m_Seconds:
-          m_Property:
-            rid: 4594694321227169935
-        m_Mode:
-          m_UpdateTime: 0
-    - rid: 4594694321227169935
-      type: {class: GetDecimalDecimal, ns: GameCreator.Runtime.Common, asm: GameCreator.Runtime.Core}
-      data:
-        m_Value: 0.1
 --- !u!1 &2174043520938242064
 GameObject:
   m_ObjectHideFlags: 0
@@ -755,6 +855,7 @@ Transform:
   - {fileID: 6407684745742972407}
   - {fileID: 531676619130758622}
   - {fileID: 306926688961617412}
+  - {fileID: 2411731705015321204}
   m_Father: {fileID: 1607323444065217989}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &4519150501561438621
