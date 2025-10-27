@@ -1684,7 +1684,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: -0.053}
-  m_SizeDelta: {x: 200, y: 50}
+  m_SizeDelta: {x: 200, y: 51.38}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2508982795921657070
 CanvasRenderer:
@@ -1723,8 +1723,8 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
-  m_fontColor: {r: 1, g: 1, b: 1, a: 1}
+    rgba: 4294962783
+  m_fontColor: {r: 0.37421376, g: 0.93363714, b: 1, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -1741,13 +1741,13 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 30.25
-  m_fontSizeBase: 30.25
+  m_fontSize: 26.19
+  m_fontSizeBase: 26.19
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
   m_fontSizeMax: 72
-  m_fontStyle: 0
+  m_fontStyle: 1
   m_HorizontalAlignment: 2
   m_VerticalAlignment: 512
   m_textAlignment: 65535
@@ -3523,6 +3523,8 @@ MonoBehaviour:
   doorMoveSound: {fileID: 0}
   audio: {fileID: 3624068524650932390}
   Object: {fileID: 0}
+  cube: {fileID: 0}
+  textOnCube: {fileID: 0}
 --- !u!1 &7320377262000438564
 GameObject:
   m_ObjectHideFlags: 0

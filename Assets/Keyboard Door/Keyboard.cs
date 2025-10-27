@@ -4,26 +4,42 @@ using UnityEngine;
 
 public class Keyboard : MonoBehaviour
 {
+    [Header("Door System")]
     public string lockde;
     public string toch;
-    public TMPro.TextMeshProUGUI password; // <-- اینجا تغییر کرد
+    public TMPro.TextMeshProUGUI password;
     public AudioClip error;
     public AudioClip sucsessful;
-    public AudioClip doorMoveSound; // <-- صدا برای حرکت در
+    public AudioClip doorMoveSound;
     public AudioSource audio;
     public GameObject Object;
 
-    // مقصد نهایی در
     private Vector3 targetPosition = new Vector3(4.024f, 0f, -1.651f);
     private Quaternion targetRotation = Quaternion.Euler(0f, 180f, 0f);
 
+    [Header("Cube Code Display")]
+    public GameObject cube;               // آبجکت Cube (RewardCube)
+    public TMPro.TextMeshPro textOnCube;  // متن روی یکی از وجوه Cube
+
+    void Start()
+    {
+        // ✅ تولید کد تصادفی چهار حرفی
+        lockde = GenerateRandomCode(4);
+
+        // ✅ فقط مقداردهی متن — هیچ تغییری در ترنسفورم داده نمی‌شود
+        if (textOnCube != null)
+            textOnCube.text = lockde;
+
+        Debug.Log("کد تصادفی این بار: " + lockde);
+    }
+
     void Update()
     {
-        password.text = toch;
+        if (password != null)
+            password.text = toch;
+
         if (toch.Length > 5)
-        {
             toch = toch.Substring(0, 5);
-        }
     }
 
     public void Word(string word)
@@ -42,7 +58,7 @@ public class Keyboard : MonoBehaviour
         if (toch == lockde)
         {
             audio.PlayOneShot(sucsessful);
-            StartCoroutine(MoveDoorSmoothly()); // اجرای کوروتین برای حرکت نرم
+            StartCoroutine(MoveDoorSmoothly());
         }
         else
         {
@@ -53,11 +69,10 @@ public class Keyboard : MonoBehaviour
 
     private IEnumerator MoveDoorSmoothly()
     {
-        // پخش صدای حرکت در
         if (doorMoveSound != null)
             audio.PlayOneShot(doorMoveSound);
 
-        float duration = 2f; // مدت زمان حرکت (قابل تغییر)
+        float duration = 2f;
         float elapsed = 0f;
 
         Vector3 startPos = Object.transform.position;
@@ -68,15 +83,25 @@ public class Keyboard : MonoBehaviour
             elapsed += Time.deltaTime;
             float t = elapsed / duration;
 
-            // حرکت نرم (Lerp) برای پوزیشن و روتیشن
             Object.transform.position = Vector3.Lerp(startPos, targetPosition, t);
             Object.transform.rotation = Quaternion.Slerp(startRot, targetRotation, t);
 
             yield return null;
         }
 
-        // اطمینان از اینکه دقیقاً در مقصد قرار بگیره
         Object.transform.position = targetPosition;
         Object.transform.rotation = targetRotation;
+    }
+
+    private string GenerateRandomCode(int length)
+    {
+        string letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        string result = "";
+        for (int i = 0; i < length; i++)
+        {
+            int index = Random.Range(0, letters.Length);
+            result += letters[index];
+        }
+        return result;
     }
 }

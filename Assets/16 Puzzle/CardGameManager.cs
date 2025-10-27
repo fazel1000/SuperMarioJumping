@@ -53,31 +53,23 @@ public class CardGameManager : MonoBehaviour
         if (timerText != null)
             timerText.gameObject.SetActive(false);
 
-        // بررسی اینکه آیا onion از قبل قرار گرفته است یا نه
         if (PickupAndPlaceWithEffect.OnionPlaced)
-        {
             canClick = true;
-        }
         else
         {
-            // تا زمانی که onion قرار نگرفته، کلیک غیرفعال باشد
             canClick = false;
-            // مشترک شدن در رویداد برای فعال شدن بازی وقتی onion قرار گرفت
             PickupAndPlaceWithEffect.OnOnionPlaced += OnOnionPlacedHandler;
-            Debug.Log("Waiting for onion to be placed before allowing card clicks.");
         }
     }
 
     void OnDestroy()
     {
-        // لغو اشتراک از رویداد در صورت نابود شدن این شیء
         PickupAndPlaceWithEffect.OnOnionPlaced -= OnOnionPlacedHandler;
     }
 
     private void OnOnionPlacedHandler()
     {
         canClick = true;
-        Debug.Log("CardGameManager: Onion placed - enabling clicks.");
     }
 
     void Update()
@@ -190,7 +182,7 @@ public class CardGameManager : MonoBehaviour
         if (rewardCube == null) yield break;
 
         Quaternion startRot = rewardCube.transform.rotation;
-        Quaternion endRot = startRot * Quaternion.Euler(0, 180f, 0);
+        Quaternion endRot = startRot * Quaternion.Euler(0, 0, 180f);
 
         float t = 0f;
         while (t < rewardRotationDuration)
@@ -199,6 +191,7 @@ public class CardGameManager : MonoBehaviour
             t += Time.deltaTime;
             yield return null;
         }
+
         rewardCube.transform.rotation = endRot;
     }
 
