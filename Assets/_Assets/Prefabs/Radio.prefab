@@ -177,7 +177,7 @@ GameObject:
   - component: {fileID: 3452948489181839973}
   - component: {fileID: 6983370676745108832}
   - component: {fileID: 303985108977794336}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: Power Button
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -500,7 +500,7 @@ GameObject:
   - component: {fileID: 5523339395108645649}
   - component: {fileID: 7321202081854494320}
   - component: {fileID: 984713968068207292}
-  m_Layer: 0
+  m_Layer: 10
   m_Name: VolumeKnob
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -608,7 +608,7 @@ GameObject:
   - component: {fileID: 2551913304282245140}
   - component: {fileID: 4784233351277013170}
   - component: {fileID: 5304405315683514571}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: SongKnob
   m_TagString: Untagged
   m_Icon: {fileID: 0}

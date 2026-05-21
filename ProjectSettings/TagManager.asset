@@ -31,11 +31,11 @@ TagManager:
   - UI
   - Pickup
   - Ceiling Fan Shadow
-  - 
-  - 
-  - 
-  - 
-  - 
+  - RadioTurnOnOff
+  - RadioChangeSong
+  - RadioChangeVolume
+  - DoorKeyCollider
+  - TapAwayUI
   - 
   - 
   - 

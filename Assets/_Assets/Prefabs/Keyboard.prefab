@@ -13,7 +13,7 @@ GameObject:
   - component: {fileID: 8484805900056733142}
   - component: {fileID: 7835589550695105725}
   - component: {fileID: 861521682555929178}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: X
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -152,7 +152,7 @@ GameObject:
   - component: {fileID: 801687998252471922}
   - component: {fileID: 7796853774090029881}
   - component: {fileID: 4085152194497387236}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: O
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -291,7 +291,7 @@ GameObject:
   - component: {fileID: 991918310145172478}
   - component: {fileID: 5128798120854337211}
   - component: {fileID: 818799299096006745}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: T
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -430,7 +430,7 @@ GameObject:
   - component: {fileID: 8091607787531027892}
   - component: {fileID: 5861193726251350341}
   - component: {fileID: 8450117191842696233}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: C
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -569,7 +569,7 @@ GameObject:
   - component: {fileID: 6001594242067452102}
   - component: {fileID: 71633490018915639}
   - component: {fileID: 746820649163702017}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: A
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -727,6 +727,7 @@ Transform:
   - {fileID: 2852463999543982478}
   - {fileID: 8129810330979283384}
   - {fileID: 1927791230190788261}
+  - {fileID: 2491214809331505424}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: -90, y: 0, z: 0}
 --- !u!1 &2787793536065622754
@@ -828,7 +829,7 @@ GameObject:
   - component: {fileID: 1222163156658648017}
   - component: {fileID: 729481669316868147}
   - component: {fileID: 2771903237368681386}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: F
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -967,7 +968,7 @@ GameObject:
   - component: {fileID: 4621407662389017521}
   - component: {fileID: 6282655194782239278}
   - component: {fileID: 1115402077589683370}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: P
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1106,7 +1107,7 @@ GameObject:
   - component: {fileID: 741557225868251979}
   - component: {fileID: 2363274857298254206}
   - component: {fileID: 8726216454694089154}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: S
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1245,7 +1246,7 @@ GameObject:
   - component: {fileID: 4433863232993346987}
   - component: {fileID: 8715525431678151098}
   - component: {fileID: 8539835526161760972}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: ENTER
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1384,7 +1385,7 @@ GameObject:
   - component: {fileID: 4127026385788917039}
   - component: {fileID: 464708802468631474}
   - component: {fileID: 2254208687941617072}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: R
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1523,7 +1524,7 @@ GameObject:
   - component: {fileID: 9212772929636459738}
   - component: {fileID: 3308502539499953424}
   - component: {fileID: 6983217773255266659}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: B
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1798,7 +1799,7 @@ GameObject:
   - component: {fileID: 1809605941322962866}
   - component: {fileID: 5285824552529643516}
   - component: {fileID: 4604218175219329024}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: M
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1937,7 +1938,7 @@ GameObject:
   - component: {fileID: 2726615458844681709}
   - component: {fileID: 8507365883107550170}
   - component: {fileID: 5634441238706578322}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: G
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2076,7 +2077,7 @@ GameObject:
   - component: {fileID: 9007966895009185425}
   - component: {fileID: 8375319548810310763}
   - component: {fileID: 3711536516684235419}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: E
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2215,7 +2216,7 @@ GameObject:
   - component: {fileID: 7525051943441881175}
   - component: {fileID: 3652606490851128629}
   - component: {fileID: 6761494748619323819}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: H
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2354,7 +2355,7 @@ GameObject:
   - component: {fileID: 8934884075897501109}
   - component: {fileID: 541467972664081034}
   - component: {fileID: 1456139362826594215}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: W
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2493,7 +2494,7 @@ GameObject:
   - component: {fileID: 6093078197354655717}
   - component: {fileID: 4255645609870585478}
   - component: {fileID: 2402112807688218711}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: J
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2632,7 +2633,7 @@ GameObject:
   - component: {fileID: 1703685672266796621}
   - component: {fileID: 2107901832038423081}
   - component: {fileID: 7112750832014687183}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: D
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2771,7 +2772,7 @@ GameObject:
   - component: {fileID: 496352537823140140}
   - component: {fileID: 5014884747888118517}
   - component: {fileID: 3327010033519023023}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: N
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2910,7 +2911,7 @@ GameObject:
   - component: {fileID: 8207368967542625022}
   - component: {fileID: 8176677763352083709}
   - component: {fileID: 6142886053418706090}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: I
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -3049,7 +3050,7 @@ GameObject:
   - component: {fileID: 2305519665652143419}
   - component: {fileID: 8714763227499116400}
   - component: {fileID: 7304863391185576279}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: Z
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -3317,7 +3318,7 @@ GameObject:
   - component: {fileID: 535940676320113573}
   - component: {fileID: 6451331714055114740}
   - component: {fileID: 8023444645971965232}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: Y
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -3538,7 +3539,7 @@ GameObject:
   - component: {fileID: 4513715794096627062}
   - component: {fileID: 3402816141713124286}
   - component: {fileID: 2540210815351182836}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: L
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -3677,7 +3678,7 @@ GameObject:
   - component: {fileID: 5532972730057235845}
   - component: {fileID: 861181859265631526}
   - component: {fileID: 2076024550980694909}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: K
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -3803,6 +3804,59 @@ MonoBehaviour:
   PressButton: {fileID: 8300000, guid: de33d9eee61f9f44d9f8dfa237d5f1bb, type: 3}
   audio: {fileID: 3624068524650932390}
   cam: {fileID: 0}
+--- !u!1 &8517625457865564399
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2491214809331505424}
+  - component: {fileID: 6556012227293253642}
+  m_Layer: 11
+  m_Name: BoxCollider
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!4 &2491214809331505424
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8517625457865564399}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1082849363494797457}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &6556012227293253642
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8517625457865564399}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.2207706, y: 0.027548473, z: 0.20521492}
+  m_Center: {x: 0.00021255016, y: -0.018923944, z: -0.068661265}
 --- !u!1 &8517938672903921913
 GameObject:
   m_ObjectHideFlags: 0
@@ -3816,7 +3870,7 @@ GameObject:
   - component: {fileID: 1453618311411073593}
   - component: {fileID: 2690892417166318330}
   - component: {fileID: 862045773558507933}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: V
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -3955,7 +4009,7 @@ GameObject:
   - component: {fileID: 1447082213533872130}
   - component: {fileID: 1468505677634777176}
   - component: {fileID: 2212925793766014844}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: U
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -4094,7 +4148,7 @@ GameObject:
   - component: {fileID: 3666337656770832576}
   - component: {fileID: 5996425267390571922}
   - component: {fileID: 1851145693596425325}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: Q
   m_TagString: Untagged
   m_Icon: {fileID: 0}
