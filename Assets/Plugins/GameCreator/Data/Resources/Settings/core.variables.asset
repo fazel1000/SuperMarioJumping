@@ -21,5 +21,6 @@ MonoBehaviour:
       type: {class: VariablesRepository, ns: GameCreator.Runtime.Variables, asm: GameCreator.Runtime.Core}
       data:
         m_Variables:
-          m_NameVariables: []
+          m_NameVariables:
+          - {fileID: 11400000, guid: 93c4a3ed3c2752a4ea46ddf24f1000e5, type: 2}
           m_ListVariables: []
