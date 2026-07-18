@@ -2,20 +2,30 @@ using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using UnityEngine.UIElements;
+using UnityEngine.UI;
 using GameCreator.Runtime.Variables;
-
-using CanvasButton = UnityEngine.UI.Button;
-using CanvasSlider = UnityEngine.UI.Slider;
-using ToolkitButton = UnityEngine.UIElements.Button;
 
 public class MainMenuController : MonoBehaviour
 {
+    [Header("Canvas Main Menu")]
+    [SerializeField] private GameObject mainMenuPanel;
+    [SerializeField] private TMP_InputField playerNameInput;
+    [SerializeField] private TMP_InputField countryInput;
+
+    [SerializeField] private Button playButton;
+    [SerializeField] private Button optionsButton;
+    [SerializeField] private Button exitButton;
+
+    [SerializeField] private TMP_Text playButtonText;
+
     [Header("Canvas Options Menu")]
     [SerializeField] private GameObject optionsPanel;
-    [SerializeField] private CanvasSlider sensitivitySlider;
+    [SerializeField] private Slider sensitivitySlider;
     [SerializeField] private TMP_Dropdown qualityDropdown;
-    [SerializeField] private CanvasButton backButton;
+    [SerializeField] private Button backButton;
+
+    [Header("Pause Settings")]
+    [SerializeField] private bool pauseAllAudio = true;
 
     [Header("Game Creator Variables")]
     [SerializeField] private GlobalNameVariables gameSettingsVariables;
@@ -35,16 +45,6 @@ public class MainMenuController : MonoBehaviour
     private const string QualityKey = "GraphicsQuality";
     private const string SensitivityVariableName = "MouseSensitivity";
 
-    private UIDocument uiDocument;
-    private VisualElement root;
-
-    private TextField playerNameField;
-    private TextField countryField;
-
-    private ToolkitButton playButton;
-    private ToolkitButton optionsButton;
-    private ToolkitButton exitButton;
-
     private bool isGameStarted;
 
     private readonly List<string> qualityOptions =
@@ -57,72 +57,70 @@ public class MainMenuController : MonoBehaviour
 
     private void Start()
     {
-        uiDocument = GetComponent<UIDocument>();
-
-        if (uiDocument == null)
-        {
-            Debug.LogError(
-                "MainMenuController: UIDocument was not found."
-            );
-
-            return;
-        }
-
-        root = uiDocument.rootVisualElement;
-
-        if (root == null)
-        {
-            Debug.LogError(
-                "MainMenuController: Root VisualElement was not found."
-            );
-
-            return;
-        }
-
-        FindToolkitElements();
-        RegisterToolkitButtons();
+        RegisterButtons();
         SetupOptionsPanel();
-        LoadPlayerFields();
+        SetupPlayerFields();
 
-        Time.timeScale = 0f;
+        if (mainMenuPanel != null)
+        {
+            mainMenuPanel.SetActive(true);
+        }
 
-        UnityEngine.Cursor.visible = true;
-        UnityEngine.Cursor.lockState = CursorLockMode.None;
+        if (optionsPanel != null)
+        {
+            optionsPanel.SetActive(false);
+        }
+
+        PauseGame();
+
+        Cursor.visible = true;
+        Cursor.lockState = CursorLockMode.None;
     }
 
-    private void FindToolkitElements()
-    {
-        playerNameField =
-            root.Q<TextField>("playerNameField");
-
-        countryField =
-            root.Q<TextField>("countryField");
-
-        playButton =
-            root.Q<ToolkitButton>("playButton");
-
-        optionsButton =
-            root.Q<ToolkitButton>("optionsButton");
-
-        exitButton =
-            root.Q<ToolkitButton>("exitButton");
-    }
-
-    private void RegisterToolkitButtons()
+    private void RegisterButtons()
     {
         if (playButton != null)
         {
-            playButton.clicked += OnPlayClicked;
+            playButton.onClick.AddListener(OnPlayClicked);
         }
 
         if (optionsButton != null)
         {
-            optionsButton.clicked += OpenOptions;
+            optionsButton.onClick.AddListener(OpenOptions);
         }
 
         if (exitButton != null)
         {
-            exitButton.clicked += OnExitClicked;
+            exitButton.onClick.AddListener(OnExitClicked);
+        }
+
+        if (backButton != null)
+        {
+            backButton.onClick.AddListener(CloseOptions);
+        }
+    }
+
+    private void SetupPlayerFields()
+    {
+        playerName = "";
+        playerCountry = "";
+
+        if (playerNameInput != null)
+        {
+            playerNameInput.text = "";
+
+            playerNameInput.onValueChanged.AddListener(
+                value => playerName = value
+            );
+        }
+
+        if (countryInput != null)
+        {
+            countryInput.text = "";
+
+            countryInput.onValueChanged.AddListener(
+                value => playerCountry = value
+            );
         }
     }
 
@@ -130,16 +128,6 @@ public class MainMenuController : MonoBehaviour
     {
         SetupSensitivitySlider();
         SetupQualityDropdown();
-
-        if (backButton != null)
-        {
-            backButton.onClick.AddListener(CloseOptions);
-        }
-
-        if (optionsPanel != null)
-        {
-            optionsPanel.SetActive(false);
-        }
     }
 
     private void SetupSensitivitySlider()
@@ -159,10 +147,6 @@ public class MainMenuController : MonoBehaviour
 
         if (sensitivitySlider == null)
         {
-            Debug.LogWarning(
-                "MainMenuController: Sensitivity Slider is not assigned."
-            );
-
             return;
         }
 
@@ -187,9 +171,7 @@ public class MainMenuController : MonoBehaviour
             0.50f
         );
 
-        ApplySensitivityToGameCreator(
-            MouseSensitivity
-        );
+        ApplySensitivityToGameCreator(MouseSensitivity);
 
         PlayerPrefs.SetFloat(
             SensitivityKey,
@@ -201,21 +183,12 @@ public class MainMenuController : MonoBehaviour
         MouseSensitivityChanged?.Invoke(
             MouseSensitivity
         );
-
-        Debug.Log(
-            "Mouse Sensitivity changed to: " +
-            MouseSensitivity.ToString("0.00")
-        );
     }
 
     private void ApplySensitivityToGameCreator(float value)
     {
         if (gameSettingsVariables == null)
         {
-            Debug.LogWarning(
-                "MainMenuController: GameSettings Variables is not assigned."
-            );
-
             return;
         }
 
@@ -230,10 +203,6 @@ public class MainMenuController : MonoBehaviour
     {
         if (qualityDropdown == null)
         {
-            Debug.LogWarning(
-                "MainMenuController: Quality Dropdown is not assigned."
-            );
-
             return;
         }
 
@@ -301,21 +270,12 @@ public class MainMenuController : MonoBehaviour
 
         if (qualityIndex < 0)
         {
-            Debug.LogWarning(
-                "MainMenuController: No Unity quality level was found."
-            );
-
             return;
         }
 
         QualitySettings.SetQualityLevel(
             qualityIndex,
             true
-        );
-
-        Debug.Log(
-            "Graphics Quality changed to: " +
-            QualitySettings.names[qualityIndex]
         );
 
         if (save)
@@ -329,9 +289,7 @@ public class MainMenuController : MonoBehaviour
         }
     }
 
-    private int FindQualityIndex(
-        string requestedQuality
-    )
+    private int FindQualityIndex(string requestedQuality)
     {
         string[] availableQualities =
             QualitySettings.names;
@@ -381,48 +339,37 @@ public class MainMenuController : MonoBehaviour
         }
     }
 
-    private void LoadPlayerFields()
-    {
-        playerName = "";
-        playerCountry = "";
-
-        if (playerNameField != null)
-        {
-            playerName = playerNameField.value;
-
-            playerNameField.RegisterValueChangedCallback(
-                evt => playerName = evt.newValue
-            );
-        }
-
-        if (countryField != null)
-        {
-            playerCountry = countryField.value;
-
-            countryField.RegisterValueChangedCallback(
-                evt => playerCountry = evt.newValue
-            );
-        }
-    }
-
     private void Update()
     {
+        if (!isGameStarted)
+        {
+            return;
+        }
+
+        if (!Input.GetKeyDown(KeyCode.Escape))
+        {
+            return;
+        }
+
         if (
-            isGameStarted &&
-            Input.GetKeyDown(KeyCode.Escape)
+            optionsPanel != null &&
+            optionsPanel.activeSelf
         )
         {
-            if (
-                optionsPanel != null &&
-                optionsPanel.activeSelf
-            )
-            {
-                CloseOptions();
-            }
-            else
-            {
-                ShowMenu();
-            }
+            CloseOptions();
+            return;
+        }
+
+        if (
+            mainMenuPanel != null &&
+            mainMenuPanel.activeSelf
+        )
+        {
+            ResumeGame();
+        }
+        else
+        {
+            ShowMenu();
         }
     }
 
@@ -431,19 +378,56 @@ public class MainMenuController : MonoBehaviour
         ResumeGame();
     }
 
-    private void OpenOptions()
+    private void ResumeGame()
     {
-        if (optionsPanel == null)
-        {
-            Debug.LogError(
-                "MainMenuController: Options Panel is not assigned."
-            );
+        playerName =
+            playerNameInput == null ||
+            string.IsNullOrWhiteSpace(playerNameInput.text)
+                ? "Player"
+                : playerNameInput.text.Trim();
 
-            return;
+        playerCountry =
+            countryInput == null ||
+            string.IsNullOrWhiteSpace(countryInput.text)
+                ? "Unknown"
+                : countryInput.text.Trim();
+
+        if (mainMenuPanel != null)
+        {
+            mainMenuPanel.SetActive(false);
         }
 
-        root.style.display = DisplayStyle.None;
-        optionsPanel.SetActive(true);
+        if (optionsPanel != null)
+        {
+            optionsPanel.SetActive(false);
+        }
+
+        UnpauseGame();
+
+        Cursor.visible = false;
+        Cursor.lockState = CursorLockMode.Locked;
+
+        isGameStarted = true;
+
+        if (playButtonText != null)
+        {
+            playButtonText.text = "Resume";
+        }
+
+        PlayerPrefs.Save();
+    }
+
+    private void OpenOptions()
+    {
+        if (mainMenuPanel != null)
+        {
+            mainMenuPanel.SetActive(false);
+        }
+
+        if (optionsPanel != null)
+        {
+            optionsPanel.SetActive(true);
+        }
 
         if (sensitivitySlider != null)
         {
@@ -452,10 +436,10 @@ public class MainMenuController : MonoBehaviour
             );
         }
 
-        Time.timeScale = 0f;
+        PauseGame();
 
-        UnityEngine.Cursor.visible = true;
-        UnityEngine.Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+        Cursor.lockState = CursorLockMode.None;
     }
 
     public void CloseOptions()
@@ -465,53 +449,17 @@ public class MainMenuController : MonoBehaviour
             optionsPanel.SetActive(false);
         }
 
-        if (root != null)
+        if (mainMenuPanel != null)
         {
-            root.style.display = DisplayStyle.Flex;
+            mainMenuPanel.SetActive(true);
         }
+
+        PauseGame();
 
         PlayerPrefs.Save();
 
-        UnityEngine.Cursor.visible = true;
-        UnityEngine.Cursor.lockState = CursorLockMode.None;
-    }
-
-    private void ResumeGame()
-    {
-        playerName =
-            string.IsNullOrWhiteSpace(
-                playerNameField?.value
-            )
-                ? "Player"
-                : playerNameField.value.Trim();
-
-        playerCountry =
-            string.IsNullOrWhiteSpace(
-                countryField?.value
-            )
-                ? "Unknown"
-                : countryField.value.Trim();
-
-        if (optionsPanel != null)
-        {
-            optionsPanel.SetActive(false);
-        }
-
-        root.style.display = DisplayStyle.None;
-
-        Time.timeScale = 1f;
-
-        UnityEngine.Cursor.visible = false;
-        UnityEngine.Cursor.lockState = CursorLockMode.Locked;
-
-        isGameStarted = true;
-
-        if (playButton != null)
-        {
-            playButton.text = "Resume";
-        }
-
-        PlayerPrefs.Save();
+        Cursor.visible = true;
+        Cursor.lockState = CursorLockMode.None;
     }
 
     private void ShowMenu()
@@ -521,12 +469,35 @@ public class MainMenuController : MonoBehaviour
             optionsPanel.SetActive(false);
         }
 
-        root.style.display = DisplayStyle.Flex;
+        if (mainMenuPanel != null)
+        {
+            mainMenuPanel.SetActive(true);
+        }
 
+        PauseGame();
+
+        Cursor.visible = true;
+        Cursor.lockState = CursorLockMode.None;
+    }
+
+    private void PauseGame()
+    {
         Time.timeScale = 0f;
 
-        UnityEngine.Cursor.visible = true;
-        UnityEngine.Cursor.lockState = CursorLockMode.None;
+        if (pauseAllAudio)
+        {
+            AudioListener.pause = true;
+        }
+    }
+
+    private void UnpauseGame()
+    {
+        Time.timeScale = 1f;
+
+        if (pauseAllAudio)
+        {
+            AudioListener.pause = false;
+        }
     }
 
     private void OnExitClicked()
@@ -543,17 +514,22 @@ public class MainMenuController : MonoBehaviour
     {
         if (playButton != null)
         {
-            playButton.clicked -= OnPlayClicked;
+            playButton.onClick.RemoveListener(OnPlayClicked);
         }
 
         if (optionsButton != null)
         {
-            optionsButton.clicked -= OpenOptions;
+            optionsButton.onClick.RemoveListener(OpenOptions);
         }
 
         if (exitButton != null)
         {
-            exitButton.clicked -= OnExitClicked;
+            exitButton.onClick.RemoveListener(OnExitClicked);
+        }
+
+        if (backButton != null)
+        {
+            backButton.onClick.RemoveListener(CloseOptions);
         }
 
         if (sensitivitySlider != null)
@@ -570,11 +546,6 @@ public class MainMenuController : MonoBehaviour
             );
         }
 
-        if (backButton != null)
-        {
-            backButton.onClick.RemoveListener(
-                CloseOptions
-            );
-        }
+        AudioListener.pause = false;
     }
 }

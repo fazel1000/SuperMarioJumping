@@ -29,7 +29,22 @@ public class ClockWithDateAndWeather_LocalIcons : MonoBehaviour
     [Header("Settings")]
     public float weatherUpdateInterval = 300f;
 
+    [Min(1)]
+    public int geoCacheDays = 7;
+
     private bool haveFetchedOnce;
+
+    private const string CachedLatitudeKey =
+        "Weather_CachedLatitude";
+
+    private const string CachedLongitudeKey =
+        "Weather_CachedLongitude";
+
+    private const string CachedCityKey =
+        "Weather_CachedCity";
+
+    private const string CachedTimeKey =
+        "Weather_CachedTime";
 
     private void Start()
     {
@@ -51,7 +66,8 @@ public class ClockWithDateAndWeather_LocalIcons : MonoBehaviour
 
     private void Update()
     {
-        System.DateTime now = System.DateTime.Now;
+        System.DateTime now =
+            System.DateTime.Now;
 
         float hours = now.Hour % 12;
         float minutes = now.Minute;
@@ -62,111 +78,120 @@ public class ClockWithDateAndWeather_LocalIcons : MonoBehaviour
             (seconds + milliseconds / 1000f) * 6f;
 
         float minuteAngle =
-            (minutes +
-             seconds / 60f +
-             milliseconds / 60000f) * 6f;
+            (
+                minutes +
+                seconds / 60f +
+                milliseconds / 60000f
+            ) * 6f;
 
         float hourAngle =
-            (hours +
-             minutes / 60f +
-             seconds / 3600f) * 30f;
+            (
+                hours +
+                minutes / 60f +
+                seconds / 3600f
+            ) * 30f;
 
         if (hourHand != null)
         {
             hourHand.localRotation =
-                Quaternion.Euler(-hourAngle, 0f, 0f);
+                Quaternion.Euler(
+                    -hourAngle,
+                    0f,
+                    0f
+                );
         }
 
         if (minuteHand != null)
         {
             minuteHand.localRotation =
-                Quaternion.Euler(-minuteAngle, 0f, 0f);
+                Quaternion.Euler(
+                    -minuteAngle,
+                    0f,
+                    0f
+                );
         }
 
         if (secondHand != null)
         {
             secondHand.localRotation =
-                Quaternion.Euler(-secondAngle, 0f, 0f);
+                Quaternion.Euler(
+                    -secondAngle,
+                    0f,
+                    0f
+                );
         }
 
         if (dateText != null)
         {
-            dateText.text = now.ToString("yyyy/MM/dd");
+            dateText.text =
+                now.ToString("yyyy/MM/dd");
         }
     }
 
     private IEnumerator InitialGeoAndWeatherRoutine()
     {
-        const string geoUrl = "https://ipinfo.io/json";
+        float latitude;
+        float longitude;
+        string cityName;
 
-        float latitude = 0f;
-        float longitude = 0f;
-        bool gotGeoLocation = false;
+        bool gotGeoLocation =
+            TryLoadCachedLocation(
+                true,
+                out latitude,
+                out longitude,
+                out cityName
+            );
 
-        using (UnityWebRequest request =
-               UnityWebRequest.Get(geoUrl))
+        if (gotGeoLocation)
         {
-            request.timeout = 8;
+            ShowCity(cityName);
+        }
+        else
+        {
+            yield return StartCoroutine(
+                RequestLocationFromInternet(
+                    result =>
+                    {
+                        gotGeoLocation =
+                            result.success;
 
-            yield return request.SendWebRequest();
+                        latitude =
+                            result.latitude;
 
-            if (request.result !=
-                UnityWebRequest.Result.Success)
+                        longitude =
+                            result.longitude;
+
+                        cityName =
+                            result.city;
+                    }
+                )
+            );
+
+            if (gotGeoLocation)
             {
-                Debug.LogWarning(
-                    "IP geolocation failed: " +
-                    request.error
+                ShowCity(cityName);
+
+                SaveLocationCache(
+                    latitude,
+                    longitude,
+                    cityName
                 );
             }
             else
             {
-                try
-                {
-                    IPInfoResponse response =
-                        JsonUtility.FromJson<IPInfoResponse>(
-                            request.downloadHandler.text
-                        );
-
-                    if (response != null)
-                    {
-                        ShowCity(response.city);
-
-                        if (!string.IsNullOrEmpty(response.loc))
-                        {
-                            string[] coordinates =
-                                response.loc.Split(',');
-
-                            if (coordinates.Length == 2)
-                            {
-                                bool latitudeParsed =
-                                    float.TryParse(
-                                        coordinates[0],
-                                        NumberStyles.Float,
-                                        CultureInfo.InvariantCulture,
-                                        out latitude
-                                    );
-
-                                bool longitudeParsed =
-                                    float.TryParse(
-                                        coordinates[1],
-                                        NumberStyles.Float,
-                                        CultureInfo.InvariantCulture,
-                                        out longitude
-                                    );
-
-                                gotGeoLocation =
-                                    latitudeParsed &&
-                                    longitudeParsed;
-                            }
-                        }
-                    }
-                }
-                catch (System.Exception exception)
-                {
-                    Debug.LogWarning(
-                        "Failed to parse IP info JSON: " +
-                        exception.Message
+                // اگر درخواست اینترنتی شکست خورد،
+                // حتی از کش قدیمی هم استفاده کن
+                gotGeoLocation =
+                    TryLoadCachedLocation(
+                        false,
+                        out latitude,
+                        out longitude,
+                        out cityName
                     );
+
+                if (gotGeoLocation)
+                {
+                    ShowCity(cityName);
                 }
             }
         }
@@ -178,7 +203,10 @@ public class ClockWithDateAndWeather_LocalIcons : MonoBehaviour
         }
 
         yield return StartCoroutine(
-            GetWeatherByLatLon(latitude, longitude)
+            GetWeatherByLatLon(
+                latitude,
+                longitude
+            )
         );
 
         while (true)
@@ -194,6 +222,223 @@ public class ClockWithDateAndWeather_LocalIcons : MonoBehaviour
                 )
             );
         }
+    }
+
+    private IEnumerator RequestLocationFromInternet(
+        System.Action<GeoResult> callback
+    )
+    {
+        const string geoUrl =
+            "https://ipinfo.io/json";
+
+        GeoResult result =
+            new GeoResult();
+
+        using (UnityWebRequest request =
+               UnityWebRequest.Get(geoUrl))
+        {
+            request.timeout = 8;
+
+            yield return request.SendWebRequest();
+
+            if (request.result !=
+                UnityWebRequest.Result.Success)
+            {
+                Debug.LogWarning(
+                    "IP geolocation failed: " +
+                    request.error
+                );
+
+                callback?.Invoke(result);
+                yield break;
+            }
+
+            try
+            {
+                IPInfoResponse response =
+                    JsonUtility.FromJson<
+                        IPInfoResponse
+                    >(
+                        request.downloadHandler.text
+                    );
+
+                if (
+                    response == null ||
+                    string.IsNullOrWhiteSpace(
+                        response.loc
+                    )
+                )
+                {
+                    callback?.Invoke(result);
+                    yield break;
+                }
+
+                string[] coordinates =
+                    response.loc.Split(',');
+
+                if (coordinates.Length != 2)
+                {
+                    callback?.Invoke(result);
+                    yield break;
+                }
+
+                bool latitudeParsed =
+                    float.TryParse(
+                        coordinates[0],
+                        NumberStyles.Float,
+                        CultureInfo.InvariantCulture,
+                        out result.latitude
+                    );
+
+                bool longitudeParsed =
+                    float.TryParse(
+                        coordinates[1],
+                        NumberStyles.Float,
+                        CultureInfo.InvariantCulture,
+                        out result.longitude
+                    );
+
+                result.city =
+                    string.IsNullOrWhiteSpace(
+                        response.city
+                    )
+                        ? ""
+                        : response.city.Trim();
+
+                result.success =
+                    latitudeParsed &&
+                    longitudeParsed;
+            }
+            catch (System.Exception exception)
+            {
+                Debug.LogWarning(
+                    "Failed to parse IP info JSON: " +
+                    exception.Message
+                );
+            }
+        }
+
+        callback?.Invoke(result);
+    }
+
+    private bool TryLoadCachedLocation(
+        bool requireFreshCache,
+        out float latitude,
+        out float longitude,
+        out string cityName
+    )
+    {
+        latitude = 0f;
+        longitude = 0f;
+        cityName = "";
+
+        bool hasCache =
+            PlayerPrefs.HasKey(
+                CachedLatitudeKey
+            ) &&
+            PlayerPrefs.HasKey(
+                CachedLongitudeKey
+            ) &&
+            PlayerPrefs.HasKey(
+                CachedTimeKey
+            );
+
+        if (!hasCache)
+        {
+            return false;
+        }
+
+        if (requireFreshCache)
+        {
+            string cachedTimeText =
+                PlayerPrefs.GetString(
+                    CachedTimeKey,
+                    "0"
+                );
+
+            if (
+                !long.TryParse(
+                    cachedTimeText,
+                    out long cachedUnixTime
+                )
+            )
+            {
+                return false;
+            }
+
+            long currentUnixTime =
+                System.DateTimeOffset
+                    .UtcNow
+                    .ToUnixTimeSeconds();
+
+            long cacheLifetimeSeconds =
+                geoCacheDays *
+                24L *
+                60L *
+                60L;
+
+            bool cacheExpired =
+                currentUnixTime -
+                cachedUnixTime >
+                cacheLifetimeSeconds;
+
+            if (cacheExpired)
+            {
+                return false;
+            }
+        }
+
+        latitude =
+            PlayerPrefs.GetFloat(
+                CachedLatitudeKey
+            );
+
+        longitude =
+            PlayerPrefs.GetFloat(
+                CachedLongitudeKey
+            );
+
+        cityName =
+            PlayerPrefs.GetString(
+                CachedCityKey,
+                ""
+            );
+
+        return true;
+    }
+
+    private void SaveLocationCache(
+        float latitude,
+        float longitude,
+        string cityName
+    )
+    {
+        PlayerPrefs.SetFloat(
+            CachedLatitudeKey,
+            latitude
+        );
+
+        PlayerPrefs.SetFloat(
+            CachedLongitudeKey,
+            longitude
+        );
+
+        PlayerPrefs.SetString(
+            CachedCityKey,
+            cityName ?? ""
+        );
+
+        long currentUnixTime =
+            System.DateTimeOffset
+                .UtcNow
+                .ToUnixTimeSeconds();
+
+        PlayerPrefs.SetString(
+            CachedTimeKey,
+            currentUnixTime.ToString()
+        );
+
+        PlayerPrefs.Save();
     }
 
     private void ShowCity(string cityName)
@@ -235,8 +480,10 @@ public class ClockWithDateAndWeather_LocalIcons : MonoBehaviour
                     request.error
                 );
 
-                if (!haveFetchedOnce &&
-                    temperatureText != null)
+                if (
+                    !haveFetchedOnce &&
+                    temperatureText != null
+                )
                 {
                     temperatureText.text = "";
                 }
@@ -260,29 +507,39 @@ public class ClockWithDateAndWeather_LocalIcons : MonoBehaviour
         try
         {
             WeatherResponse response =
-                JsonUtility.FromJson<WeatherResponse>(json);
+                JsonUtility.FromJson<
+                    WeatherResponse
+                >(json);
 
-            if (response == null ||
-                response.current_weather == null)
+            if (
+                response == null ||
+                response.current_weather == null
+            )
             {
                 return;
             }
 
-            float temperature =
-                response.current_weather.temperature;
+            int roundedTemperature =
+                Mathf.RoundToInt(
+                    response
+                        .current_weather
+                        .temperature
+                );
 
             haveFetchedOnce = true;
 
             if (temperatureText != null)
             {
                 temperatureText.text =
-                   $"{Mathf.RoundToInt(temperature)}\n" +
-                   "<size=65%>°C</size>";;
+                    $"{roundedTemperature}\n" +
+                    "<size=65%>°C</size>";
             }
 
             Sprite selectedSprite =
                 GetWeatherSprite(
-                    response.current_weather.weathercode
+                    response
+                        .current_weather
+                        .weathercode
                 );
 
             if (weatherIcon == null)
@@ -292,7 +549,9 @@ public class ClockWithDateAndWeather_LocalIcons : MonoBehaviour
 
             if (selectedSprite != null)
             {
-                weatherIcon.sprite = selectedSprite;
+                weatherIcon.sprite =
+                    selectedSprite;
+
                 weatherIcon.enabled = true;
             }
             else
@@ -314,23 +573,28 @@ public class ClockWithDateAndWeather_LocalIcons : MonoBehaviour
         }
     }
 
-    private Sprite GetWeatherSprite(int weatherCode)
+    private Sprite GetWeatherSprite(
+        int weatherCode
+    )
     {
         if (weatherCode == 0)
         {
             return sunnySprite;
         }
 
-        if (weatherCode == 1 ||
+        if (
+            weatherCode == 1 ||
             weatherCode == 2 ||
             weatherCode == 3 ||
             weatherCode == 45 ||
-            weatherCode == 48)
+            weatherCode == 48
+        )
         {
             return cloudySprite;
         }
 
-        if (weatherCode == 51 ||
+        if (
+            weatherCode == 51 ||
             weatherCode == 53 ||
             weatherCode == 55 ||
             weatherCode == 61 ||
@@ -338,16 +602,19 @@ public class ClockWithDateAndWeather_LocalIcons : MonoBehaviour
             weatherCode == 65 ||
             weatherCode == 80 ||
             weatherCode == 81 ||
-            weatherCode == 82)
+            weatherCode == 82
+        )
         {
             return rainySprite;
         }
 
-        if (weatherCode == 71 ||
+        if (
+            weatherCode == 71 ||
             weatherCode == 73 ||
             weatherCode == 75 ||
             weatherCode == 85 ||
-            weatherCode == 86)
+            weatherCode == 86
+        )
         {
             return snowySprite;
         }
@@ -357,8 +624,10 @@ public class ClockWithDateAndWeather_LocalIcons : MonoBehaviour
 
     private void ClearWeatherDisplay()
     {
-        if (temperatureText != null &&
-            !haveFetchedOnce)
+        if (
+            temperatureText != null &&
+            !haveFetchedOnce
+        )
         {
             temperatureText.text = "";
         }
@@ -372,6 +641,14 @@ public class ClockWithDateAndWeather_LocalIcons : MonoBehaviour
         {
             weatherIcon.enabled = false;
         }
+    }
+
+    private struct GeoResult
+    {
+        public bool success;
+        public float latitude;
+        public float longitude;
+        public string city;
     }
 
     [System.Serializable]
