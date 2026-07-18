@@ -1,7 +1,8 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
-using UnityEngine;
 using TMPro;
+using UnityEngine;
 
 public class CardGameManager : MonoBehaviour
 {
@@ -13,15 +14,24 @@ public class CardGameManager : MonoBehaviour
     [Header("Cards Settings")]
     [SerializeField] private float flipDuration = 0.3f;
     [SerializeField] private float waitBeforeFlipBack = 1f;
+
     [SerializeField] private string[] validTags =
-        { "1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16" };
+    {
+        "1", "2", "3", "4",
+        "5", "6", "7", "8",
+        "9", "10", "11", "12",
+        "13", "14", "15", "16"
+    };
 
     [Header("End Game Cube")]
     public GameObject rewardCube;
-    [SerializeField] private float rewardRotationDuration = 1f;
+
+    [SerializeField]
+    private float rewardRotationDuration = 1f;
 
     [Header("Timer UI")]
     public TMP_Text timerText;
+
     private float timer = 0f;
     private bool timerRunning = false;
 
@@ -30,41 +40,57 @@ public class CardGameManager : MonoBehaviour
 
     private GameObject firstCard = null;
     private GameObject secondCard = null;
+
     private bool canClick = true;
     private bool gameOver = false;
 
-    private List<GameObject> allCards = new List<GameObject>();
-    private List<Vector3> originalPositions = new List<Vector3>();
+    private readonly List<GameObject> allCards =
+        new List<GameObject>();
 
-    void Start()
+    private readonly List<Vector3> originalPositions =
+        new List<Vector3>();
+
+    private void Start()
     {
-        GameObject[] cards = GameObject.FindObjectsOfType<GameObject>();
-        foreach (GameObject c in cards)
+        GameObject[] cards =
+            GameObject.FindObjectsOfType<GameObject>();
+
+        foreach (GameObject cardObject in cards)
         {
-            if (IsValidTag(c.tag) && c.GetComponent<CardBehaviour>())
+            if (IsValidTag(cardObject.tag) &&
+                cardObject.GetComponent<CardBehaviour>() != null)
             {
-                allCards.Add(c);
-                originalPositions.Add(c.transform.position);
+                allCards.Add(cardObject);
+                originalPositions.Add(
+                    cardObject.transform.position
+                );
             }
         }
 
         ShuffleCardPositions();
 
         if (timerText != null)
+        {
             timerText.gameObject.SetActive(false);
+        }
 
         if (PickupAndPlaceWithEffect.OnionPlaced)
+        {
             canClick = true;
+        }
         else
         {
             canClick = false;
-            PickupAndPlaceWithEffect.OnOnionPlaced += OnOnionPlacedHandler;
+
+            PickupAndPlaceWithEffect.OnOnionPlaced +=
+                OnOnionPlacedHandler;
         }
     }
 
-    void OnDestroy()
+    private void OnDestroy()
     {
-        PickupAndPlaceWithEffect.OnOnionPlaced -= OnOnionPlacedHandler;
+        PickupAndPlaceWithEffect.OnOnionPlaced -=
+            OnOnionPlacedHandler;
     }
 
     private void OnOnionPlacedHandler()
@@ -72,9 +98,12 @@ public class CardGameManager : MonoBehaviour
         canClick = true;
     }
 
-    void Update()
+    private void Update()
     {
-        if (!canClick || gameOver) return;
+        if (!canClick || gameOver)
+        {
+            return;
+        }
 
         if (timerRunning)
         {
@@ -82,37 +111,70 @@ public class CardGameManager : MonoBehaviour
             UpdateTimerUI();
         }
 
-        if (Input.GetMouseButtonDown(0))
+        if (!Input.GetMouseButtonDown(0))
         {
-            Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
-            if (Physics.Raycast(ray, out RaycastHit hit))
+            return;
+        }
+
+        Camera mainCamera = Camera.main;
+
+        if (mainCamera == null)
+        {
+            return;
+        }
+
+        Ray ray = mainCamera.ScreenPointToRay(
+            Input.mousePosition
+        );
+
+        if (!Physics.Raycast(ray, out RaycastHit hit))
+        {
+            return;
+        }
+
+        GameObject clickedCard = hit.collider.gameObject;
+
+        if (!IsValidTag(clickedCard.tag))
+        {
+            return;
+        }
+
+        if (clickedCard == firstCard ||
+            clickedCard == secondCard)
+        {
+            return;
+        }
+
+        CardBehaviour card =
+            clickedCard.GetComponent<CardBehaviour>();
+
+        if (card == null || card.isFlipped)
+        {
+            return;
+        }
+
+        if (!timerRunning)
+        {
+            timerRunning = true;
+
+            if (timerText != null)
             {
-                GameObject clickedCard = hit.collider.gameObject;
-
-                if (!IsValidTag(clickedCard.tag)) return;
-                if (clickedCard == firstCard || clickedCard == secondCard) return;
-
-                CardBehaviour card = clickedCard.GetComponent<CardBehaviour>();
-                if (card == null || card.isFlipped) return;
-
-                if (!timerRunning)
-                {
-                    timerRunning = true;
-                    if (timerText != null)
-                        timerText.gameObject.SetActive(true);
-                }
-
-                StartCoroutine(card.Flip(true));
-
-                if (firstCard == null)
-                    firstCard = clickedCard;
-                else if (secondCard == null)
-                {
-                    secondCard = clickedCard;
-                    canClick = false;
-                    StartCoroutine(CheckMatch());
-                }
+                timerText.gameObject.SetActive(true);
             }
+        }
+
+        StartCoroutine(card.Flip(true));
+
+        if (firstCard == null)
+        {
+            firstCard = clickedCard;
+        }
+        else if (secondCard == null)
+        {
+            secondCard = clickedCard;
+            canClick = false;
+
+            StartCoroutine(CheckMatch());
         }
     }
 
@@ -120,19 +182,37 @@ public class CardGameManager : MonoBehaviour
     {
         yield return new WaitForSeconds(flipDuration);
 
-        CardBehaviour card1 = firstCard.GetComponent<CardBehaviour>();
-        CardBehaviour card2 = secondCard.GetComponent<CardBehaviour>();
+        CardBehaviour card1 =
+            firstCard.GetComponent<CardBehaviour>();
+
+        CardBehaviour card2 =
+            secondCard.GetComponent<CardBehaviour>();
 
         if (firstCard.tag == secondCard.tag)
         {
-            AudioMusic.PlayOneShot(MatchAudioClip);
+            if (AudioMusic != null &&
+                MatchAudioClip != null)
+            {
+                AudioMusic.PlayOneShot(MatchAudioClip);
+            }
+
             card1.Lock();
             card2.Lock();
         }
         else
         {
-            yield return new WaitForSeconds(waitBeforeFlipBack);
-            AudioMusic.PlayOneShot(NotMatchAudioClip);
+            yield return new WaitForSeconds(
+                waitBeforeFlipBack
+            );
+
+            if (AudioMusic != null &&
+                NotMatchAudioClip != null)
+            {
+                AudioMusic.PlayOneShot(
+                    NotMatchAudioClip
+                );
+            }
+
             StartCoroutine(card1.Flip(false));
             StartCoroutine(card2.Flip(false));
         }
@@ -141,78 +221,181 @@ public class CardGameManager : MonoBehaviour
         secondCard = null;
         canClick = true;
 
-        if (CheckAllMatched())
+        if (!CheckAllMatched())
         {
-            timerRunning = false;
-            yield return new WaitForSeconds(1f);
-            StartCoroutine(SpinRewardCube());
-            gameOver = true;
-
-            if (timerText != null)
-                timerText.gameObject.SetActive(false);
-
-            if (leaderboardManager != null &&
-                !string.IsNullOrEmpty(MainMenuController.playerName) &&
-                !string.IsNullOrEmpty(MainMenuController.playerCountry))
-            {
-                leaderboardManager.SubmitScore(MainMenuController.playerName, MainMenuController.playerCountry, timer);
-            }
+            yield break;
         }
+
+        timerRunning = false;
+
+        yield return new WaitForSeconds(1f);
+
+        StartCoroutine(SpinRewardCube());
+
+        gameOver = true;
+
+        if (timerText != null)
+        {
+            timerText.gameObject.SetActive(false);
+        }
+
+        SubmitRecordIfPlayerInfoIsValid();
+    }
+
+    private void SubmitRecordIfPlayerInfoIsValid()
+    {
+        string enteredName =
+            MainMenuController.playerName?.Trim();
+
+        string enteredCountry =
+            MainMenuController.playerCountry?.Trim();
+
+        bool nameIsValid =
+            !string.IsNullOrWhiteSpace(enteredName) &&
+            !string.Equals(
+                enteredName,
+                "Player",
+                StringComparison.OrdinalIgnoreCase
+            );
+
+        bool countryIsValid =
+            !string.IsNullOrWhiteSpace(enteredCountry) &&
+            !string.Equals(
+                enteredCountry,
+                "Unknown",
+                StringComparison.OrdinalIgnoreCase
+            );
+
+        if (!nameIsValid || !countryIsValid)
+        {
+            Debug.Log(
+                "Record was not submitted: " +
+                "player name and country are required."
+            );
+
+            return;
+        }
+
+        if (leaderboardManager == null)
+        {
+            Debug.LogWarning(
+                "Record was not submitted: " +
+                "LeaderboardManager is not assigned."
+            );
+
+            return;
+        }
+
+        leaderboardManager.SubmitScore(
+            enteredName,
+            enteredCountry,
+            timer
+        );
+
+        Debug.Log(
+            "Record submitted for: " +
+            enteredName + " - " + enteredCountry
+        );
     }
 
     private bool CheckAllMatched()
     {
-        foreach (GameObject card in allCards)
+        foreach (GameObject cardObject in allCards)
         {
-            if (!card.GetComponent<CardBehaviour>().isFlipped)
+            CardBehaviour card =
+                cardObject.GetComponent<CardBehaviour>();
+
+            if (card == null || !card.isFlipped)
+            {
                 return false;
+            }
         }
+
         return true;
     }
 
-    private bool IsValidTag(string tag)
+    private bool IsValidTag(string objectTag)
     {
-        foreach (string t in validTags)
-            if (tag == t) return true;
+        foreach (string validTag in validTags)
+        {
+            if (objectTag == validTag)
+            {
+                return true;
+            }
+        }
+
         return false;
     }
 
     private IEnumerator SpinRewardCube()
     {
-        if (rewardCube == null) yield break;
-
-        Quaternion startRot = rewardCube.transform.rotation;
-        Quaternion endRot = startRot * Quaternion.Euler(0, 0, 180f);
-
-        float t = 0f;
-        while (t < rewardRotationDuration)
+        if (rewardCube == null)
         {
-            rewardCube.transform.rotation = Quaternion.Slerp(startRot, endRot, t / rewardRotationDuration);
-            t += Time.deltaTime;
+            yield break;
+        }
+
+        Quaternion startRotation =
+            rewardCube.transform.rotation;
+
+        Quaternion endRotation =
+            startRotation *
+            Quaternion.Euler(0f, 0f, 180f);
+
+        float elapsedTime = 0f;
+
+        while (elapsedTime < rewardRotationDuration)
+        {
+            float progress =
+                elapsedTime / rewardRotationDuration;
+
+            rewardCube.transform.rotation =
+                Quaternion.Slerp(
+                    startRotation,
+                    endRotation,
+                    progress
+                );
+
+            elapsedTime += Time.deltaTime;
+
             yield return null;
         }
 
-        rewardCube.transform.rotation = endRot;
+        rewardCube.transform.rotation = endRotation;
     }
 
     private void ShuffleCardPositions()
     {
-        List<Vector3> positions = new List<Vector3>(originalPositions);
-        foreach (GameObject card in allCards)
+        List<Vector3> availablePositions =
+            new List<Vector3>(originalPositions);
+
+        foreach (GameObject cardObject in allCards)
         {
-            int rand = Random.Range(0, positions.Count);
-            card.transform.position = positions[rand];
-            positions.RemoveAt(rand);
+            int randomIndex = UnityEngine.Random.Range(
+                0,
+                availablePositions.Count
+            );
+
+            cardObject.transform.position =
+                availablePositions[randomIndex];
+
+            availablePositions.RemoveAt(randomIndex);
         }
     }
 
     private void UpdateTimerUI()
     {
-        if (timerText != null)
+        if (timerText == null)
         {
-            int minutes = Mathf.FloorToInt(timer / 60f);
-            int seconds = Mathf.FloorToInt(timer % 60f);
-            timerText.text = string.Format("{0:00}:{1:00}", minutes, seconds);
+            return;
         }
+
+        int minutes =
+            Mathf.FloorToInt(timer / 60f);
+
+        int seconds =
+            Mathf.FloorToInt(timer % 60f);
+
+        timerText.text =
+            $"{minutes:00}:{seconds:00}";
     }
 }

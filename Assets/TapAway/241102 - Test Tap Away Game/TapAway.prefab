@@ -72,7 +72,7 @@ MonoBehaviour:
             rid: 4594694313010790885
         m_WaitToComplete: 0
         m_Config:
-          m_Volume: 0.4
+          m_Volume: 1
           m_Pitch: {x: 1, y: 1}
           m_TransitionIn: 0
           m_UpdateMode: 0
@@ -472,7 +472,7 @@ MonoBehaviour:
             rid: 4594694321227169887
         m_WaitToComplete: 0
         m_Config:
-          m_Volume: 0.4
+          m_Volume: 1
           m_Pitch: {x: 1, y: 1}
           m_TransitionIn: 0
           m_UpdateMode: 0

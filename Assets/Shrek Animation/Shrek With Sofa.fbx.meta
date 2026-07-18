@@ -3,7 +3,12 @@ guid: e6f288b9e59a7574c98ff48fc1e9314e
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MI_Shrek
+    second: {fileID: 2100000, guid: 2a2d0831ac484aa44ab7547ab7f07e4e, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
