@@ -1,8 +1,9 @@
 using System.Collections;
+using System.Globalization;
+using TMPro;
 using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.UI;
-using TMPro;
 
 public class ClockWithDateAndWeather_LocalIcons : MonoBehaviour
 {
@@ -14,28 +15,41 @@ public class ClockWithDateAndWeather_LocalIcons : MonoBehaviour
     [Header("Date & Weather Display")]
     public TMP_Text dateText;
     public TMP_Text temperatureText;
+    public TMP_Text cityText;
 
-    [Header("Weather Icon (UI Image)")]
+    [Header("Weather Icon")]
     public Image weatherIcon;
 
-    [Header("Assign Sprites (drag & drop)")]
+    [Header("Assign Sprites")]
     public Sprite sunnySprite;
     public Sprite cloudySprite;
     public Sprite rainySprite;
     public Sprite snowySprite;
 
     [Header("Settings")]
-    public float weatherUpdateInterval = 300f; // هر 5 دقیقه یکبار آپدیت
+    public float weatherUpdateInterval = 300f;
 
-    private string lastTemperature = null;
-    private bool haveFetchedOnce = false;
+    private bool haveFetchedOnce;
 
     private void Start()
     {
+        if (cityText != null)
+        {
+            cityText.text = "";
+        }
+
+        if (temperatureText != null)
+        {
+            temperatureText.text = "";
+            temperatureText.richText = true;
+            temperatureText.alignment =
+                TextAlignmentOptions.Center;
+        }
+
         StartCoroutine(InitialGeoAndWeatherRoutine());
     }
 
-    void Update()
+    private void Update()
     {
         System.DateTime now = System.DateTime.Now;
 
@@ -44,174 +58,340 @@ public class ClockWithDateAndWeather_LocalIcons : MonoBehaviour
         float seconds = now.Second;
         float milliseconds = now.Millisecond;
 
-        float secondAngle = (seconds + milliseconds / 1000f) * 6f;
-        float minuteAngle = (minutes + seconds / 60f + milliseconds / 60000f) * 6f;
-        float hourAngle = (hours + minutes / 60f + seconds / 3600f) * 30f;
+        float secondAngle =
+            (seconds + milliseconds / 1000f) * 6f;
+
+        float minuteAngle =
+            (minutes +
+             seconds / 60f +
+             milliseconds / 60000f) * 6f;
+
+        float hourAngle =
+            (hours +
+             minutes / 60f +
+             seconds / 3600f) * 30f;
 
         if (hourHand != null)
-            hourHand.localRotation = Quaternion.Euler(-hourAngle, 0f, 0f);
+        {
+            hourHand.localRotation =
+                Quaternion.Euler(-hourAngle, 0f, 0f);
+        }
 
         if (minuteHand != null)
-            minuteHand.localRotation = Quaternion.Euler(-minuteAngle, 0f, 0f);
+        {
+            minuteHand.localRotation =
+                Quaternion.Euler(-minuteAngle, 0f, 0f);
+        }
 
         if (secondHand != null)
-            secondHand.localRotation = Quaternion.Euler(-secondAngle, 0f, 0f);
+        {
+            secondHand.localRotation =
+                Quaternion.Euler(-secondAngle, 0f, 0f);
+        }
 
         if (dateText != null)
+        {
             dateText.text = now.ToString("yyyy/MM/dd");
+        }
     }
 
-    IEnumerator InitialGeoAndWeatherRoutine()
+    private IEnumerator InitialGeoAndWeatherRoutine()
     {
-        string geoUrl = "https://ipinfo.io/json";
+        const string geoUrl = "https://ipinfo.io/json";
 
-        float lat = 0f;
-        float lon = 0f;
-        bool gotGeo = false;
+        float latitude = 0f;
+        float longitude = 0f;
+        bool gotGeoLocation = false;
 
-        using (UnityWebRequest uwr = UnityWebRequest.Get(geoUrl))
+        using (UnityWebRequest request =
+               UnityWebRequest.Get(geoUrl))
         {
-            uwr.timeout = 8;
-            yield return uwr.SendWebRequest();
+            request.timeout = 8;
 
-            if (uwr.result != UnityWebRequest.Result.Success)
+            yield return request.SendWebRequest();
+
+            if (request.result !=
+                UnityWebRequest.Result.Success)
             {
-                Debug.LogWarning("IP geolocation failed: " + uwr.error);
+                Debug.LogWarning(
+                    "IP geolocation failed: " +
+                    request.error
+                );
             }
             else
             {
                 try
                 {
-                    string geoJson = uwr.downloadHandler.text;
-                    IPInfoResponse ipResp = JsonUtility.FromJson<IPInfoResponse>(geoJson);
+                    IPInfoResponse response =
+                        JsonUtility.FromJson<IPInfoResponse>(
+                            request.downloadHandler.text
+                        );
 
-                    if (ipResp != null && !string.IsNullOrEmpty(ipResp.loc))
+                    if (response != null)
                     {
-                        string[] parts = ipResp.loc.Split(',');
-                        if (parts.Length == 2)
+                        ShowCity(response.city);
+
+                        if (!string.IsNullOrEmpty(response.loc))
                         {
-                            float.TryParse(parts[0], out lat);
-                            float.TryParse(parts[1], out lon);
-                            gotGeo = true;
+                            string[] coordinates =
+                                response.loc.Split(',');
+
+                            if (coordinates.Length == 2)
+                            {
+                                bool latitudeParsed =
+                                    float.TryParse(
+                                        coordinates[0],
+                                        NumberStyles.Float,
+                                        CultureInfo.InvariantCulture,
+                                        out latitude
+                                    );
+
+                                bool longitudeParsed =
+                                    float.TryParse(
+                                        coordinates[1],
+                                        NumberStyles.Float,
+                                        CultureInfo.InvariantCulture,
+                                        out longitude
+                                    );
+
+                                gotGeoLocation =
+                                    latitudeParsed &&
+                                    longitudeParsed;
+                            }
                         }
                     }
                 }
-                catch (System.Exception ex)
+                catch (System.Exception exception)
                 {
-                    Debug.LogWarning("Failed parse IP info JSON: " + ex.Message);
+                    Debug.LogWarning(
+                        "Failed to parse IP info JSON: " +
+                        exception.Message
+                    );
                 }
             }
         }
 
-        if (gotGeo)
+        if (!gotGeoLocation)
         {
-            yield return StartCoroutine(GetWeatherByLatLon(lat, lon));
-            while (true)
-            {
-                yield return new WaitForSeconds(weatherUpdateInterval);
-                yield return StartCoroutine(GetWeatherByLatLon(lat, lon));
-            }
+            ClearWeatherDisplay();
+            yield break;
         }
-        else
-        {
-            if (temperatureText != null && !haveFetchedOnce)
-                temperatureText.text = "";
 
-            if (weatherIcon != null)
-                weatherIcon.enabled = false; // ❌ آیکون غیرفعال
+        yield return StartCoroutine(
+            GetWeatherByLatLon(latitude, longitude)
+        );
+
+        while (true)
+        {
+            yield return new WaitForSeconds(
+                weatherUpdateInterval
+            );
+
+            yield return StartCoroutine(
+                GetWeatherByLatLon(
+                    latitude,
+                    longitude
+                )
+            );
         }
     }
 
-    IEnumerator GetWeatherByLatLon(float latitude, float longitude)
+    private void ShowCity(string cityName)
     {
-        string url = $"https://api.open-meteo.com/v1/forecast?latitude={latitude}&longitude={longitude}&current_weather=true";
-
-        using (UnityWebRequest uwr = UnityWebRequest.Get(url))
+        if (cityText == null)
         {
-            uwr.timeout = 10;
-            yield return uwr.SendWebRequest();
+            return;
+        }
 
-            if (uwr.result != UnityWebRequest.Result.Success)
+        cityText.text =
+            string.IsNullOrWhiteSpace(cityName)
+                ? ""
+                : cityName.Trim();
+    }
+
+    private IEnumerator GetWeatherByLatLon(
+        float latitude,
+        float longitude
+    )
+    {
+        string url =
+            "https://api.open-meteo.com/v1/forecast" +
+            $"?latitude={latitude.ToString(CultureInfo.InvariantCulture)}" +
+            $"&longitude={longitude.ToString(CultureInfo.InvariantCulture)}" +
+            "&current_weather=true";
+
+        using (UnityWebRequest request =
+               UnityWebRequest.Get(url))
+        {
+            request.timeout = 10;
+
+            yield return request.SendWebRequest();
+
+            if (request.result !=
+                UnityWebRequest.Result.Success)
             {
-                Debug.LogWarning("Weather request failed: " + uwr.error);
+                Debug.LogWarning(
+                    "Weather request failed: " +
+                    request.error
+                );
 
-                if (!haveFetchedOnce && temperatureText != null)
+                if (!haveFetchedOnce &&
+                    temperatureText != null)
+                {
                     temperatureText.text = "";
+                }
 
                 if (weatherIcon != null)
-                    weatherIcon.enabled = false; // ❌ آیکون غیرفعال
+                {
+                    weatherIcon.enabled = false;
+                }
             }
             else
             {
-                string json = uwr.downloadHandler.text;
-                ProcessWeatherJson(json);
+                ProcessWeatherJson(
+                    request.downloadHandler.text
+                );
             }
         }
     }
 
-    void ProcessWeatherJson(string json)
+    private void ProcessWeatherJson(string json)
     {
         try
         {
-            WeatherResponse resp = JsonUtility.FromJson<WeatherResponse>(json);
-            if (resp != null && resp.current_weather != null)
+            WeatherResponse response =
+                JsonUtility.FromJson<WeatherResponse>(json);
+
+            if (response == null ||
+                response.current_weather == null)
             {
-                float temp = resp.current_weather.temperature;
-                lastTemperature = $"{temp:0.0} °C";
-                haveFetchedOnce = true;
+                return;
+            }
 
-                if (temperatureText != null)
-                    temperatureText.text = lastTemperature;
+            float temperature =
+                response.current_weather.temperature;
 
-                Sprite toUse = null;
-                int wc = resp.current_weather.weathercode;
+            haveFetchedOnce = true;
 
-                if (wc == 0) toUse = sunnySprite;
-                else if (wc == 1 || wc == 2 || wc == 3 || wc == 45 || wc == 48) toUse = cloudySprite;
-                else if (wc == 51 || wc == 53 || wc == 55 || wc == 61 || wc == 63 || wc == 65 || wc == 80 || wc == 81 || wc == 82) toUse = rainySprite;
-                else if (wc == 71 || wc == 73 || wc == 75 || wc == 85 || wc == 86) toUse = snowySprite;
-                else toUse = cloudySprite;
+            if (temperatureText != null)
+            {
+                temperatureText.text =
+                   $"{Mathf.RoundToInt(temperature)}\n" +
+                   "<size=65%>°C</size>";;
+            }
 
-                if (weatherIcon != null)
-                {
-                    if (toUse != null)
-                    {
-                        weatherIcon.sprite = toUse;
-                        weatherIcon.enabled = true; // ✅ نمایش آیکون
-                    }
-                    else
-                    {
-                        weatherIcon.enabled = false; // ❌ مخفی‌کردن آیکون
-                    }
-                }
+            Sprite selectedSprite =
+                GetWeatherSprite(
+                    response.current_weather.weathercode
+                );
+
+            if (weatherIcon == null)
+            {
+                return;
+            }
+
+            if (selectedSprite != null)
+            {
+                weatherIcon.sprite = selectedSprite;
+                weatherIcon.enabled = true;
+            }
+            else
+            {
+                weatherIcon.enabled = false;
             }
         }
-        catch (System.Exception ex)
+        catch (System.Exception exception)
         {
-            Debug.LogWarning("Failed to parse weather JSON: " + ex.Message);
+            Debug.LogWarning(
+                "Failed to parse weather JSON: " +
+                exception.Message
+            );
+
             if (weatherIcon != null)
+            {
                 weatherIcon.enabled = false;
+            }
+        }
+    }
+
+    private Sprite GetWeatherSprite(int weatherCode)
+    {
+        if (weatherCode == 0)
+        {
+            return sunnySprite;
+        }
+
+        if (weatherCode == 1 ||
+            weatherCode == 2 ||
+            weatherCode == 3 ||
+            weatherCode == 45 ||
+            weatherCode == 48)
+        {
+            return cloudySprite;
+        }
+
+        if (weatherCode == 51 ||
+            weatherCode == 53 ||
+            weatherCode == 55 ||
+            weatherCode == 61 ||
+            weatherCode == 63 ||
+            weatherCode == 65 ||
+            weatherCode == 80 ||
+            weatherCode == 81 ||
+            weatherCode == 82)
+        {
+            return rainySprite;
+        }
+
+        if (weatherCode == 71 ||
+            weatherCode == 73 ||
+            weatherCode == 75 ||
+            weatherCode == 85 ||
+            weatherCode == 86)
+        {
+            return snowySprite;
+        }
+
+        return cloudySprite;
+    }
+
+    private void ClearWeatherDisplay()
+    {
+        if (temperatureText != null &&
+            !haveFetchedOnce)
+        {
+            temperatureText.text = "";
+        }
+
+        if (cityText != null)
+        {
+            cityText.text = "";
+        }
+
+        if (weatherIcon != null)
+        {
+            weatherIcon.enabled = false;
         }
     }
 
     [System.Serializable]
-    class IPInfoResponse
+    private class IPInfoResponse
     {
         public string ip;
         public string city;
         public string region;
         public string country;
-        public string loc; // "lat,lon"
+        public string loc;
     }
 
     [System.Serializable]
-    class WeatherResponse
+    private class WeatherResponse
     {
         public CurrentWeather current_weather;
     }
 
     [System.Serializable]
-    class CurrentWeather
+    private class CurrentWeather
     {
         public float temperature;
         public int weathercode;

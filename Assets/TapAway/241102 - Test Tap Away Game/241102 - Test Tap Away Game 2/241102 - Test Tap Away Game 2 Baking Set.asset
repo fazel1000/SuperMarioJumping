@@ -134,15 +134,15 @@ MonoBehaviour:
       cellProbeOcclusionDataAsset:
         m_AssetGUID: 1710fc76bb4ba1d4b92c964d6d0a2743
         m_StreamableAssetPath: APVStreamingAssets\c4b5a2869ae4ac24c943e9ce7ffe63e1\1710fc76bb4ba1d4b92c964d6d0a2743.bytes
-        m_ElementSize: 32768
+        m_ElementSize: 0
         m_StreamableCellDescs:
           m_Keys: 03000000040000000d000000
           m_Values:
           - offset: 0
             elementCount: 1
-          - offset: 32768
+          - offset: 0
             elementCount: 1
-          - offset: 65536
+          - offset: 0
             elementCount: 1
         m_Asset: {fileID: 4900000, guid: 1710fc76bb4ba1d4b92c964d6d0a2743, type: 3}
   cellBricksDataAsset:
@@ -181,7 +181,7 @@ MonoBehaviour:
     m_Extent: {x: 81, y: 81, z: 81}
   bakedSimplificationLevels: 3
   bakedMinDistanceBetweenProbes: 1
-  bakedProbeOcclusion: 1
+  bakedProbeOcclusion: 0
   bakedSkyOcclusionValue: 0
   bakedSkyShadingDirectionValue: 0
   bakedProbeOffset: {x: 0, y: 0, z: 0}
@@ -195,7 +195,7 @@ MonoBehaviour:
   L0ChunkSize: 65536
   L1ChunkSize: 32768
   L2TextureChunkSize: 32768
-  ProbeOcclusionChunkSize: 32768
+  ProbeOcclusionChunkSize: 0
   sharedValidityMaskChunkSize: 8192
   sharedSkyOcclusionL0L1ChunkSize: 0
   sharedSkyShadingDirectionIndicesChunkSize: 0

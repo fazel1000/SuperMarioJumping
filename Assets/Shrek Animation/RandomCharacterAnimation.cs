@@ -5,8 +5,12 @@ public class RandomCharacterAnimation : MonoBehaviour
 {
     [Header("Animation")]
     [SerializeField] private Animator animator;
-    [SerializeField] private string animationTrigger =
-        "PlayRandomAnimation";
+
+    [SerializeField]
+    private string animationTrigger = "PlayRandomAnimation";
+
+    [SerializeField]
+    private string idleStateName = "Idle";
 
     [Min(0f)]
     [SerializeField] private float animationDuration = 21f;
@@ -26,6 +30,7 @@ public class RandomCharacterAnimation : MonoBehaviour
     [SerializeField] private float maximumDelay = 120f;
 
     private Coroutine randomRoutine;
+    private bool stoppedByOnion;
 
     private void Awake()
     {
@@ -47,23 +52,31 @@ public class RandomCharacterAnimation : MonoBehaviour
 
     private void OnEnable()
     {
-        randomRoutine = StartCoroutine(
-            RandomAnimationLoop()
-        );
+        PickupAndPlaceWithEffect.OnOnionPlaced +=
+            StopRandomAnimation;
+
+        stoppedByOnion =
+            PickupAndPlaceWithEffect.OnionPlaced;
+
+        if (!stoppedByOnion)
+        {
+            randomRoutine = StartCoroutine(
+                RandomAnimationLoop()
+            );
+        }
     }
 
     private void OnDisable()
     {
-        if (randomRoutine != null)
-        {
-            StopCoroutine(randomRoutine);
-            randomRoutine = null;
-        }
+        PickupAndPlaceWithEffect.OnOnionPlaced -=
+            StopRandomAnimation;
+
+        StopRoutine();
     }
 
     private IEnumerator RandomAnimationLoop()
     {
-        while (true)
+        while (!stoppedByOnion)
         {
             float randomDelay = Random.Range(
                 minimumDelay,
@@ -71,6 +84,11 @@ public class RandomCharacterAnimation : MonoBehaviour
             );
 
             yield return new WaitForSeconds(randomDelay);
+
+            if (stoppedByOnion)
+            {
+                yield break;
+            }
 
             if (animator != null)
             {
@@ -97,7 +115,41 @@ public class RandomCharacterAnimation : MonoBehaviour
                 soundDuration
             );
 
-            yield return new WaitForSeconds(busyDuration);
+            yield return new WaitForSeconds(
+                busyDuration
+            );
         }
+    }
+
+    private void StopRandomAnimation()
+    {
+        stoppedByOnion = true;
+
+        StopRoutine();
+
+        if (audioSource != null)
+        {
+            audioSource.Stop();
+        }
+
+        if (animator != null)
+        {
+            animator.ResetTrigger(animationTrigger);
+            animator.CrossFade(
+                idleStateName,
+                0.1f
+            );
+        }
+    }
+
+    private void StopRoutine()
+    {
+        if (randomRoutine == null)
+        {
+            return;
+        }
+
+        StopCoroutine(randomRoutine);
+        randomRoutine = null;
     }
 }
