@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using Assets._Scripts.FFF.InGame.TapAwayPuzzle.Managers;
 
 [System.Serializable]
 public class InteractionSetting
@@ -11,11 +12,11 @@ public class InteractionSetting
     public TextMeshProUGUI textToDisplay;
 
     [Min(0.1f)]
-    [Tooltip("فاصله مجاز تعامل با این Layer")]
+    [Tooltip("فاصله مجاز نمایش متن")]
     public float interactionDistance = 2f;
 
     [Min(0f)]
-    [Tooltip("مدت نمایش متن")]
+    [Tooltip("مدت نمایش متن معمولی")]
     public float showDuration = 1f;
 }
 
@@ -25,7 +26,7 @@ public class GazeInteraction : MonoBehaviour
     [SerializeField]
     private InteractionSetting[] interactionSettings;
 
-    [Header("Tap Away Mistake Counter")]
+    [Header("TapAway Texts")]
     [Tooltip("Layer سلول‌های TapAway")]
     [SerializeField]
     private string tapAwayCellLayerName = "Interactable";
@@ -33,6 +34,10 @@ public class GazeInteraction : MonoBehaviour
     [Tooltip("متن Mistake Fixes Left")]
     [SerializeField]
     private TextMeshProUGUI mistakeFixesText;
+
+    [Tooltip("هشدار تمام‌شدن Mistake Fixes")]
+    [SerializeField]
+    private TextMeshProUGUI noMistakeFixesText;
 
     private float hideTime = -1f;
 
@@ -43,11 +48,7 @@ public class GazeInteraction : MonoBehaviour
     private void Start()
     {
         HideAllInteractionTexts();
-
-        if (mistakeFixesText != null)
-        {
-            mistakeFixesText.gameObject.SetActive(false);
-        }
+        HideTapAwayTexts();
     }
 
     private void Update()
@@ -73,7 +74,7 @@ public class GazeInteraction : MonoBehaviour
         else
         {
             ClearCurrentTarget();
-            SetMistakeFixesVisible(false);
+            HideTapAwayTexts();
         }
 
         UpdateNormalTextTimer();
@@ -103,7 +104,7 @@ public class GazeInteraction : MonoBehaviour
             hitLayerName == tapAwayCellLayerName &&
             isInsideSettingDistance;
 
-        SetMistakeFixesVisible(
+        UpdateTapAwayTexts(
             isTapAwayCell
         );
 
@@ -113,7 +114,8 @@ public class GazeInteraction : MonoBehaviour
             return;
         }
 
-        if (currentTargetObject == hitObject &&
+        if (
+            currentTargetObject == hitObject &&
             currentSetting == matchedSetting)
         {
             return;
@@ -127,6 +129,65 @@ public class GazeInteraction : MonoBehaviour
 
         currentTargetObject = hitObject;
         currentSetting = matchedSetting;
+    }
+
+    private void UpdateTapAwayTexts(
+        bool lookingAtTapAwayCell)
+    {
+        if (!lookingAtTapAwayCell)
+        {
+            HideTapAwayTexts();
+            return;
+        }
+
+        // شمارنده همیشه هنگام نگاه‌کردن
+        // به سلول‌ها نمایش داده می‌شود.
+        SetTextVisible(
+            mistakeFixesText,
+            true
+        );
+
+        // هشدار فقط وقتی شمارنده صفر شده
+        // کنار متن شمارنده ظاهر می‌شود.
+        bool noMistakeFixesLeft =
+            Manager_TapAway.ForcedRemovesLeft <= 0;
+
+        SetTextVisible(
+            noMistakeFixesText,
+            noMistakeFixesLeft
+        );
+    }
+
+    private void HideTapAwayTexts()
+    {
+        SetTextVisible(
+            mistakeFixesText,
+            false
+        );
+
+        SetTextVisible(
+            noMistakeFixesText,
+            false
+        );
+    }
+
+    private void SetTextVisible(
+        TextMeshProUGUI textObject,
+        bool visible)
+    {
+        if (textObject == null)
+        {
+            return;
+        }
+
+        if (
+            textObject.gameObject.activeSelf !=
+            visible)
+        {
+            textObject.gameObject.SetActive(
+                visible
+            );
+        }
     }
 
     private InteractionSetting FindMatchingSetting(
@@ -185,27 +246,19 @@ public class GazeInteraction : MonoBehaviour
     private void ShowSpecificText(
         InteractionSetting setting)
     {
-        if (setting == null)
+        if (
+            setting == null ||
+            setting.textToDisplay == null)
         {
-            return;
-        }
-
-        if (setting.textToDisplay == null)
-        {
-            Debug.LogWarning(
-                $"GazeInteraction: Text for layer " +
-                $"'{setting.layerName}' is not assigned."
-            );
-
             return;
         }
 
         currentTextObject =
             setting.textToDisplay;
 
-        currentTextObject
-            .gameObject
-            .SetActive(true);
+        currentTextObject.gameObject.SetActive(
+            true
+        );
 
         hideTime =
             Time.time +
@@ -235,23 +288,6 @@ public class GazeInteraction : MonoBehaviour
         HideCurrentInteractionText();
     }
 
-    private void SetMistakeFixesVisible(
-        bool visible)
-    {
-        if (mistakeFixesText == null)
-        {
-            return;
-        }
-
-        GameObject textObject =
-            mistakeFixesText.gameObject;
-
-        if (textObject.activeSelf != visible)
-        {
-            textObject.SetActive(visible);
-        }
-    }
-
     private void ClearCurrentTarget()
     {
         HideCurrentInteractionText();
@@ -264,9 +300,9 @@ public class GazeInteraction : MonoBehaviour
     {
         if (currentTextObject != null)
         {
-            currentTextObject
-                .gameObject
-                .SetActive(false);
+            currentTextObject.gameObject.SetActive(
+                false
+            );
         }
 
         currentTextObject = null;
@@ -284,21 +320,22 @@ public class GazeInteraction : MonoBehaviour
             InteractionSetting setting
             in interactionSettings)
         {
-            if (setting == null ||
+            if (
+                setting == null ||
                 setting.textToDisplay == null)
             {
                 continue;
             }
 
-            setting.textToDisplay
-                .gameObject
-                .SetActive(false);
+            setting.textToDisplay.gameObject.SetActive(
+                false
+            );
         }
     }
 
     private void OnDisable()
     {
         ClearCurrentTarget();
-        SetMistakeFixesVisible(false);
+        HideTapAwayTexts();
     }
 }
