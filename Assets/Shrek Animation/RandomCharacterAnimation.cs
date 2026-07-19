@@ -13,21 +13,37 @@ public class RandomCharacterAnimation : MonoBehaviour
     private string idleStateName = "Idle";
 
     [Min(0f)]
-    [SerializeField] private float animationDuration = 21f;
+    [SerializeField]
+    private float animationDuration = 21f;
+
+    [Header("Required Objects")]
+    [Tooltip("Drag the main TapAwayPuzzle object here")]
+    [SerializeField]
+    private GameObject tapAwayPuzzle;
+
+    [Tooltip("Drag the Onion object here")]
+    [SerializeField]
+    private GameObject onion;
 
     [Header("Sound")]
-    [SerializeField] private AudioSource audioSource;
-    [SerializeField] private AudioClip animationSound;
+    [SerializeField]
+    private AudioSource audioSource;
+
+    [SerializeField]
+    private AudioClip animationSound;
 
     [Range(0f, 1f)]
-    [SerializeField] private float volume = 1f;
+    [SerializeField]
+    private float volume = 1f;
 
     [Header("Random Delay")]
     [Min(0f)]
-    [SerializeField] private float minimumDelay = 30f;
+    [SerializeField]
+    private float minimumDelay = 30f;
 
     [Min(0f)]
-    [SerializeField] private float maximumDelay = 120f;
+    [SerializeField]
+    private float maximumDelay = 120f;
 
     private Coroutine randomRoutine;
     private bool stoppedByOnion;
@@ -58,12 +74,20 @@ public class RandomCharacterAnimation : MonoBehaviour
         stoppedByOnion =
             PickupAndPlaceWithEffect.OnionPlaced;
 
-        if (!stoppedByOnion)
+        if (stoppedByOnion)
         {
-            randomRoutine = StartCoroutine(
-                RandomAnimationLoop()
-            );
+            StopAnimationAndSound();
+            return;
         }
+
+        if (!AreRequiredObjectsActive())
+        {
+            StopAnimationAndSound();
+        }
+
+        randomRoutine = StartCoroutine(
+            RandomAnimationLoop()
+        );
     }
 
     private void OnDisable()
@@ -72,51 +96,132 @@ public class RandomCharacterAnimation : MonoBehaviour
             StopRandomAnimation;
 
         StopRoutine();
+        StopAnimationAndSound();
     }
 
     private IEnumerator RandomAnimationLoop()
     {
         while (!stoppedByOnion)
         {
-            float randomDelay = Random.Range(
-                minimumDelay,
-                maximumDelay
-            );
-
-            yield return new WaitForSeconds(randomDelay);
+            while (
+                !stoppedByOnion &&
+                !AreRequiredObjectsActive())
+            {
+                yield return null;
+            }
 
             if (stoppedByOnion)
             {
                 yield break;
             }
 
-            if (animator != null)
+            float remainingDelay = Random.Range(
+                minimumDelay,
+                maximumDelay
+            );
+
+            bool delayInterrupted = false;
+
+            while (remainingDelay > 0f)
             {
-                animator.ResetTrigger(animationTrigger);
-                animator.SetTrigger(animationTrigger);
+                if (stoppedByOnion)
+                {
+                    yield break;
+                }
+
+                if (!AreRequiredObjectsActive())
+                {
+                    StopAnimationAndSound();
+                    delayInterrupted = true;
+                    break;
+                }
+
+                remainingDelay -= Time.deltaTime;
+                yield return null;
             }
 
-            if (audioSource != null &&
-                animationSound != null)
+            if (delayInterrupted)
             {
-                audioSource.PlayOneShot(
-                    animationSound,
-                    volume
-                );
+                continue;
             }
+
+            if (
+                stoppedByOnion ||
+                !AreRequiredObjectsActive())
+            {
+                continue;
+            }
+
+            PlayRandomAnimation();
 
             float soundDuration =
                 animationSound != null
                     ? animationSound.length
                     : 0f;
 
-            float busyDuration = Mathf.Max(
-                animationDuration,
-                soundDuration
+            float remainingAnimationTime =
+                Mathf.Max(
+                    animationDuration,
+                    soundDuration
+                );
+
+            while (remainingAnimationTime > 0f)
+            {
+                if (stoppedByOnion)
+                {
+                    yield break;
+                }
+
+                if (!AreRequiredObjectsActive())
+                {
+                    StopAnimationAndSound();
+                    break;
+                }
+
+                remainingAnimationTime -=
+                    Time.deltaTime;
+
+                yield return null;
+            }
+        }
+    }
+
+    private bool AreRequiredObjectsActive()
+    {
+        if (
+            tapAwayPuzzle == null ||
+            onion == null)
+        {
+            return false;
+        }
+
+        return
+            tapAwayPuzzle.activeInHierarchy &&
+            onion.activeInHierarchy;
+    }
+
+    private void PlayRandomAnimation()
+    {
+        if (
+            animator != null &&
+            animator.isActiveAndEnabled)
+        {
+            animator.ResetTrigger(
+                animationTrigger
             );
 
-            yield return new WaitForSeconds(
-                busyDuration
+            animator.SetTrigger(
+                animationTrigger
+            );
+        }
+
+        if (
+            audioSource != null &&
+            animationSound != null)
+        {
+            audioSource.PlayOneShot(
+                animationSound,
+                volume
             );
         }
     }
@@ -126,15 +231,24 @@ public class RandomCharacterAnimation : MonoBehaviour
         stoppedByOnion = true;
 
         StopRoutine();
+        StopAnimationAndSound();
+    }
 
+    private void StopAnimationAndSound()
+    {
         if (audioSource != null)
         {
             audioSource.Stop();
         }
 
-        if (animator != null)
+        if (
+            animator != null &&
+            animator.isActiveAndEnabled)
         {
-            animator.ResetTrigger(animationTrigger);
+            animator.ResetTrigger(
+                animationTrigger
+            );
+
             animator.CrossFade(
                 idleStateName,
                 0.1f

@@ -1,127 +1,257 @@
+using TMPro;
 using UnityEngine;
-using TMPro; // برای کار با TextMeshPro
 
 [System.Serializable]
 public class InteractionSetting
 {
-    public string layerName; // اسم لایه (مثلا "RadioOn" یا "AnotherObject")
-    public TextMeshProUGUI textToDisplay; // متن مخصوص این لایه
-    public float showDuration = 1f; // مدت زمان نمایش این متن
+    [Tooltip("نام Layer آبجکت")]
+    public string layerName;
+
+    [Tooltip("متنی که برای این Layer نمایش داده می‌شود")]
+    public TextMeshProUGUI textToDisplay;
+
+    [Tooltip("مدت نمایش متن عادی")]
+    public float showDuration = 1f;
 }
 
 public class GazeInteraction : MonoBehaviour
 {
-    public float interactionDistance = 2f;
-    public InteractionSetting[] interactionSettings; // لیست تنظیمات برای هر لایه/متن
+    [Header("General Settings")]
+    [SerializeField]
+    private float interactionDistance = 2f;
+
+    [SerializeField]
+    private InteractionSetting[] interactionSettings;
+
+    [Header("Tap Away Mistake Counter")]
+    [Tooltip("Layer سلول‌های TapAway")]
+    [SerializeField]
+    private string tapAwayCellLayerName = "Interactable";
+
+    [Tooltip("متن Mistake Fixes Left را اینجا قرار بده")]
+    [SerializeField]
+    private TextMeshProUGUI mistakeFixesText;
 
     private float hideTime = -1f;
-    private TextMeshProUGUI currentTextObject; // متن فعلی که نمایش داده شده
-    private GameObject currentTargetObject; // آبجکتی که در حال حاضر به آن نگاه می‌کنیم
-    private string currentTargetLayerName; // لایه‌ی آبجکت فعلی
 
-    void Start()
+    private TextMeshProUGUI currentTextObject;
+    private GameObject currentTargetObject;
+
+    private void Start()
     {
-        // همه متن‌ها را در ابتدا غیرفعال کن
-        foreach (var setting in interactionSettings)
+        HideAllInteractionTexts();
+
+        if (mistakeFixesText != null)
         {
-            if (setting.textToDisplay != null)
-            {
-                setting.textToDisplay.gameObject.SetActive(false);
-            }
+            mistakeFixesText.gameObject.SetActive(false);
         }
     }
 
-    void Update()
+    private void Update()
     {
-        Ray ray = new Ray(transform.position, transform.forward);
-        RaycastHit hit;
+        Ray ray = new Ray(
+            transform.position,
+            transform.forward
+        );
 
-        // اگر به چیزی در فاصله‌ی مشخص نگاه کردیم
-        if (Physics.Raycast(ray, out hit, interactionDistance))
+        bool hasHit = Physics.Raycast(
+            ray,
+            out RaycastHit hit,
+            interactionDistance
+        );
+
+        if (hasHit)
         {
-            GameObject hitObject = hit.collider.gameObject;
-            string hitLayerName = LayerMask.LayerToName(hitObject.layer);
-
-            // بررسی کن آیا این آبجکت در تنظیمات ما هست؟
-            InteractionSetting matchedSetting = FindMatchingSetting(hitLayerName);
-
-            if (matchedSetting != null)
-            {
-                // اگر این آبجکت با آبجکت قبلی فرق دارد
-                if (currentTargetObject != hitObject)
-                {
-                    // اگر قبلا متنی فعال بود، آن را مخفی کن
-                    HideCurrentText();
-
-                    // متن جدید را نمایش بده
-                    ShowSpecificText(matchedSetting);
-
-                    // آبجکت و لایه فعلی را ذخیره کن
-                    currentTargetObject = hitObject;
-                    currentTargetLayerName = hitLayerName;
-                }
-            }
-            else
-            {
-                // اگر به چیزی نگاه کردیم که در تنظیمات نیست (و قبلا به یک آبجکت تنظیم شده نگاه می‌کردیم)
-                if (currentTargetObject != null)
-                {
-                    HideCurrentText(); // متن قبلی را مخفی کن
-                    currentTargetObject = null; // هدف قبلی را پاک کن
-                    currentTargetLayerName = "";
-                }
-            }
+            HandleHit(hit);
         }
-        else // اگر به هیچ چیزی نگاه نکردیم
+        else
         {
-            // اگر قبلا به چیزی نگاه می‌کردیم، متن را مخفی کن
-            if (currentTargetObject != null)
-            {
-                HideCurrentText(); // متن قبلی را مخفی کن
-                currentTargetObject = null; // هدف قبلی را پاک کن
-                currentTargetLayerName = "";
-            }
+            ClearCurrentTarget();
+            SetMistakeFixesVisible(false);
         }
 
-        // اگر متنی در حال نمایش است و زمانش تمام شده، مخفی کن
-        if (currentTextObject != null && currentTextObject.gameObject.activeSelf && Time.time >= hideTime)
-        {
-            HideCurrentText();
-        }
+        UpdateNormalTextTimer();
     }
 
-    InteractionSetting FindMatchingSetting(string layerName)
+    private void HandleHit(RaycastHit hit)
     {
-        foreach (var setting in interactionSettings)
+        GameObject hitObject =
+            hit.collider.gameObject;
+
+        string hitLayerName =
+            LayerMask.LayerToName(
+                hitObject.layer
+            );
+
+        bool isTapAwayCell =
+            hitLayerName == tapAwayCellLayerName;
+
+        SetMistakeFixesVisible(
+            isTapAwayCell
+        );
+
+        InteractionSetting matchedSetting =
+            FindMatchingSetting(
+                hitLayerName
+            );
+
+        if (matchedSetting == null)
         {
-            if (setting.layerName == layerName)
+            ClearCurrentTarget();
+            return;
+        }
+
+        if (currentTargetObject == hitObject)
+        {
+            return;
+        }
+
+        HideCurrentInteractionText();
+
+        ShowSpecificText(
+            matchedSetting
+        );
+
+        currentTargetObject =
+            hitObject;
+    }
+
+    private InteractionSetting FindMatchingSetting(
+        string layerName)
+    {
+        if (interactionSettings == null)
+        {
+            return null;
+        }
+
+        foreach (
+            InteractionSetting setting
+            in interactionSettings)
+        {
+            if (
+                setting != null &&
+                setting.layerName == layerName
+            )
             {
                 return setting;
             }
         }
-        return null; // اگر هیچ لایه‌ای مطابق نبود
+
+        return null;
     }
 
-    void ShowSpecificText(InteractionSetting setting)
+    private void ShowSpecificText(
+        InteractionSetting setting)
     {
-        if (setting.textToDisplay != null)
+        if (setting.textToDisplay == null)
         {
-            currentTextObject = setting.textToDisplay;
-            currentTextObject.gameObject.SetActive(true);
-            hideTime = Time.time + setting.showDuration;
+            Debug.LogWarning(
+                $"GazeInteraction: Text for layer " +
+                $"'{setting.layerName}' is not assigned."
+            );
+
+            return;
         }
-        else
+
+        currentTextObject =
+            setting.textToDisplay;
+
+        currentTextObject
+            .gameObject
+            .SetActive(true);
+
+        hideTime =
+            Time.time +
+            Mathf.Max(
+                0f,
+                setting.showDuration
+            );
+    }
+
+    private void UpdateNormalTextTimer()
+    {
+        if (currentTextObject == null)
         {
-            Debug.LogError($"Text for layer '{setting.layerName}' is not assigned.");
+            return;
+        }
+
+        if (!currentTextObject.gameObject.activeSelf)
+        {
+            return;
+        }
+
+        if (Time.time < hideTime)
+        {
+            return;
+        }
+
+        HideCurrentInteractionText();
+    }
+
+    private void SetMistakeFixesVisible(
+        bool visible)
+    {
+        if (mistakeFixesText == null)
+        {
+            return;
+        }
+
+        GameObject textObject =
+            mistakeFixesText.gameObject;
+
+        if (textObject.activeSelf != visible)
+        {
+            textObject.SetActive(visible);
         }
     }
 
-    void HideCurrentText()
+    private void ClearCurrentTarget()
     {
-        if (currentTextObject != null && currentTextObject.gameObject.activeSelf)
+        HideCurrentInteractionText();
+        currentTargetObject = null;
+    }
+
+    private void HideCurrentInteractionText()
+    {
+        if (currentTextObject == null)
         {
-            currentTextObject.gameObject.SetActive(false);
-            currentTextObject = null;
+            return;
         }
+
+        currentTextObject
+            .gameObject
+            .SetActive(false);
+
+        currentTextObject = null;
+        hideTime = -1f;
+    }
+
+    private void HideAllInteractionTexts()
+    {
+        if (interactionSettings == null)
+        {
+            return;
+        }
+
+        foreach (
+            InteractionSetting setting
+            in interactionSettings)
+        {
+            if (
+                setting != null &&
+                setting.textToDisplay != null
+            )
+            {
+                setting.textToDisplay
+                    .gameObject
+                    .SetActive(false);
+            }
+        }
+    }
+
+    private void OnDisable()
+    {
+        ClearCurrentTarget();
+        SetMistakeFixesVisible(false);
     }
 }
