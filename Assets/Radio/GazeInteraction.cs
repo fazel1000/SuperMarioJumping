@@ -26,6 +26,16 @@ public class GazeInteraction : MonoBehaviour
     [SerializeField]
     private InteractionSetting[] interactionSettings;
 
+    [Header("Shrek Interaction")]
+    [SerializeField]
+    private string shrekLayerName = "ShrekInteractable";
+
+    [SerializeField]
+    private KeyCode shrekInteractionKey = KeyCode.E;
+
+    [SerializeField]
+    private ShrekPuzzleDialogue shrekPuzzleDialogue;
+
     [Header("TapAway Texts")]
     [Tooltip("Layer سلول‌های TapAway")]
     [SerializeField]
@@ -44,6 +54,15 @@ public class GazeInteraction : MonoBehaviour
     private TextMeshProUGUI currentTextObject;
     private GameObject currentTargetObject;
     private InteractionSetting currentSetting;
+
+    private void Awake()
+    {
+        if (shrekPuzzleDialogue == null)
+        {
+            shrekPuzzleDialogue =
+                GetComponent<ShrekPuzzleDialogue>();
+        }
+    }
 
     private void Start()
     {
@@ -114,6 +133,10 @@ public class GazeInteraction : MonoBehaviour
             return;
         }
 
+        HandleShrekInteraction(
+            hitLayerName
+        );
+
         if (
             currentTargetObject == hitObject &&
             currentSetting == matchedSetting)
@@ -131,6 +154,36 @@ public class GazeInteraction : MonoBehaviour
         currentSetting = matchedSetting;
     }
 
+    private void HandleShrekInteraction(
+        string hitLayerName)
+    {
+        if (hitLayerName != shrekLayerName)
+        {
+            return;
+        }
+
+        if (!Input.GetKeyDown(
+                shrekInteractionKey))
+        {
+            return;
+        }
+
+        if (shrekPuzzleDialogue == null)
+        {
+            Debug.LogWarning(
+                "GazeInteraction: " +
+                "Shrek Puzzle Dialogue is not assigned."
+            );
+
+            return;
+        }
+
+        HideCurrentInteractionText();
+        HideTapAwayTexts();
+
+        shrekPuzzleDialogue.OpenDialogue();
+    }
+
     private void UpdateTapAwayTexts(
         bool lookingAtTapAwayCell)
     {
@@ -140,15 +193,11 @@ public class GazeInteraction : MonoBehaviour
             return;
         }
 
-        // شمارنده همیشه هنگام نگاه‌کردن
-        // به سلول‌ها نمایش داده می‌شود.
         SetTextVisible(
             mistakeFixesText,
             true
         );
 
-        // هشدار فقط وقتی شمارنده صفر شده
-        // کنار متن شمارنده ظاهر می‌شود.
         bool noMistakeFixesLeft =
             Manager_TapAway.ForcedRemovesLeft <= 0;
 

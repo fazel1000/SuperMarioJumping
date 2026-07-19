@@ -1,174 +1,127 @@
 using System.Collections;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Assets._Scripts.FFF.InGame.TapAwayPuzzle.Managers;
 
 public class ShrekPuzzleDialogue : MonoBehaviour
 {
-    [Header("Interaction")]
-    [SerializeField]
-    private Transform raycastOrigin;
+    private enum DialogueMode
+    {
+        StartPuzzle,
+        ResetPuzzle,
+        Completed
+    }
 
-    [Min(0.1f)]
-    [SerializeField]
-    private float interactionDistance = 3.5f;
+    [Header("Main Dialogue")]
+    [SerializeField] private GameObject dialoguePanel;
+    [SerializeField] private TMP_Text dialogueText;
 
-    [SerializeField]
-    private string shrekLayerName = "ShrekInteractable";
+    [Header("Main Buttons")]
+    [SerializeField] private Button yesButton;
+    [SerializeField] private Button noButton;
+    [SerializeField] private Button guideButton;
 
-    [SerializeField]
-    private KeyCode interactionKey = KeyCode.E;
+    [Header("Guide Canvas")]
+    [SerializeField] private GameObject guidePanel;
 
-    [Header("Dialogue UI")]
-    [SerializeField]
-    private GameObject dialoguePanel;
+    [Header("Guide Pages")]
+    [SerializeField] private GameObject guidePage1;
+    [SerializeField] private GameObject guidePage2;
+    [SerializeField] private GameObject guidePage3;
 
-    [SerializeField]
-    private TextMeshProUGUI dialogueText;
+    [Header("Guide Page 1 Buttons")]
+    [SerializeField] private Button page1BackButton;
+    [SerializeField] private Button page1LeftButton;
+    [SerializeField] private Button page1RightButton;
 
-    [SerializeField]
-    private Button yesButton;
+    [Header("Guide Page 2 Buttons")]
+    [SerializeField] private Button page2BackButton;
+    [SerializeField] private Button page2LeftButton;
+    [SerializeField] private Button page2RightButton;
 
-    [SerializeField]
-    private Button noButton;
-
-    [Min(0f)]
-    [SerializeField]
-    private float choiceButtonsDelay = 2f;
-
-    [TextArea(2, 5)]
-    [SerializeField]
-    private string firstDialogueText =
-        "To escape this room, you must solve a puzzle.\n" +
-        "Should I set it up for you?";
-
-    [TextArea(2, 5)]
-    [SerializeField]
-    private string resetDialogueText =
-        "Do you want me to rebuild the puzzle from the beginning?";
-
-    [TextArea(2, 5)]
-    [SerializeField]
-    private string completedDialogueText =
-        "You solved the puzzle.\n" +
-        "The way out is now open.";
-
-    [Min(0.5f)]
-    [SerializeField]
-    private float completedDialogueDuration = 4f;
-
-    [Header("Keyboard Choice Navigation")]
-    [Tooltip("رنگ گزینه انتخاب‌شده")]
-    [SerializeField]
-    private Color selectedChoiceColor =
-        new Color(0.25f, 0.85f, 0.25f, 1f);
-
-    [Tooltip("رنگ گزینه انتخاب‌نشده")]
-    [SerializeField]
-    private Color unselectedChoiceColor =
-        Color.white;
+    [Header("Guide Page 3 Buttons")]
+    [SerializeField] private Button page3BackButton;
+    [SerializeField] private Button page3LeftButton;
+    [SerializeField] private Button page3RightButton;
 
     [Header("Puzzle Objects")]
+    [SerializeField] private GameObject tapAwayObject;
+    [SerializeField] private GameObject tapAwayPuzzleLocationObject;
+    [SerializeField] private GameObject onionObject;
+
+    [Header("Interaction")]
+    [SerializeField] private GazeInteraction gazeInteraction;
+
+    [Header("Dialogue Texts")]
+    [TextArea(2, 5)]
     [SerializeField]
-    private GameObject tapAwayPuzzle;
+    private string startPuzzleText =
+        "Do you want to start the puzzle?";
 
+    [TextArea(2, 5)]
     [SerializeField]
-    private GameObject tapAwayPuzzleLocation;
+    private string resetPuzzleText =
+        "Do you want to reset the puzzle?";
 
+    [TextArea(2, 5)]
     [SerializeField]
-    private GameObject onion;
+    private string completedText =
+        "You have already completed the puzzle.";
 
-    [Tooltip("PickupAndPlaceWithEffect component on the Onion")]
-    [SerializeField]
-    private PickupAndPlaceWithEffect onionController;
+    private DialogueMode currentMode;
 
-    [Header("Shrek Animation")]
-    [SerializeField]
-    private Animator shrekAnimator;
+    private bool dialogueIsOpen;
+    private bool guideIsOpen;
 
-    [SerializeField]
-    private string talkAnimationTrigger = "";
+    private int selectedButtonIndex;
+    private int currentGuidePageIndex;
+    private int guideOpenedFrame = -1;
 
-    [Header("Shrek Voice")]
-    [SerializeField]
-    private AudioSource shrekAudioSource;
+    private Button[] selectableButtons;
+    private GameObject[] guidePages;
+    private Button[] guideBackButtons;
 
-    [SerializeField]
-    private AudioClip dialogueAudioClip;
-
-    [Header("Other")]
-    [Tooltip("GazeInteraction component on the Main Camera")]
-    [SerializeField]
-    private Behaviour gazeInteraction;
-
-    private Coroutine choiceRoutine;
-    private Coroutine completedDialogueRoutine;
-
-    private bool dialogueOpen;
-    private bool puzzleStarted;
-    private bool showingCompletedDialogue;
-    private bool choiceButtonsAvailable;
-
-    private int selectedChoiceIndex;
+    private Coroutine guideSelectionRoutine;
 
     private void Awake()
     {
-        if (raycastOrigin == null)
+        selectableButtons = new Button[]
         {
-            raycastOrigin = transform;
-        }
+            yesButton,
+            noButton,
+            guideButton
+        };
 
-        if (dialoguePanel != null)
+        guidePages = new GameObject[]
         {
-            dialoguePanel.SetActive(false);
-        }
+            guidePage1,
+            guidePage2,
+            guidePage3
+        };
 
-        if (tapAwayPuzzle != null)
+        guideBackButtons = new Button[]
         {
-            tapAwayPuzzle.SetActive(false);
-        }
+            page1BackButton,
+            page2BackButton,
+            page3BackButton
+        };
 
-        if (tapAwayPuzzleLocation != null)
-        {
-            tapAwayPuzzleLocation.SetActive(false);
-        }
+        SetObjectActive(dialoguePanel, false);
+        SetObjectActive(guidePanel, false);
 
-        if (onion != null)
-        {
-            onion.SetActive(false);
-        }
+        HideAllGuidePages();
 
-        if (yesButton != null)
-        {
-            yesButton.onClick.AddListener(
-                OnYesButtonPressed
-            );
+        SetPuzzleObjectsActive(false);
 
-            yesButton.transition =
-                Selectable.Transition.None;
-        }
-
-        if (noButton != null)
-        {
-            noButton.onClick.AddListener(
-                OnNoButtonPressed
-            );
-
-            noButton.transition =
-                Selectable.Transition.None;
-        }
-
-        SetChoiceButtonsVisible(false);
+        RegisterButtonEvents();
     }
 
     private void OnEnable()
     {
         PickupAndPlaceWithEffect.OnOnionPlaced +=
             HandleOnionPlaced;
-
-        PickupAndPlaceWithEffect.OnOnionReset +=
-            HandleOnionReset;
     }
 
     private void OnDisable()
@@ -176,36 +129,241 @@ public class ShrekPuzzleDialogue : MonoBehaviour
         PickupAndPlaceWithEffect.OnOnionPlaced -=
             HandleOnionPlaced;
 
-        PickupAndPlaceWithEffect.OnOnionReset -=
-            HandleOnionReset;
+        StopGuideSelectionRoutine();
+    }
 
-        StopAllDialogueCoroutines();
+    private void OnDestroy()
+    {
+        UnregisterButtonEvents();
     }
 
     private void Update()
     {
-        if (dialogueOpen)
-        {
-            HandleDialogueInput();
-            return;
-        }
-
-        if (!Input.GetKeyDown(interactionKey))
+        if (!dialogueIsOpen)
         {
             return;
         }
 
-        if (IsLookingAtShrek())
+        if (guideIsOpen)
         {
-            OpenDialogue();
+            HandleGuideInput();
+            return;
+        }
+
+        HandleMainDialogueInput();
+    }
+
+    private void RegisterButtonEvents()
+    {
+        if (yesButton != null)
+        {
+            yesButton.onClick.AddListener(
+                HandleYesButton
+            );
+        }
+
+        if (noButton != null)
+        {
+            noButton.onClick.AddListener(
+                CloseDialogue
+            );
+        }
+
+        if (guideButton != null)
+        {
+            guideButton.onClick.AddListener(
+                OpenGuidePanel
+            );
+        }
+
+        RegisterGuidePageButtons(
+            page1BackButton,
+            page1LeftButton,
+            page1RightButton
+        );
+
+        RegisterGuidePageButtons(
+            page2BackButton,
+            page2LeftButton,
+            page2RightButton
+        );
+
+        RegisterGuidePageButtons(
+            page3BackButton,
+            page3LeftButton,
+            page3RightButton
+        );
+    }
+
+    private void RegisterGuidePageButtons(
+        Button backButton,
+        Button leftButton,
+        Button rightButton)
+    {
+        if (backButton != null)
+        {
+            backButton.onClick.AddListener(
+                ReturnToDialoguePanel
+            );
+        }
+
+        if (leftButton != null)
+        {
+            leftButton.onClick.AddListener(
+                PreviousGuidePage
+            );
+        }
+
+        if (rightButton != null)
+        {
+            rightButton.onClick.AddListener(
+                NextGuidePage
+            );
         }
     }
 
-    private void HandleDialogueInput()
+    private void UnregisterButtonEvents()
     {
-        if (showingCompletedDialogue)
+        if (yesButton != null)
         {
-            if (Input.GetKeyDown(interactionKey))
+            yesButton.onClick.RemoveListener(
+                HandleYesButton
+            );
+        }
+
+        if (noButton != null)
+        {
+            noButton.onClick.RemoveListener(
+                CloseDialogue
+            );
+        }
+
+        if (guideButton != null)
+        {
+            guideButton.onClick.RemoveListener(
+                OpenGuidePanel
+            );
+        }
+
+        UnregisterGuidePageButtons(
+            page1BackButton,
+            page1LeftButton,
+            page1RightButton
+        );
+
+        UnregisterGuidePageButtons(
+            page2BackButton,
+            page2LeftButton,
+            page2RightButton
+        );
+
+        UnregisterGuidePageButtons(
+            page3BackButton,
+            page3LeftButton,
+            page3RightButton
+        );
+    }
+
+    private void UnregisterGuidePageButtons(
+        Button backButton,
+        Button leftButton,
+        Button rightButton)
+    {
+        if (backButton != null)
+        {
+            backButton.onClick.RemoveListener(
+                ReturnToDialoguePanel
+            );
+        }
+
+        if (leftButton != null)
+        {
+            leftButton.onClick.RemoveListener(
+                PreviousGuidePage
+            );
+        }
+
+        if (rightButton != null)
+        {
+            rightButton.onClick.RemoveListener(
+                NextGuidePage
+            );
+        }
+    }
+
+    public void Interact()
+    {
+        OpenDialogue();
+    }
+
+    public void OpenDialogue()
+    {
+        dialogueIsOpen = true;
+        guideIsOpen = false;
+
+        StopGuideSelectionRoutine();
+
+        if (gazeInteraction != null)
+        {
+            gazeInteraction.enabled = false;
+        }
+
+        SetObjectActive(guidePanel, false);
+        HideAllGuidePages();
+
+        SetObjectActive(dialoguePanel, true);
+
+        RefreshDialogueState();
+    }
+
+    private void RefreshDialogueState()
+    {
+        if (PickupAndPlaceWithEffect.OnionPlaced)
+        {
+            currentMode = DialogueMode.Completed;
+
+            SetDialogueText(completedText);
+            SetMainButtonsVisible(false);
+            ClearSelectedButton();
+
+            return;
+        }
+
+        if (IsPuzzleActive())
+        {
+            currentMode = DialogueMode.ResetPuzzle;
+            SetDialogueText(resetPuzzleText);
+        }
+        else
+        {
+            currentMode = DialogueMode.StartPuzzle;
+            SetDialogueText(startPuzzleText);
+        }
+
+        SetMainButtonsVisible(true);
+        SelectButton(0);
+    }
+
+    private bool IsPuzzleActive()
+    {
+        return
+            IsObjectActive(tapAwayObject) ||
+            IsObjectActive(tapAwayPuzzleLocationObject) ||
+            IsObjectActive(onionObject);
+    }
+
+    private void HandleMainDialogueInput()
+    {
+        if (Input.GetKeyDown(KeyCode.Escape))
+        {
+            CloseDialogue();
+            return;
+        }
+
+        if (currentMode == DialogueMode.Completed)
+        {
+            if (Input.GetKeyDown(KeyCode.Return) ||
+                Input.GetKeyDown(KeyCode.KeypadEnter))
             {
                 CloseDialogue();
             }
@@ -213,407 +371,267 @@ public class ShrekPuzzleDialogue : MonoBehaviour
             return;
         }
 
-        if (!choiceButtonsAvailable)
+        if (Input.GetKeyDown(KeyCode.LeftArrow) ||
+            Input.GetKeyDown(KeyCode.UpArrow))
         {
-            return;
+            SelectPreviousButton();
         }
 
-        if (
-            Input.GetKeyDown(KeyCode.LeftArrow) ||
-            Input.GetKeyDown(KeyCode.RightArrow))
+        if (Input.GetKeyDown(KeyCode.RightArrow) ||
+            Input.GetKeyDown(KeyCode.DownArrow))
         {
-            selectedChoiceIndex =
-                selectedChoiceIndex == 0 ? 1 : 0;
-
-            UpdateChoiceVisuals();
+            SelectNextButton();
         }
 
-        if (
-            Input.GetKeyDown(KeyCode.Return) ||
+        if (Input.GetKeyDown(KeyCode.Return) ||
             Input.GetKeyDown(KeyCode.KeypadEnter))
         {
-            SubmitSelectedChoice();
+            PressSelectedButton();
         }
     }
 
-    private void SubmitSelectedChoice()
+    private void HandleGuideInput()
     {
-        if (!choiceButtonsAvailable)
+        if (Time.frameCount <= guideOpenedFrame + 1)
         {
             return;
         }
 
-        choiceButtonsAvailable = false;
-
-        if (selectedChoiceIndex == 0)
+        if (Input.GetKeyDown(KeyCode.Escape))
         {
-            OnYesButtonPressed();
-        }
-        else
-        {
-            OnNoButtonPressed();
-        }
-    }
-
-    private bool IsLookingAtShrek()
-    {
-        if (raycastOrigin == null)
-        {
-            return false;
-        }
-
-        Ray ray = new Ray(
-            raycastOrigin.position,
-            raycastOrigin.forward
-        );
-
-        if (!Physics.Raycast(
-                ray,
-                out RaycastHit hit,
-                interactionDistance))
-        {
-            return false;
-        }
-
-        string hitLayerName =
-            LayerMask.LayerToName(
-                hit.collider.gameObject.layer
-            );
-
-        return hitLayerName == shrekLayerName;
-    }
-
-    private void OpenDialogue()
-    {
-        if (PickupAndPlaceWithEffect.OnionPlaced)
-        {
-            OpenCompletedDialogue();
+            ReturnToDialoguePanel();
             return;
         }
 
-        OpenPuzzleChoiceDialogue();
-    }
-
-    private void OpenPuzzleChoiceDialogue()
-    {
-        dialogueOpen = true;
-        showingCompletedDialogue = false;
-        choiceButtonsAvailable = false;
-
-        /*
-         * Cursor عمداً تغییر نمی‌کند.
-         * بنابراین دوربین همچنان با موس می‌چرخد.
-         */
-
-        if (gazeInteraction != null)
+        if (Input.GetKeyDown(KeyCode.LeftArrow))
         {
-            gazeInteraction.enabled = false;
-        }
-
-        if (dialogueText != null)
-        {
-            dialogueText.text =
-                puzzleStarted
-                    ? resetDialogueText
-                    : firstDialogueText;
-        }
-
-        if (dialoguePanel != null)
-        {
-            dialoguePanel.SetActive(true);
-        }
-
-        SetChoiceButtonsVisible(false);
-        PlayShrekDialogue();
-
-        StopAllDialogueCoroutines();
-
-        choiceRoutine = StartCoroutine(
-            ShowChoiceButtonsAfterDelay()
-        );
-    }
-
-    private void OpenCompletedDialogue()
-    {
-        dialogueOpen = true;
-        showingCompletedDialogue = true;
-        choiceButtonsAvailable = false;
-
-        if (gazeInteraction != null)
-        {
-            gazeInteraction.enabled = false;
-        }
-
-        if (dialogueText != null)
-        {
-            dialogueText.text =
-                completedDialogueText;
-        }
-
-        if (dialoguePanel != null)
-        {
-            dialoguePanel.SetActive(true);
-        }
-
-        SetChoiceButtonsVisible(false);
-        SetChoiceButtonsInteractable(false);
-
-        PlayShrekAnimation();
-
-        StopAllDialogueCoroutines();
-
-        completedDialogueRoutine = StartCoroutine(
-            CloseCompletedDialogueAfterDelay()
-        );
-    }
-
-    private void PlayShrekDialogue()
-    {
-        PlayShrekAnimation();
-
-        if (
-            shrekAudioSource != null &&
-            dialogueAudioClip != null)
-        {
-            shrekAudioSource.Stop();
-
-            shrekAudioSource.clip =
-                dialogueAudioClip;
-
-            shrekAudioSource.Play();
-        }
-    }
-
-    private void PlayShrekAnimation()
-    {
-        if (
-            shrekAnimator == null ||
-            string.IsNullOrWhiteSpace(
-                talkAnimationTrigger
-            ))
-        {
+            PreviousGuidePage();
             return;
         }
 
-        shrekAnimator.ResetTrigger(
-            talkAnimationTrigger
-        );
-
-        shrekAnimator.SetTrigger(
-            talkAnimationTrigger
-        );
-    }
-
-    private IEnumerator ShowChoiceButtonsAfterDelay()
-    {
-        float delay =
-            choiceButtonsDelay;
-
-        if (dialogueAudioClip != null)
+        if (Input.GetKeyDown(KeyCode.RightArrow))
         {
-            delay = Mathf.Max(
-                delay,
-                dialogueAudioClip.length
-            );
-        }
-
-        yield return new WaitForSecondsRealtime(
-            delay
-        );
-
-        if (
-            PickupAndPlaceWithEffect.OnionPlaced ||
-            !dialogueOpen ||
-            showingCompletedDialogue)
-        {
-            choiceRoutine = null;
-            yield break;
-        }
-
-        selectedChoiceIndex = 0;
-        choiceButtonsAvailable = true;
-
-        SetChoiceButtonsInteractable(true);
-        SetChoiceButtonsVisible(true);
-        UpdateChoiceVisuals();
-
-        choiceRoutine = null;
-    }
-
-    private IEnumerator CloseCompletedDialogueAfterDelay()
-    {
-        yield return new WaitForSecondsRealtime(
-            completedDialogueDuration
-        );
-
-        completedDialogueRoutine = null;
-
-        if (
-            dialogueOpen &&
-            showingCompletedDialogue)
-        {
-            CloseDialogue();
+            NextGuidePage();
         }
     }
 
-    private void UpdateChoiceVisuals()
+    private void HandleYesButton()
     {
-        if (
-            yesButton != null &&
-            yesButton.targetGraphic != null)
+        if (currentMode == DialogueMode.StartPuzzle)
         {
-            yesButton.targetGraphic.color =
-                selectedChoiceIndex == 0
-                    ? selectedChoiceColor
-                    : unselectedChoiceColor;
+            ActivatePuzzle();
         }
-
-        if (
-            noButton != null &&
-            noButton.targetGraphic != null)
-        {
-            noButton.targetGraphic.color =
-                selectedChoiceIndex == 1
-                    ? selectedChoiceColor
-                    : unselectedChoiceColor;
-        }
-    }
-
-    private void OnYesButtonPressed()
-    {
-        if (
-            showingCompletedDialogue ||
-            PickupAndPlaceWithEffect.OnionPlaced)
-        {
-            return;
-        }
-
-        choiceButtonsAvailable = false;
-
-        if (puzzleStarted)
+        else if (currentMode == DialogueMode.ResetPuzzle)
         {
             ResetPuzzle();
         }
-        else
-        {
-            StartPuzzle();
-        }
 
         CloseDialogue();
     }
 
-    private void OnNoButtonPressed()
+    private void ActivatePuzzle()
     {
-        if (
-            showingCompletedDialogue ||
-            PickupAndPlaceWithEffect.OnionPlaced)
-        {
-            return;
-        }
-
-        choiceButtonsAvailable = false;
-        CloseDialogue();
-    }
-
-    private void StartPuzzle()
-    {
-        if (tapAwayPuzzleLocation != null)
-        {
-            tapAwayPuzzleLocation.SetActive(true);
-        }
-
-        if (onion != null)
-        {
-            onion.SetActive(true);
-        }
-
-        if (tapAwayPuzzle != null)
-        {
-            tapAwayPuzzle.SetActive(true);
-        }
-
-        puzzleStarted = true;
+        SetPuzzleObjectsActive(true);
     }
 
     private void ResetPuzzle()
     {
-        if (tapAwayPuzzleLocation != null)
-        {
-            tapAwayPuzzleLocation.SetActive(true);
-        }
-
-        if (onion != null)
-        {
-            onion.SetActive(true);
-        }
-
-        if (tapAwayPuzzle != null)
-        {
-            tapAwayPuzzle.SetActive(true);
-        }
-
-        if (onionController != null)
-        {
-            onionController.ResetOnion();
-        }
-        else
-        {
-            Debug.LogWarning(
-                "ShrekPuzzleDialogue: " +
-                "Onion Controller is not assigned."
-            );
-        }
+        SetPuzzleObjectsActive(true);
 
         RandomMaterialController
             .SelectNewMaterialForNextPuzzle();
 
         Manager_TapAway.ResetPuzzle();
+    }
 
-        Debug.Log(
-            "TapAway puzzle reset with a new random material."
+    private void SetPuzzleObjectsActive(bool active)
+    {
+        SetObjectActive(tapAwayObject, active);
+
+        SetObjectActive(
+            tapAwayPuzzleLocationObject,
+            active
+        );
+
+        SetObjectActive(onionObject, active);
+    }
+
+    public void OpenGuidePanel()
+    {
+        if (!dialogueIsOpen ||
+            currentMode == DialogueMode.Completed)
+        {
+            return;
+        }
+
+        guideIsOpen = true;
+        guideOpenedFrame = Time.frameCount;
+        currentGuidePageIndex = 0;
+
+        ClearSelectedButton();
+
+        SetObjectActive(dialoguePanel, false);
+        SetObjectActive(guidePanel, true);
+
+        ShowCurrentGuidePage();
+
+        StopGuideSelectionRoutine();
+
+        guideSelectionRoutine = StartCoroutine(
+            SelectGuideButtonNextFrame()
         );
     }
 
-    private void HandleOnionPlaced()
+    private IEnumerator SelectGuideButtonNextFrame()
     {
-        choiceButtonsAvailable = false;
+        yield return null;
+        yield return null;
 
-        SetChoiceButtonsVisible(false);
-        SetChoiceButtonsInteractable(false);
-
-        if (
-            dialogueOpen &&
-            !showingCompletedDialogue)
+        if (guideIsOpen)
         {
-            CloseDialogue();
+            SelectCurrentGuideBackButton();
+        }
+
+        guideSelectionRoutine = null;
+    }
+
+    public void PreviousGuidePage()
+    {
+        if (!guideIsOpen)
+        {
+            return;
+        }
+
+        MoveGuidePage(-1);
+    }
+
+    public void NextGuidePage()
+    {
+        if (!guideIsOpen)
+        {
+            return;
+        }
+
+        MoveGuidePage(1);
+    }
+
+    private void MoveGuidePage(int direction)
+    {
+        if (guidePages == null ||
+            guidePages.Length == 0)
+        {
+            return;
+        }
+
+        int startIndex = currentGuidePageIndex;
+
+        do
+        {
+            currentGuidePageIndex += direction;
+
+            if (currentGuidePageIndex < 0)
+            {
+                currentGuidePageIndex =
+                    guidePages.Length - 1;
+            }
+            else if (
+                currentGuidePageIndex >=
+                guidePages.Length)
+            {
+                currentGuidePageIndex = 0;
+            }
+
+            if (guidePages[currentGuidePageIndex] != null)
+            {
+                break;
+            }
+        }
+        while (currentGuidePageIndex != startIndex);
+
+        ShowCurrentGuidePage();
+        SelectCurrentGuideBackButton();
+    }
+
+    private void ShowCurrentGuidePage()
+    {
+        if (guidePages == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < guidePages.Length; i++)
+        {
+            SetObjectActive(
+                guidePages[i],
+                i == currentGuidePageIndex
+            );
         }
     }
 
-    private void HandleOnionReset()
+    private void SelectCurrentGuideBackButton()
     {
-        showingCompletedDialogue = false;
-        SetChoiceButtonsInteractable(true);
+        if (guideBackButtons == null ||
+            currentGuidePageIndex < 0 ||
+            currentGuidePageIndex >=
+            guideBackButtons.Length)
+        {
+            return;
+        }
+
+        SelectUnityButton(
+            guideBackButtons[currentGuidePageIndex]
+        );
     }
 
-    private void CloseDialogue()
+    private void HideAllGuidePages()
     {
-        dialogueOpen = false;
-        showingCompletedDialogue = false;
-        choiceButtonsAvailable = false;
-
-        StopAllDialogueCoroutines();
-
-        if (shrekAudioSource != null)
+        if (guidePages == null)
         {
-            shrekAudioSource.Stop();
+            return;
         }
 
-        SetChoiceButtonsVisible(false);
-
-        if (dialoguePanel != null)
+        foreach (GameObject page in guidePages)
         {
-            dialoguePanel.SetActive(false);
+            SetObjectActive(page, false);
         }
+    }
+
+    public void ReturnToDialoguePanel()
+    {
+        if (!dialogueIsOpen ||
+            !guideIsOpen)
+        {
+            return;
+        }
+
+        if (Time.frameCount <= guideOpenedFrame + 1)
+        {
+            return;
+        }
+
+        guideIsOpen = false;
+
+        StopGuideSelectionRoutine();
+
+        HideAllGuidePages();
+        SetObjectActive(guidePanel, false);
+        SetObjectActive(dialoguePanel, true);
+
+        RefreshDialogueState();
+    }
+
+    public void CloseDialogue()
+    {
+        dialogueIsOpen = false;
+        guideIsOpen = false;
+
+        StopGuideSelectionRoutine();
+
+        SetObjectActive(dialoguePanel, false);
+        SetObjectActive(guidePanel, false);
+
+        HideAllGuidePages();
+        ClearSelectedButton();
 
         if (gazeInteraction != null)
         {
@@ -621,69 +639,168 @@ public class ShrekPuzzleDialogue : MonoBehaviour
         }
     }
 
-    private void StopAllDialogueCoroutines()
+    private void HandleOnionPlaced()
     {
-        if (choiceRoutine != null)
+        if (!dialogueIsOpen)
         {
-            StopCoroutine(choiceRoutine);
-            choiceRoutine = null;
+            return;
         }
 
-        if (completedDialogueRoutine != null)
+        guideIsOpen = false;
+
+        StopGuideSelectionRoutine();
+
+        HideAllGuidePages();
+        SetObjectActive(guidePanel, false);
+        SetObjectActive(dialoguePanel, true);
+
+        RefreshDialogueState();
+    }
+
+    private void SetMainButtonsVisible(bool visible)
+    {
+        SetButtonVisible(yesButton, visible);
+        SetButtonVisible(noButton, visible);
+        SetButtonVisible(guideButton, visible);
+    }
+
+    private void SelectPreviousButton()
+    {
+        selectedButtonIndex--;
+
+        if (selectedButtonIndex < 0)
         {
-            StopCoroutine(completedDialogueRoutine);
-            completedDialogueRoutine = null;
+            selectedButtonIndex =
+                selectableButtons.Length - 1;
+        }
+
+        SelectButton(selectedButtonIndex);
+    }
+
+    private void SelectNextButton()
+    {
+        selectedButtonIndex++;
+
+        if (selectedButtonIndex >=
+            selectableButtons.Length)
+        {
+            selectedButtonIndex = 0;
+        }
+
+        SelectButton(selectedButtonIndex);
+    }
+
+    private void SelectButton(int index)
+    {
+        if (selectableButtons == null ||
+            selectableButtons.Length == 0)
+        {
+            return;
+        }
+
+        selectedButtonIndex = Mathf.Clamp(
+            index,
+            0,
+            selectableButtons.Length - 1
+        );
+
+        SelectUnityButton(
+            selectableButtons[selectedButtonIndex]
+        );
+    }
+
+    private void SelectUnityButton(Button button)
+    {
+        if (button == null ||
+            !button.gameObject.activeInHierarchy ||
+            !button.interactable)
+        {
+            return;
+        }
+
+        button.Select();
+
+        if (EventSystem.current != null)
+        {
+            EventSystem.current.SetSelectedGameObject(
+                button.gameObject
+            );
         }
     }
 
-    private void SetChoiceButtonsVisible(
+    private void PressSelectedButton()
+    {
+        if (selectableButtons == null ||
+            selectedButtonIndex < 0 ||
+            selectedButtonIndex >= selectableButtons.Length)
+        {
+            return;
+        }
+
+        Button selectedButton =
+            selectableButtons[selectedButtonIndex];
+
+        if (selectedButton == null ||
+            !selectedButton.gameObject.activeInHierarchy ||
+            !selectedButton.interactable)
+        {
+            return;
+        }
+
+        selectedButton.onClick.Invoke();
+    }
+
+    private void ClearSelectedButton()
+    {
+        if (EventSystem.current != null)
+        {
+            EventSystem.current.SetSelectedGameObject(null);
+        }
+    }
+
+    private void StopGuideSelectionRoutine()
+    {
+        if (guideSelectionRoutine == null)
+        {
+            return;
+        }
+
+        StopCoroutine(guideSelectionRoutine);
+        guideSelectionRoutine = null;
+    }
+
+    private void SetDialogueText(string value)
+    {
+        if (dialogueText != null)
+        {
+            dialogueText.text = value;
+        }
+    }
+
+    private bool IsObjectActive(GameObject target)
+    {
+        return
+            target != null &&
+            target.activeInHierarchy;
+    }
+
+    private void SetObjectActive(
+        GameObject target,
+        bool active)
+    {
+        if (target != null)
+        {
+            target.SetActive(active);
+        }
+    }
+
+    private void SetButtonVisible(
+        Button button,
         bool visible)
     {
-        if (yesButton != null)
+        if (button != null)
         {
-            yesButton.gameObject.SetActive(
-                visible
-            );
-        }
-
-        if (noButton != null)
-        {
-            noButton.gameObject.SetActive(
-                visible
-            );
-        }
-    }
-
-    private void SetChoiceButtonsInteractable(
-        bool interactable)
-    {
-        if (yesButton != null)
-        {
-            yesButton.interactable =
-                interactable;
-        }
-
-        if (noButton != null)
-        {
-            noButton.interactable =
-                interactable;
-        }
-    }
-
-    private void OnDestroy()
-    {
-        if (yesButton != null)
-        {
-            yesButton.onClick.RemoveListener(
-                OnYesButtonPressed
-            );
-        }
-
-        if (noButton != null)
-        {
-            noButton.onClick.RemoveListener(
-                OnNoButtonPressed
-            );
+            button.gameObject.SetActive(visible);
         }
     }
 }
