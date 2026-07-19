@@ -3,35 +3,144 @@ using UnityEngine;
 public class RandomMaterialController : MonoBehaviour
 {
     [Header("🎨 متریال‌های موجود")]
-    public Material[] materials; // لیست متریال‌ها (مثلاً 3 عدد)
+    [SerializeField]
+    private Material[] materials;
 
-    [Header("🎯 رندرر سلول (اختیاری)")]
-    public Renderer targetRenderer; // رندرری که متریال روش اعمال میشه
+    [Header("🎯 رندرر سلول")]
+    [SerializeField]
+    private Renderer targetRenderer;
 
-    // متغیر استاتیک برای نگه‌داری متریال انتخاب‌شده در کل بازی
     private static Material selectedMaterial;
+    private static Material previousMaterial;
+    private static bool chooseDifferentMaterial;
 
-    void Awake()
+    [RuntimeInitializeOnLoadMethod(
+        RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStaticValues()
     {
-        // اگر هنوز متریال انتخاب نشده، یکی رو انتخاب کن
-        if (selectedMaterial == null && materials.Length > 0)
+        selectedMaterial = null;
+        previousMaterial = null;
+        chooseDifferentMaterial = false;
+    }
+
+    private void Awake()
+    {
+        if (targetRenderer == null)
         {
-            int randomIndex = Random.Range(0, materials.Length);
-            selectedMaterial = materials[randomIndex];
-            Debug.Log("🎲 متریال انتخاب‌شده: " + selectedMaterial.name);
+            targetRenderer = GetComponent<Renderer>();
+        }
+
+        SelectMaterialIfNeeded();
+        ApplySelectedMaterial();
+    }
+
+    private void SelectMaterialIfNeeded()
+    {
+        if (selectedMaterial != null)
+        {
+            return;
+        }
+
+        if (materials == null || materials.Length == 0)
+        {
+            Debug.LogWarning(
+                "RandomMaterialController: No materials assigned."
+            );
+
+            return;
+        }
+
+        if (
+            chooseDifferentMaterial &&
+            previousMaterial != null &&
+            materials.Length > 1)
+        {
+            selectedMaterial =
+                SelectMaterialDifferentFromPrevious();
+        }
+        else
+        {
+            int randomIndex = Random.Range(
+                0,
+                materials.Length
+            );
+
+            selectedMaterial =
+                materials[randomIndex];
+        }
+
+        chooseDifferentMaterial = false;
+
+        if (selectedMaterial != null)
+        {
+            Debug.Log(
+                "🎲 TapAway material selected: " +
+                selectedMaterial.name
+            );
         }
     }
 
-    void Start()
+    private Material SelectMaterialDifferentFromPrevious()
     {
-        // اگر سلول خودش Renderer داره، بگیرش
-        if (targetRenderer == null)
-            targetRenderer = GetComponent<Renderer>();
+        int validMaterialCount = 0;
 
-        // اعمال متریال انتخاب‌شده به این سلول
-        if (selectedMaterial != null && targetRenderer != null)
+        foreach (Material material in materials)
         {
-            targetRenderer.material = selectedMaterial;
+            if (
+                material != null &&
+                material != previousMaterial)
+            {
+                validMaterialCount++;
+            }
         }
+
+        if (validMaterialCount == 0)
+        {
+            return previousMaterial;
+        }
+
+        int randomChoice = Random.Range(
+            0,
+            validMaterialCount
+        );
+
+        foreach (Material material in materials)
+        {
+            if (
+                material == null ||
+                material == previousMaterial)
+            {
+                continue;
+            }
+
+            if (randomChoice == 0)
+            {
+                return material;
+            }
+
+            randomChoice--;
+        }
+
+        return previousMaterial;
+    }
+
+    private void ApplySelectedMaterial()
+    {
+        if (
+            targetRenderer == null ||
+            selectedMaterial == null)
+        {
+            return;
+        }
+
+        targetRenderer.sharedMaterial =
+            selectedMaterial;
+    }
+
+    public static void SelectNewMaterialForNextPuzzle()
+    {
+        previousMaterial = selectedMaterial;
+        selectedMaterial = null;
+        chooseDifferentMaterial = true;
     }
 }

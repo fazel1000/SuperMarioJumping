@@ -58,7 +58,7 @@ public class ShrekPuzzleDialogue : MonoBehaviour
     [SerializeField]
     private GameObject onion;
 
-    [Tooltip("اسکریپت PickupAndPlaceWithEffect روی Onion")]
+    [Tooltip("PickupAndPlaceWithEffect component on the Onion")]
     [SerializeField]
     private PickupAndPlaceWithEffect onionController;
 
@@ -77,6 +77,7 @@ public class ShrekPuzzleDialogue : MonoBehaviour
     private AudioClip dialogueAudioClip;
 
     [Header("Other")]
+    [Tooltip("GazeInteraction component on the Main Camera")]
     [SerializeField]
     private Behaviour gazeInteraction;
 
@@ -340,7 +341,14 @@ public class ShrekPuzzleDialogue : MonoBehaviour
             );
         }
 
+        RandomMaterialController
+            .SelectNewMaterialForNextPuzzle();
+
         Manager_TapAway.ResetPuzzle();
+
+        Debug.Log(
+            "TapAway puzzle reset with a new random material."
+        );
     }
 
     private void CloseDialogue()
