@@ -3337,17 +3337,24 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0cb5ea189cd0f4b45a6aeb013b759040, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  raycastOrigin: {fileID: 0}
+  raycastOrigin: {fileID: 398357591}
   interactionDistance: 2
   shrekLayerName: ShrekInteractable
   interactionKey: 101
   dialoguePanel: {fileID: 415195512}
+  dialogueText: {fileID: 1972220834}
   yesButton: {fileID: 1270116047}
   noButton: {fileID: 1427069830}
   choiceButtonsDelay: 2
+  firstDialogueText: 'To escape this room, you must solve a puzzle.
+
+    Should I
+    set it up for you?'
+  resetDialogueText: Do you want me to rebuild the puzzle from the beginning?
   tapAwayPuzzle: {fileID: 2077901549}
   tapAwayPuzzleLocation: {fileID: 361142445}
   onion: {fileID: 2144955404}
+  onionController: {fileID: 2144955410}
   shrekAnimator: {fileID: 1141940628}
   talkAnimationTrigger: 
   shrekAudioSource: {fileID: 919132149596256067}
@@ -3432,7 +3439,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &415195513
 RectTransform:
   m_ObjectHideFlags: 0
@@ -3445,7 +3452,7 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 1972220833}
+  - {fileID: 1373919044}
   - {fileID: 1270116046}
   - {fileID: 1427069829}
   m_Father: {fileID: 1970016803}
@@ -11755,6 +11762,82 @@ Transform:
   - {fileID: 1120019942}
   m_Father: {fileID: 109567183}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1373919043
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1373919044}
+  - component: {fileID: 1373919046}
+  - component: {fileID: 1373919045}
+  m_Layer: 0
+  m_Name: Diolauge Text Pic
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &1373919044
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1373919043}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1972220833}
+  m_Father: {fileID: 415195513}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 131}
+  m_SizeDelta: {x: 1315.08, y: 404.4}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &1373919045
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1373919043}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 21300000, guid: d71975071df36ce428878a78340170b4, type: 3}
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!222 &1373919046
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1373919043}
+  m_CullTransparentMesh: 1
 --- !u!1 &1388635183
 GameObject:
   m_ObjectHideFlags: 0
@@ -22023,16 +22106,16 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1972220832}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 415195513}
+  m_Father: {fileID: 1373919044}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 132.4}
+  m_AnchoredPosition: {x: 0, y: 1.3999939}
   m_SizeDelta: {x: 1319.8, y: 407.84}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1972220834
@@ -22067,8 +22150,8 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4287401157
-  m_fontColor: {r: 0.7735849, g: 0.5473477, b: 0.5473477, a: 1}
+    rgba: 4294967295
+  m_fontColor: {r: 1, g: 1, b: 1, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -22085,8 +22168,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 90.2
-  m_fontSizeBase: 90.2
+  m_fontSize: 80
+  m_fontSizeBase: 80
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -26100,10 +26183,10 @@ CapsuleCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 2
-  m_Radius: 0.27332854
+  m_Radius: 0.43624032
   m_Height: 1.3715703
   m_Direction: 1
-  m_Center: {x: 0, y: 1.0335363, z: -0.7008009}
+  m_Center: {x: 0.019732893, y: 1.0335363, z: -0.6331465}
 --- !u!23 &953134145212637103
 MeshRenderer:
   m_ObjectHideFlags: 0

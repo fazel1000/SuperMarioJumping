@@ -1,6 +1,8 @@
 using System.Collections;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using Assets._Scripts.FFF.InGame.TapAwayPuzzle.Managers;
 
 public class ShrekPuzzleDialogue : MonoBehaviour
 {
@@ -10,7 +12,7 @@ public class ShrekPuzzleDialogue : MonoBehaviour
 
     [Min(0.1f)]
     [SerializeField]
-    private float interactionDistance = 2f;
+    private float interactionDistance = 3.5f;
 
     [SerializeField]
     private string shrekLayerName = "ShrekInteractable";
@@ -23,6 +25,9 @@ public class ShrekPuzzleDialogue : MonoBehaviour
     private GameObject dialoguePanel;
 
     [SerializeField]
+    private TextMeshProUGUI dialogueText;
+
+    [SerializeField]
     private Button yesButton;
 
     [SerializeField]
@@ -32,18 +37,30 @@ public class ShrekPuzzleDialogue : MonoBehaviour
     [SerializeField]
     private float choiceButtonsDelay = 2f;
 
+    [TextArea(2, 5)]
+    [SerializeField]
+    private string firstDialogueText =
+        "To escape this room, you must solve a puzzle.\n" +
+        "Should I set it up for you?";
+
+    [TextArea(2, 5)]
+    [SerializeField]
+    private string resetDialogueText =
+        "Do you want me to rebuild the puzzle from the beginning?";
+
     [Header("Puzzle Objects")]
-    [Tooltip("آبجکت اصلی TapAway را اینجا قرار بده")]
     [SerializeField]
     private GameObject tapAwayPuzzle;
 
-    [Tooltip("آبجکت TapAway Puzzle Location را اینجا قرار بده")]
     [SerializeField]
     private GameObject tapAwayPuzzleLocation;
 
-    [Tooltip("آبجکت Onion را اینجا قرار بده")]
     [SerializeField]
     private GameObject onion;
+
+    [Tooltip("اسکریپت PickupAndPlaceWithEffect روی Onion")]
+    [SerializeField]
+    private PickupAndPlaceWithEffect onionController;
 
     [Header("Shrek Animation")]
     [SerializeField]
@@ -60,14 +77,13 @@ public class ShrekPuzzleDialogue : MonoBehaviour
     private AudioClip dialogueAudioClip;
 
     [Header("Other")]
-    [Tooltip("کامپوننت GazeInteraction روی Main Camera")]
     [SerializeField]
     private Behaviour gazeInteraction;
 
     private Coroutine choiceRoutine;
 
     private bool dialogueOpen;
-    private bool puzzleAccepted;
+    private bool puzzleStarted;
 
     private CursorLockMode previousCursorLockMode;
     private bool previousCursorVisible;
@@ -102,21 +118,21 @@ public class ShrekPuzzleDialogue : MonoBehaviour
         if (yesButton != null)
         {
             yesButton.onClick.AddListener(
-                AcceptPuzzle
+                OnYesButtonPressed
             );
         }
 
         if (noButton != null)
         {
             noButton.onClick.AddListener(
-                DeclinePuzzle
+                OnNoButtonPressed
             );
         }
     }
 
     private void Update()
     {
-        if (dialogueOpen || puzzleAccepted)
+        if (dialogueOpen)
         {
             return;
         }
@@ -180,6 +196,14 @@ public class ShrekPuzzleDialogue : MonoBehaviour
             gazeInteraction.enabled = false;
         }
 
+        if (dialogueText != null)
+        {
+            dialogueText.text =
+                puzzleStarted
+                    ? resetDialogueText
+                    : firstDialogueText;
+        }
+
         if (dialoguePanel != null)
         {
             dialoguePanel.SetActive(true);
@@ -220,6 +244,7 @@ public class ShrekPuzzleDialogue : MonoBehaviour
             dialogueAudioClip != null)
         {
             shrekAudioSource.Stop();
+
             shrekAudioSource.clip =
                 dialogueAudioClip;
 
@@ -229,8 +254,7 @@ public class ShrekPuzzleDialogue : MonoBehaviour
 
     private IEnumerator ShowChoiceButtonsAfterDelay()
     {
-        float delay =
-            choiceButtonsDelay;
+        float delay = choiceButtonsDelay;
 
         if (dialogueAudioClip != null)
         {
@@ -248,15 +272,27 @@ public class ShrekPuzzleDialogue : MonoBehaviour
         choiceRoutine = null;
     }
 
-    private void AcceptPuzzle()
+    private void OnYesButtonPressed()
     {
-        puzzleAccepted = true;
-
-        if (tapAwayPuzzle != null)
+        if (puzzleStarted)
         {
-            tapAwayPuzzle.SetActive(true);
+            ResetPuzzle();
+        }
+        else
+        {
+            StartPuzzle();
         }
 
+        CloseDialogue();
+    }
+
+    private void OnNoButtonPressed()
+    {
+        CloseDialogue();
+    }
+
+    private void StartPuzzle()
+    {
         if (tapAwayPuzzleLocation != null)
         {
             tapAwayPuzzleLocation.SetActive(true);
@@ -267,12 +303,44 @@ public class ShrekPuzzleDialogue : MonoBehaviour
             onion.SetActive(true);
         }
 
-        CloseDialogue();
+        if (tapAwayPuzzle != null)
+        {
+            tapAwayPuzzle.SetActive(true);
+        }
+
+        puzzleStarted = true;
     }
 
-    private void DeclinePuzzle()
+    private void ResetPuzzle()
     {
-        CloseDialogue();
+        if (tapAwayPuzzleLocation != null)
+        {
+            tapAwayPuzzleLocation.SetActive(true);
+        }
+
+        if (onion != null)
+        {
+            onion.SetActive(true);
+        }
+
+        if (tapAwayPuzzle != null)
+        {
+            tapAwayPuzzle.SetActive(true);
+        }
+
+        if (onionController != null)
+        {
+            onionController.ResetOnion();
+        }
+        else
+        {
+            Debug.LogWarning(
+                "ShrekPuzzleDialogue: " +
+                "Onion Controller is not assigned."
+            );
+        }
+
+        Manager_TapAway.ResetPuzzle();
     }
 
     private void CloseDialogue()
@@ -332,14 +400,14 @@ public class ShrekPuzzleDialogue : MonoBehaviour
         if (yesButton != null)
         {
             yesButton.onClick.RemoveListener(
-                AcceptPuzzle
+                OnYesButtonPressed
             );
         }
 
         if (noButton != null)
         {
             noButton.onClick.RemoveListener(
-                DeclinePuzzle
+                OnNoButtonPressed
             );
         }
     }

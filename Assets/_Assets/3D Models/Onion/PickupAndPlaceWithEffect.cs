@@ -1,6 +1,6 @@
 using System;
 using UnityEngine;
-using Assets._Scripts.FFF.InGame.TapAwayPuzzle.Managers; // اگر مسیر متفاوت است اصلاح کن
+using Assets._Scripts.FFF.InGame.TapAwayPuzzle.Managers;
 
 public class PickupAndPlaceWithEffect : MonoBehaviour
 {
@@ -14,26 +14,54 @@ public class PickupAndPlaceWithEffect : MonoBehaviour
     public float rotateSpeed = 8f;
     public float holdDistance = 1.5f;
 
-    [Header("Slot Settings (Manual)")]
-    public GameObject slotObject;      // خود آبجکت اسلات
-    public Transform slotPoint;        // نقطه‌ای که شیء در آن قرار می‌گیرد
+    [Header("Slot Settings")]
+    public GameObject slotObject;
+    public Transform slotPoint;
 
     [Header("Effects")]
-    public AudioSource placeSound;     // صدای پخش‌شونده بعد از قرارگیری
-    public ParticleSystem placeEffect; // افکت نوری یا پارتیکل
+    public AudioSource placeSound;
+    public ParticleSystem placeEffect;
 
-    [Header("Onion settings")]
-    public string onionTag = "Onion"; // تگ آبجکتی که باید به عنوان پیاز در نظر گرفته شود
+    [Header("Onion Settings")]
+    public string onionTag = "Onion";
 
-    // وضعیت کلی قرارگیری پیاز (استاتیک تا کلاس‌های دیگر هم بتوانند بررسی کنند)
     public static bool OnionPlaced = false;
+
     public static Action OnOnionPlaced;
+    public static Action OnOnionReset;
 
     private Transform heldObject;
-    private bool isHolding = false;
-    private bool isPlacing = false;
 
-    void Update()
+    private bool isHolding;
+    private bool isPlacing;
+
+    private Transform initialParent;
+    private Vector3 initialLocalPosition;
+    private Quaternion initialLocalRotation;
+    private Vector3 initialLocalScale;
+
+    private Rigidbody onionRigidbody;
+    private bool initialIsKinematic;
+
+    private void Awake()
+    {
+        initialParent = transform.parent;
+        initialLocalPosition = transform.localPosition;
+        initialLocalRotation = transform.localRotation;
+        initialLocalScale = transform.localScale;
+
+        onionRigidbody = GetComponent<Rigidbody>();
+
+        if (onionRigidbody != null)
+        {
+            initialIsKinematic =
+                onionRigidbody.isKinematic;
+        }
+
+        OnionPlaced = false;
+    }
+
+    private void Update()
     {
         if (Input.GetKeyDown(KeyCode.E))
         {
@@ -47,121 +75,267 @@ public class PickupAndPlaceWithEffect : MonoBehaviour
             }
         }
 
-        if (isHolding && heldObject != null && !isPlacing)
+        if (
+            isHolding &&
+            heldObject != null &&
+            !isPlacing)
         {
             MoveHeldObject();
         }
 
-        if (isPlacing && heldObject != null && slotPoint != null)
+        if (
+            isPlacing &&
+            heldObject != null &&
+            slotPoint != null)
         {
             MoveToSlot();
         }
     }
 
-    void TryPickup()
+    private void TryPickup()
     {
-        if (Camera.main == null) return;
-
-        Ray ray = new Ray(Camera.main.transform.position, Camera.main.transform.forward);
-        if (Physics.Raycast(ray, out RaycastHit hit, rayDistance, pickupLayer))
+        if (Camera.main == null)
         {
-            // چک کن اگر این آبجکت پیاز است، فقط وقتی اجازه بده که همه سلول‌ها حذف شده باشند
-            if (hit.collider.gameObject == this.gameObject)
-            {
-                if (!Manager_TapAway.CanPickOnion)
-                {
-                    // هنوز اجازه برداشتن پیاز نیست
-                    Debug.Log("You can't pick up the onion until all cells are removed.");
-                    return;
-                }
-            }
-
-            heldObject = hit.collider.transform;
-
-            if (heldObject.TryGetComponent<Rigidbody>(out Rigidbody rb))
-                rb.isKinematic = true;
-
-            isHolding = true;
+            return;
         }
+
+        Ray ray = new Ray(
+            Camera.main.transform.position,
+            Camera.main.transform.forward
+        );
+
+        if (!Physics.Raycast(
+                ray,
+                out RaycastHit hit,
+                rayDistance,
+                pickupLayer))
+        {
+            return;
+        }
+
+        if (hit.collider.gameObject == gameObject)
+        {
+            if (!Manager_TapAway.CanPickOnion)
+            {
+                Debug.Log(
+                    "You can't pick up the onion " +
+                    "until all cells are removed."
+                );
+
+                return;
+            }
+        }
+
+        heldObject = hit.collider.transform;
+
+        if (heldObject.TryGetComponent(
+                out Rigidbody heldRigidbody))
+        {
+            heldRigidbody.isKinematic = true;
+        }
+
+        isHolding = true;
     }
 
-    void TryPlaceOrDrop()
+    private void TryPlaceOrDrop()
     {
-        if (slotObject == null || slotPoint == null)
+        if (
+            slotObject == null ||
+            slotPoint == null)
         {
-            Debug.LogWarning("Slot object or slot point is not assigned!");
+            Debug.LogWarning(
+                "Slot object or slot point " +
+                "is not assigned!"
+            );
+
             DropObject();
             return;
         }
 
-        // بررسی فاصله از اسلات
-        float distance = Vector3.Distance(transform.position, slotObject.transform.position);
+        float distance = Vector3.Distance(
+            transform.position,
+            slotObject.transform.position
+        );
+
         if (distance < 2f)
         {
-            // شروع فرآیند قرار دادن
             isPlacing = true;
         }
         else
         {
-            // اگر دور بود، فقط رها کن
             DropObject();
         }
     }
 
-    void MoveHeldObject()
+    private void MoveHeldObject()
     {
-        Vector3 targetPos = holdPoint.position + holdPoint.forward * holdDistance;
-        heldObject.position = Vector3.Lerp(heldObject.position, targetPos, Time.deltaTime * moveSpeed);
-        Quaternion targetRot = Quaternion.LookRotation(-holdPoint.forward);
-        heldObject.rotation = Quaternion.Slerp(heldObject.rotation, targetRot, Time.deltaTime * rotateSpeed);
-    }
-
-    void MoveToSlot()
-    {
-        heldObject.position = Vector3.Lerp(heldObject.position, slotPoint.position, Time.deltaTime * moveSpeed);
-        heldObject.rotation = Quaternion.Slerp(heldObject.rotation, slotPoint.rotation, Time.deltaTime * rotateSpeed);
-
-        float dist = Vector3.Distance(heldObject.position, slotPoint.position);
-        if (dist < 0.02f)
+        if (holdPoint == null)
         {
-            // وقتی شیء در محل قرار گرفت
-            heldObject.position = slotPoint.position;
-            heldObject.rotation = slotPoint.rotation;
-            heldObject.SetParent(slotPoint);
-
-            if (heldObject.TryGetComponent<Rigidbody>(out Rigidbody rb))
-                rb.isKinematic = true;
-
-            // اگر این آبجکت همان onion است، علامت قرارگیری را ثبت کن و رویداد را فراخوانی کن
-            if (!OnionPlaced && heldObject.CompareTag(onionTag))
-            {
-                OnionPlaced = true;
-                OnOnionPlaced?.Invoke();
-                Debug.Log("Onion placed in slot. Matching game can start.");
-            }
-
-            isHolding = false;
-            isPlacing = false;
-
-            // اجرای افکت با تاخیر
-            Invoke(nameof(PlayPlacementEffect), 1f);
-
-            heldObject = null;
+            return;
         }
+
+        Vector3 targetPosition =
+            holdPoint.position +
+            holdPoint.forward * holdDistance;
+
+        heldObject.position = Vector3.Lerp(
+            heldObject.position,
+            targetPosition,
+            Time.deltaTime * moveSpeed
+        );
+
+        Quaternion targetRotation =
+            Quaternion.LookRotation(
+                -holdPoint.forward
+            );
+
+        heldObject.rotation = Quaternion.Slerp(
+            heldObject.rotation,
+            targetRotation,
+            Time.deltaTime * rotateSpeed
+        );
     }
 
-    void DropObject()
+    private void MoveToSlot()
     {
-        if (heldObject == null) return;
+        heldObject.position = Vector3.Lerp(
+            heldObject.position,
+            slotPoint.position,
+            Time.deltaTime * moveSpeed
+        );
 
-        if (heldObject.TryGetComponent<Rigidbody>(out Rigidbody rb))
-            rb.isKinematic = false;
+        heldObject.rotation = Quaternion.Slerp(
+            heldObject.rotation,
+            slotPoint.rotation,
+            Time.deltaTime * rotateSpeed
+        );
+
+        float distance = Vector3.Distance(
+            heldObject.position,
+            slotPoint.position
+        );
+
+        if (distance >= 0.02f)
+        {
+            return;
+        }
+
+        heldObject.position =
+            slotPoint.position;
+
+        heldObject.rotation =
+            slotPoint.rotation;
+
+        heldObject.SetParent(slotPoint);
+
+        if (heldObject.TryGetComponent(
+                out Rigidbody heldRigidbody))
+        {
+            heldRigidbody.isKinematic = true;
+        }
+
+        if (
+            !OnionPlaced &&
+            heldObject.CompareTag(onionTag))
+        {
+            OnionPlaced = true;
+            OnOnionPlaced?.Invoke();
+
+            Debug.Log(
+                "Onion placed in slot. " +
+                "Matching game can start."
+            );
+        }
+
+        isHolding = false;
+        isPlacing = false;
+
+        Invoke(
+            nameof(PlayPlacementEffect),
+            1f
+        );
+
+        heldObject = null;
+    }
+
+    private void DropObject()
+    {
+        if (heldObject == null)
+        {
+            return;
+        }
+
+        if (heldObject.TryGetComponent(
+                out Rigidbody heldRigidbody))
+        {
+            heldRigidbody.isKinematic = false;
+        }
 
         heldObject = null;
         isHolding = false;
+        isPlacing = false;
     }
 
-    void PlayPlacementEffect()
+    public void ResetOnion()
+    {
+        CancelInvoke(
+            nameof(PlayPlacementEffect)
+        );
+
+        heldObject = null;
+        isHolding = false;
+        isPlacing = false;
+
+        OnionPlaced = false;
+
+        transform.SetParent(
+            initialParent,
+            false
+        );
+
+        transform.localPosition =
+            initialLocalPosition;
+
+        transform.localRotation =
+            initialLocalRotation;
+
+        transform.localScale =
+            initialLocalScale;
+
+        if (onionRigidbody != null)
+        {
+            onionRigidbody.linearVelocity =
+                Vector3.zero;
+
+            onionRigidbody.angularVelocity =
+                Vector3.zero;
+
+            onionRigidbody.isKinematic =
+                initialIsKinematic;
+        }
+
+        if (placeSound != null)
+        {
+            placeSound.Stop();
+        }
+
+        if (placeEffect != null)
+        {
+            placeEffect.Stop(
+                true,
+                ParticleSystemStopBehavior
+                    .StopEmittingAndClear
+            );
+        }
+
+        OnOnionReset?.Invoke();
+
+        Debug.Log(
+            "Onion reset to its initial position."
+        );
+    }
+
+    private void PlayPlacementEffect()
     {
         if (placeSound != null)
         {
@@ -174,16 +348,29 @@ public class PickupAndPlaceWithEffect : MonoBehaviour
         }
     }
 
-    void OnDrawGizmos()
+    private void OnDrawGizmos()
     {
-        if (Camera.main == null) return;
+        if (Camera.main == null)
+        {
+            return;
+        }
+
         Gizmos.color = Color.yellow;
-        Gizmos.DrawRay(Camera.main.transform.position, Camera.main.transform.forward * rayDistance);
+
+        Gizmos.DrawRay(
+            Camera.main.transform.position,
+            Camera.main.transform.forward *
+            rayDistance
+        );
 
         if (slotPoint != null)
         {
             Gizmos.color = Color.green;
-            Gizmos.DrawWireSphere(slotPoint.position, 0.05f);
+
+            Gizmos.DrawWireSphere(
+                slotPoint.position,
+                0.05f
+            );
         }
     }
 }

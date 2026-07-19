@@ -11,121 +11,367 @@ namespace Assets._Scripts.FFF.InGame.TapAwayPuzzle.Managers
 {
     public static class Manager_TapAway
     {
-        #region Const
+        #region Constants
 
-        // forced remove counter
         private const int MAX_FORCED_REMOVES = 15;
-        private static int _forcedRemoveCount = 0;
-        public static int ForcedRemovesLeft => MAX_FORCED_REMOVES - _forcedRemoveCount;
-        public static event Action<int> OnForcedRemoveCountChanged;
-
         private const int MAX_SIZE = 9;
+
         #endregion
 
-        #region Fields
+        #region Forced Remove Counter
+
+        private static int _forcedRemoveCount;
+
+        public static int ForcedRemovesLeft =>
+            MAX_FORCED_REMOVES - _forcedRemoveCount;
+
+        public static event Action<int>
+            OnForcedRemoveCountChanged;
+
+        #endregion
+
+        #region Puzzle Fields
+
+        private static int _puzzleSize;
         private static int _realSize;
-        private static float _cellDistance;
-        private static GameObject _cellPrefab;
-        private static Transform _parent;
-        private static readonly List<TapAwayBoxData> PUZZLE_DATA = new();
 
-        // پیاز
+        private static float _cellDistance;
+
+        private static GameObject _cellPrefab;
         private static GameObject _onionObject;
-        private static bool _canPickOnion = false;
-        public static bool CanPickOnion => _canPickOnion;
-        public static event Action<bool> OnCanPickOnionChanged;
+
+        private static Transform _parent;
+
+        private static readonly List<TapAwayBoxData>
+            PUZZLE_DATA = new();
+
+        public static bool IsInitialized =>
+            _parent != null &&
+            _cellPrefab != null &&
+            _puzzleSize >= 0;
+
         #endregion
 
-        #region Instructions
+        #region Onion
 
-        public static void Init(int puzzleSize, GameObject parent, GameObject cellPrefab, float cellDistance, GameObject onionObject)
+        private static bool _canPickOnion;
+
+        public static bool CanPickOnion =>
+            _canPickOnion;
+
+        public static event Action<bool>
+            OnCanPickOnionChanged;
+
+        #endregion
+
+        #region Public Methods
+
+        public static void Init(
+            int puzzleSize,
+            GameObject parent,
+            GameObject cellPrefab,
+            float cellDistance,
+            GameObject onionObject)
         {
+            if (parent == null)
+            {
+                Debug.LogError(
+                    "Manager_TapAway: Parent is not assigned."
+                );
+
+                return;
+            }
+
+            if (cellPrefab == null)
+            {
+                Debug.LogError(
+                    "Manager_TapAway: Cell Prefab is not assigned."
+                );
+
+                return;
+            }
+
+            _puzzleSize = puzzleSize;
             _cellDistance = cellDistance;
             _parent = parent.transform;
             _cellPrefab = cellPrefab;
             _onionObject = onionObject;
 
-            // --- ریست شمارنده حذف اجباری ---
-            _forcedRemoveCount = 0;
-            OnForcedRemoveCountChanged?.Invoke(ForcedRemovesLeft);
-
-            _canPickOnion = false;
-            OnCanPickOnionChanged?.Invoke(_canPickOnion);
-
-            // داده و مش رو بساز
-            GeneratePuzzleData(puzzleSize);
-            GenerateMesh();
+            RebuildPuzzle();
         }
 
-        public static void InteractWithCell(Mono_TapAway_Cell cellComponent)
+        public static void ResetPuzzle()
+        {
+            if (!IsInitialized)
+            {
+                Debug.LogWarning(
+                    "Manager_TapAway: Puzzle has not been initialized yet."
+                );
+
+                return;
+            }
+
+            RebuildPuzzle();
+
+            Debug.Log(
+                "TapAway puzzle was reset and rebuilt."
+            );
+        }
+
+        public static void InteractWithCell(
+            Mono_TapAway_Cell cellComponent)
         {
             if (cellComponent == null)
             {
-                Debug.LogWarning("InteractWithCell: cellComponent is null");
+                Debug.LogWarning(
+                    "InteractWithCell: cellComponent is null."
+                );
+
                 return;
             }
 
-            var (x, y, z) = cellComponent.GetVirtualIndex();
-            var cellData = PUZZLE_DATA.FirstOrDefault(n => n.VirtualX == x && n.VirtualY == y && n.VirtualZ == z);
+            var (x, y, z) =
+                cellComponent.GetVirtualIndex();
+
+            TapAwayBoxData cellData =
+                PUZZLE_DATA.FirstOrDefault(
+                    item =>
+                        item.VirtualX == x &&
+                        item.VirtualY == y &&
+                        item.VirtualZ == z
+                );
 
             if (cellData == null)
             {
-                Debug.LogWarning($"InteractWithCell: No PUZZLE_DATA found for virtual index ({x},{y},{z})");
+                Debug.LogWarning(
+                    $"InteractWithCell: No puzzle data found " +
+                    $"for index ({x},{y},{z})."
+                );
+
                 return;
             }
 
-            bool canMove = CanMove(cellData);
+            bool canMove =
+                CanMove(cellData);
 
             if (canMove)
             {
-                RaiseOnCanMove(new TapAwayEventArg { Mono = cellComponent });
-                CheckCellsAndOnion();
-            }
-            else
-            {
-                if (_forcedRemoveCount < MAX_FORCED_REMOVES)
-                {
-                    _forcedRemoveCount++;
-                    OnForcedRemoveCountChanged?.Invoke(ForcedRemovesLeft);
+                RaiseOnCanMove(
+                    new TapAwayEventArg
+                    {
+                        Mono = cellComponent
+                    }
+                );
 
-                    Debug.Log($"TapAway: Forced remove used on cell ({x},{y},{z}). Remaining: {ForcedRemovesLeft}");
-                    RaiseOnCanMove(new TapAwayEventArg { Mono = cellComponent });
-                    CheckCellsAndOnion();
-                }
-                else
-                {
-                    RaiseOnCanNotMove(new TapAwayEventArg { Mono = cellComponent });
-                }
+                CheckCellsAndOnion();
+                return;
             }
+
+            if (_forcedRemoveCount <
+                MAX_FORCED_REMOVES)
+            {
+                _forcedRemoveCount++;
+
+                OnForcedRemoveCountChanged?.Invoke(
+                    ForcedRemovesLeft
+                );
+
+                Debug.Log(
+                    $"TapAway: Mistake fix used on " +
+                    $"cell ({x},{y},{z}). " +
+                    $"Remaining: {ForcedRemovesLeft}"
+                );
+
+                RaiseOnCanMove(
+                    new TapAwayEventArg
+                    {
+                        Mono = cellComponent
+                    }
+                );
+
+                CheckCellsAndOnion();
+                return;
+            }
+
+            RaiseOnCanNotMove(
+                new TapAwayEventArg
+                {
+                    Mono = cellComponent
+                }
+            );
         }
 
-        public static void SetFill(Mono_TapAway_Cell cellComponent, bool isFilled)
+        public static void SetFill(
+            Mono_TapAway_Cell cellComponent,
+            bool isFilled)
         {
-            var (x, y, z) = cellComponent.GetVirtualIndex();
-            var cell = PUZZLE_DATA.First(n => n.VirtualX == x &&
-                                              n.VirtualY == y &&
-                                              n.VirtualZ == z);
+            if (cellComponent == null)
+            {
+                return;
+            }
+
+            var (x, y, z) =
+                cellComponent.GetVirtualIndex();
+
+            TapAwayBoxData cell =
+                PUZZLE_DATA.FirstOrDefault(
+                    item =>
+                        item.VirtualX == x &&
+                        item.VirtualY == y &&
+                        item.VirtualZ == z
+                );
+
+            if (cell == null)
+            {
+                Debug.LogWarning(
+                    $"SetFill: No puzzle data found " +
+                    $"for index ({x},{y},{z})."
+                );
+
+                return;
+            }
+
             cell.IsFilled = isFilled;
+
             CheckCellsAndOnion();
         }
 
-        private static void CheckCellsAndOnion()
-        {
-            // اگر هیچ سلولی پر نباشد، اجازه برداشتن پیاز فعال شود
-            if (PUZZLE_DATA.All(n => !n.IsFilled))
-            {
-                _canPickOnion = true;
-                OnCanPickOnionChanged?.Invoke(_canPickOnion);
-            }
-        }
         #endregion
 
-        #region Methods
-        private static void GeneratePuzzleData(int size)
+        #region Reset And Build
+
+        private static void RebuildPuzzle()
         {
-            _realSize = size * 2 + 1;
+            ClearSpawnedCells();
+
+            PUZZLE_DATA.Clear();
+
+            ResetRuntimeState();
+
+            GeneratePuzzleData(
+                _puzzleSize
+            );
+
+            GenerateMesh();
+        }
+
+        private static void ResetRuntimeState()
+        {
+            _forcedRemoveCount = 0;
+
+            OnForcedRemoveCountChanged?.Invoke(
+                ForcedRemovesLeft
+            );
+
+            SetCanPickOnion(false);
+        }
+
+        private static void ClearSpawnedCells()
+        {
+            if (_parent == null)
+            {
+                return;
+            }
+
+            Mono_TapAway_Cell[] cells =
+                _parent.GetComponentsInChildren
+                    <Mono_TapAway_Cell>(true);
+
+            HashSet<GameObject> objectsToDestroy =
+                new HashSet<GameObject>();
+
+            foreach (
+                Mono_TapAway_Cell cell
+                in cells)
+            {
+                if (cell == null)
+                {
+                    continue;
+                }
+
+                Transform objectRoot =
+                    cell.transform;
+
+                while (
+                    objectRoot.parent != null &&
+                    objectRoot.parent != _parent)
+                {
+                    objectRoot =
+                        objectRoot.parent;
+                }
+
+                if (objectRoot == _parent)
+                {
+                    continue;
+                }
+
+                objectsToDestroy.Add(
+                    objectRoot.gameObject
+                );
+            }
+
+            foreach (
+                GameObject cellObject
+                in objectsToDestroy)
+            {
+                if (cellObject == null)
+                {
+                    continue;
+                }
+
+                cellObject.SetActive(false);
+                Object.Destroy(cellObject);
+            }
+        }
+
+        #endregion
+
+        #region Onion Check
+
+        private static void CheckCellsAndOnion()
+        {
+            bool allCellsRemoved =
+                PUZZLE_DATA.Count > 0 &&
+                PUZZLE_DATA.All(
+                    item => !item.IsFilled
+                );
+
+            SetCanPickOnion(
+                allCellsRemoved
+            );
+        }
+
+        private static void SetCanPickOnion(
+            bool canPick)
+        {
+            if (_canPickOnion == canPick)
+            {
+                return;
+            }
+
+            _canPickOnion = canPick;
+
+            OnCanPickOnionChanged?.Invoke(
+                _canPickOnion
+            );
+        }
+
+        #endregion
+
+        #region Puzzle Data Generation
+
+        private static void GeneratePuzzleData(
+            int size)
+        {
+            _realSize =
+                size * 2 + 1;
+
             if (_realSize > MAX_SIZE)
-                throw new Exception("Invalid puzzle size.");
+            {
+                throw new Exception(
+                    "Invalid puzzle size."
+                );
+            }
 
             PopulateAllData();
             PopulateDirections();
@@ -133,24 +379,48 @@ namespace Assets._Scripts.FFF.InGame.TapAwayPuzzle.Managers
 
         private static void PopulateAllData()
         {
-            var offset = (_realSize - 1) / 2;
-            for (var x = 0; x < _realSize; x++)
-            {
-                for (var y = 0; y < _realSize; y++)
-                {
-                    for (var z = 0; z < _realSize; z++)
-                    {
-                        var data = new TapAwayBoxData
-                        {
-                            IsFilled = true,
-                            VirtualX = x - offset,
-                            VirtualY = y - offset,
-                            VirtualZ = z - offset,
-                            Direction = TapAwayDirection.None
-                        };
+            int offset =
+                (_realSize - 1) / 2;
 
-                        // 👇 وسطی رو خالی کن
-                        if (data.VirtualX == 0 && data.VirtualY == 0 && data.VirtualZ == 0)
+            for (
+                int x = 0;
+                x < _realSize;
+                x++)
+            {
+                for (
+                    int y = 0;
+                    y < _realSize;
+                    y++)
+                {
+                    for (
+                        int z = 0;
+                        z < _realSize;
+                        z++)
+                    {
+                        TapAwayBoxData data =
+                            new TapAwayBoxData
+                            {
+                                IsFilled = true,
+
+                                VirtualX =
+                                    x - offset,
+
+                                VirtualY =
+                                    y - offset,
+
+                                VirtualZ =
+                                    z - offset,
+
+                                Direction =
+                                    TapAwayDirection.None
+                            };
+
+                        bool isCenter =
+                            data.VirtualX == 0 &&
+                            data.VirtualY == 0 &&
+                            data.VirtualZ == 0;
+
+                        if (isCenter)
                         {
                             data.IsFilled = false;
                         }
@@ -163,166 +433,497 @@ namespace Assets._Scripts.FFF.InGame.TapAwayPuzzle.Managers
 
         private static void PopulateDirections()
         {
-            for (var i = 0; i < PUZZLE_DATA.Count; i++)
+            for (
+                int index = 0;
+                index < PUZZLE_DATA.Count;
+                index++)
             {
-                var data = PUZZLE_DATA[i];
-                if (data.IsCenter) continue;
+                TapAwayBoxData data =
+                    PUZZLE_DATA[index];
+
+                if (data.IsCenter)
+                {
+                    continue;
+                }
+
                 do
                 {
-                    data.Direction = GenerateRandomDirection();
-                } while (!Validate(data));
+                    data.Direction =
+                        GenerateRandomDirection();
+                }
+                while (!Validate(data));
             }
         }
 
-        private static TapAwayDirection GenerateRandomDirection()
+        private static TapAwayDirection
+            GenerateRandomDirection()
         {
-            return (TapAwayDirection)Random.Range(1, 7);
+            return (TapAwayDirection)
+                Random.Range(1, 7);
         }
 
-        private static bool Validate(TapAwayBoxData data)
+        private static bool Validate(
+            TapAwayBoxData data)
         {
-            if (!ValidateUpDown(data.VirtualX, data.VirtualZ)) return false;
-            if (!ValidateLeftRight(data.VirtualY, data.VirtualZ)) return false;
-            return ValidateForwardBackward(data.VirtualX, data.VirtualY);
+            if (!ValidateUpDown(
+                    data.VirtualX,
+                    data.VirtualZ))
+            {
+                return false;
+            }
+
+            if (!ValidateLeftRight(
+                    data.VirtualY,
+                    data.VirtualZ))
+            {
+                return false;
+            }
+
+            return ValidateForwardBackward(
+                data.VirtualX,
+                data.VirtualY
+            );
         }
 
-        private static bool ValidateUpDown(int x, int z)
+        private static bool ValidateUpDown(
+            int x,
+            int z)
         {
-            var cells = PUZZLE_DATA.Where(n => n.VirtualZ == z && n.VirtualX == x).ToList();
-            var UpCells = cells.Where(n => n.Direction == TapAwayDirection.Up).ToList();
-            var DownCells = cells.Where(n => n.Direction == TapAwayDirection.Down).ToList();
+            List<TapAwayBoxData> cells =
+                PUZZLE_DATA
+                    .Where(
+                        item =>
+                            item.VirtualZ == z &&
+                            item.VirtualX == x
+                    )
+                    .ToList();
 
-            if (!UpCells.Any() || !DownCells.Any()) return true;
+            List<TapAwayBoxData> upCells =
+                cells
+                    .Where(
+                        item =>
+                            item.Direction ==
+                            TapAwayDirection.Up
+                    )
+                    .ToList();
 
-            return DownCells.Max(n => n.VirtualY) < UpCells.Min(n => n.VirtualY);
+            List<TapAwayBoxData> downCells =
+                cells
+                    .Where(
+                        item =>
+                            item.Direction ==
+                            TapAwayDirection.Down
+                    )
+                    .ToList();
+
+            if (
+                !upCells.Any() ||
+                !downCells.Any())
+            {
+                return true;
+            }
+
+            return
+                downCells.Max(
+                    item => item.VirtualY
+                )
+                <
+                upCells.Min(
+                    item => item.VirtualY
+                );
         }
 
-        private static bool ValidateLeftRight(int y, int z)
+        private static bool ValidateLeftRight(
+            int y,
+            int z)
         {
-            var cells = PUZZLE_DATA.Where(n => n.VirtualZ == z && n.VirtualY == y).ToList();
-            var leftCells = cells.Where(n => n.Direction == TapAwayDirection.Left).ToList();
-            var rightCells = cells.Where(n => n.Direction == TapAwayDirection.Right).ToList();
+            List<TapAwayBoxData> cells =
+                PUZZLE_DATA
+                    .Where(
+                        item =>
+                            item.VirtualZ == z &&
+                            item.VirtualY == y
+                    )
+                    .ToList();
 
-            if (!leftCells.Any() || !rightCells.Any()) return true;
+            List<TapAwayBoxData> leftCells =
+                cells
+                    .Where(
+                        item =>
+                            item.Direction ==
+                            TapAwayDirection.Left
+                    )
+                    .ToList();
 
-            return rightCells.Max(n => n.VirtualX) < leftCells.Min(n => n.VirtualX);
+            List<TapAwayBoxData> rightCells =
+                cells
+                    .Where(
+                        item =>
+                            item.Direction ==
+                            TapAwayDirection.Right
+                    )
+                    .ToList();
+
+            if (
+                !leftCells.Any() ||
+                !rightCells.Any())
+            {
+                return true;
+            }
+
+            return
+                rightCells.Max(
+                    item => item.VirtualX
+                )
+                <
+                leftCells.Min(
+                    item => item.VirtualX
+                );
         }
 
-        private static bool ValidateForwardBackward(int x, int y)
+        private static bool
+            ValidateForwardBackward(
+                int x,
+                int y)
         {
-            var cells = PUZZLE_DATA.Where(n => n.VirtualX == x && n.VirtualY == y).ToList();
-            return !(cells.Any(n => n.Direction == TapAwayDirection.Forward) &&
-                     cells.Any(n => n.Direction == TapAwayDirection.Backward));
+            List<TapAwayBoxData> cells =
+                PUZZLE_DATA
+                    .Where(
+                        item =>
+                            item.VirtualX == x &&
+                            item.VirtualY == y
+                    )
+                    .ToList();
+
+            bool hasForward =
+                cells.Any(
+                    item =>
+                        item.Direction ==
+                        TapAwayDirection.Forward
+                );
+
+            bool hasBackward =
+                cells.Any(
+                    item =>
+                        item.Direction ==
+                        TapAwayDirection.Backward
+                );
+
+            return
+                !hasForward ||
+                !hasBackward;
         }
+
+        #endregion
+
+        #region Mesh Generation
 
         private static void GenerateMesh()
         {
-            var offset = (_realSize - 1) / 2;
-            for (var x = -offset; x <= offset; x++)
+            if (
+                _parent == null ||
+                _cellPrefab == null)
             {
-                for (var y = -offset; y <= offset; y++)
+                return;
+            }
+
+            int offset =
+                (_realSize - 1) / 2;
+
+            for (
+                int x = -offset;
+                x <= offset;
+                x++)
+            {
+                for (
+                    int y = -offset;
+                    y <= offset;
+                    y++)
                 {
-                    for (var z = -offset; z <= offset; z++)
+                    for (
+                        int z = -offset;
+                        z <= offset;
+                        z++)
                     {
-                        var cell = PUZZLE_DATA.First(n => n.VirtualX == x && n.VirtualY == y && n.VirtualZ == z);
+                        TapAwayBoxData cell =
+                            PUZZLE_DATA.First(
+                                item =>
+                                    item.VirtualX == x &&
+                                    item.VirtualY == y &&
+                                    item.VirtualZ == z
+                            );
 
                         if (!cell.IsFilled)
-                            continue; // 👈 سلول وسطی اسپاون نشه
+                        {
+                            continue;
+                        }
 
-                        var spawnPosition = new Vector3(
-                            cell.VirtualX * _cellDistance + _parent.position.x,
-                            cell.VirtualY * _cellDistance + _parent.position.y,
-                            cell.VirtualZ * _cellDistance + _parent.position.z);
+                        Vector3 spawnPosition =
+                            new Vector3(
+                                cell.VirtualX *
+                                _cellDistance +
+                                _parent.position.x,
 
-                        var spawnRotation = GetDirectionAsQuaternion(cell.Direction);
-                        var mesh = SpawnObject(spawnPosition, spawnRotation);
-                        mesh.name = $"Cell ({x},{y},{z})";
+                                cell.VirtualY *
+                                _cellDistance +
+                                _parent.position.y,
 
-                        var mono = mesh.GetComponent<Mono_TapAway_Cell>();
-                        mono.SetVirtualIndex(x, y, z);
+                                cell.VirtualZ *
+                                _cellDistance +
+                                _parent.position.z
+                            );
+
+                        Quaternion spawnRotation =
+                            GetDirectionAsQuaternion(
+                                cell.Direction
+                            );
+
+                        GameObject mesh =
+                            SpawnObject(
+                                spawnPosition,
+                                spawnRotation
+                            );
+
+                        mesh.name =
+                            $"Cell ({x},{y},{z})";
+
+                        Mono_TapAway_Cell mono =
+                            mesh.GetComponent
+                                <Mono_TapAway_Cell>();
+
+                        if (mono == null)
+                        {
+                            Debug.LogError(
+                                "Manager_TapAway: Cell prefab " +
+                                "does not contain Mono_TapAway_Cell."
+                            );
+
+                            continue;
+                        }
+
+                        mono.SetVirtualIndex(
+                            x,
+                            y,
+                            z
+                        );
                     }
                 }
             }
         }
 
-        private static Quaternion GetDirectionAsQuaternion(TapAwayDirection cellDirection)
+        private static Quaternion
+            GetDirectionAsQuaternion(
+                TapAwayDirection direction)
         {
-            return cellDirection switch
+            return direction switch
             {
-                TapAwayDirection.Down => Quaternion.Euler(180f, 0f, 0f),
-                TapAwayDirection.Left => Quaternion.Euler(0f, 0f, -90f),
-                TapAwayDirection.Right => Quaternion.Euler(0f, 0f, 90f),
-                TapAwayDirection.Forward => Quaternion.Euler(90f, 0f, 0f),
-                TapAwayDirection.Backward => Quaternion.Euler(-90f, 0f, 0f),
-                _ => Quaternion.Euler(0f, 0f, 0f)
+                TapAwayDirection.Down =>
+                    Quaternion.Euler(
+                        180f,
+                        0f,
+                        0f
+                    ),
+
+                TapAwayDirection.Left =>
+                    Quaternion.Euler(
+                        0f,
+                        0f,
+                        -90f
+                    ),
+
+                TapAwayDirection.Right =>
+                    Quaternion.Euler(
+                        0f,
+                        0f,
+                        90f
+                    ),
+
+                TapAwayDirection.Forward =>
+                    Quaternion.Euler(
+                        90f,
+                        0f,
+                        0f
+                    ),
+
+                TapAwayDirection.Backward =>
+                    Quaternion.Euler(
+                        -90f,
+                        0f,
+                        0f
+                    ),
+
+                _ =>
+                    Quaternion.identity
             };
         }
 
-        private static GameObject SpawnObject(Vector3 position, Quaternion rotation)
+        private static GameObject SpawnObject(
+            Vector3 position,
+            Quaternion rotation)
         {
-            var newObject = Object.Instantiate(_cellPrefab);
-            newObject.transform.SetParent(_parent, false);
-            newObject.transform.position = position;
-            newObject.transform.rotation = rotation;
+            GameObject newObject =
+                Object.Instantiate(
+                    _cellPrefab
+                );
+
+            newObject.transform.SetParent(
+                _parent,
+                false
+            );
+
+            newObject.transform.position =
+                position;
+
+            newObject.transform.rotation =
+                rotation;
+
             return newObject;
         }
 
-        private static bool CanMove(TapAwayBoxData cell)
+        #endregion
+
+        #region Movement Check
+
+        private static bool CanMove(
+            TapAwayBoxData cell)
         {
-            if (cell.Direction == TapAwayDirection.None) return false;
+            if (
+                cell.Direction ==
+                TapAwayDirection.None)
+            {
+                return false;
+            }
 
             switch (cell.Direction)
             {
                 case TapAwayDirection.Up:
                     return !PUZZLE_DATA
-                        .Where(n => n.VirtualX == cell.VirtualX && n.VirtualZ == cell.VirtualZ && n.VirtualY > cell.VirtualY)
-                        .Any(n => n.IsFilled);
+                        .Where(
+                            item =>
+                                item.VirtualX ==
+                                cell.VirtualX &&
+                                item.VirtualZ ==
+                                cell.VirtualZ &&
+                                item.VirtualY >
+                                cell.VirtualY
+                        )
+                        .Any(
+                            item => item.IsFilled
+                        );
 
                 case TapAwayDirection.Down:
                     return !PUZZLE_DATA
-                        .Where(n => n.VirtualX == cell.VirtualX && n.VirtualZ == cell.VirtualZ && n.VirtualY < cell.VirtualY)
-                        .Any(n => n.IsFilled);
+                        .Where(
+                            item =>
+                                item.VirtualX ==
+                                cell.VirtualX &&
+                                item.VirtualZ ==
+                                cell.VirtualZ &&
+                                item.VirtualY <
+                                cell.VirtualY
+                        )
+                        .Any(
+                            item => item.IsFilled
+                        );
 
                 case TapAwayDirection.Right:
                     return !PUZZLE_DATA
-                        .Where(n => n.VirtualY == cell.VirtualY && n.VirtualZ == cell.VirtualZ && n.VirtualX < cell.VirtualX)
-                        .Any(n => n.IsFilled);
+                        .Where(
+                            item =>
+                                item.VirtualY ==
+                                cell.VirtualY &&
+                                item.VirtualZ ==
+                                cell.VirtualZ &&
+                                item.VirtualX <
+                                cell.VirtualX
+                        )
+                        .Any(
+                            item => item.IsFilled
+                        );
 
                 case TapAwayDirection.Left:
                     return !PUZZLE_DATA
-                        .Where(n => n.VirtualY == cell.VirtualY && n.VirtualZ == cell.VirtualZ && n.VirtualX > cell.VirtualX)
-                        .Any(n => n.IsFilled);
+                        .Where(
+                            item =>
+                                item.VirtualY ==
+                                cell.VirtualY &&
+                                item.VirtualZ ==
+                                cell.VirtualZ &&
+                                item.VirtualX >
+                                cell.VirtualX
+                        )
+                        .Any(
+                            item => item.IsFilled
+                        );
 
                 case TapAwayDirection.Forward:
                     return !PUZZLE_DATA
-                        .Where(n => n.VirtualX == cell.VirtualX && n.VirtualY == cell.VirtualY && n.VirtualZ > cell.VirtualZ)
-                        .Any(n => n.IsFilled);
+                        .Where(
+                            item =>
+                                item.VirtualX ==
+                                cell.VirtualX &&
+                                item.VirtualY ==
+                                cell.VirtualY &&
+                                item.VirtualZ >
+                                cell.VirtualZ
+                        )
+                        .Any(
+                            item => item.IsFilled
+                        );
 
                 case TapAwayDirection.Backward:
                     return !PUZZLE_DATA
-                        .Where(n => n.VirtualX == cell.VirtualX && n.VirtualY == cell.VirtualY && n.VirtualZ < cell.VirtualZ)
-                        .Any(n => n.IsFilled);
+                        .Where(
+                            item =>
+                                item.VirtualX ==
+                                cell.VirtualX &&
+                                item.VirtualY ==
+                                cell.VirtualY &&
+                                item.VirtualZ <
+                                cell.VirtualZ
+                        )
+                        .Any(
+                            item => item.IsFilled
+                        );
 
                 default:
-                    throw new ArgumentOutOfRangeException();
+                    throw new
+                        ArgumentOutOfRangeException();
             }
         }
+
         #endregion
 
         #region Events
-        public static event Action<TapAwayEventArg> OnCanMove;
-        public static void RaiseOnCanMove(TapAwayEventArg arg)
+
+        public static event Action<TapAwayEventArg>
+            OnCanMove;
+
+        public static void RaiseOnCanMove(
+            TapAwayEventArg argument)
         {
-            if (ApplicationManager.IsExiting) return;
-            OnCanMove?.Invoke(arg);
+            if (ApplicationManager.IsExiting)
+            {
+                return;
+            }
+
+            OnCanMove?.Invoke(argument);
         }
 
-        public static event Action<TapAwayEventArg> OnCanNotMove;
-        public static void RaiseOnCanNotMove(TapAwayEventArg arg)
+        public static event Action<TapAwayEventArg>
+            OnCanNotMove;
+
+        public static void RaiseOnCanNotMove(
+            TapAwayEventArg argument)
         {
-            if (ApplicationManager.IsExiting) return;
-            OnCanNotMove?.Invoke(arg);
+            if (ApplicationManager.IsExiting)
+            {
+                return;
+            }
+
+            OnCanNotMove?.Invoke(argument);
         }
+
         #endregion
     }
 }
