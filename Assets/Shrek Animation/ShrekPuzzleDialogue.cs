@@ -1,0 +1,346 @@
+using System.Collections;
+using UnityEngine;
+using UnityEngine.UI;
+
+public class ShrekPuzzleDialogue : MonoBehaviour
+{
+    [Header("Interaction")]
+    [SerializeField]
+    private Transform raycastOrigin;
+
+    [Min(0.1f)]
+    [SerializeField]
+    private float interactionDistance = 2f;
+
+    [SerializeField]
+    private string shrekLayerName = "ShrekInteractable";
+
+    [SerializeField]
+    private KeyCode interactionKey = KeyCode.E;
+
+    [Header("Dialogue UI")]
+    [SerializeField]
+    private GameObject dialoguePanel;
+
+    [SerializeField]
+    private Button yesButton;
+
+    [SerializeField]
+    private Button noButton;
+
+    [Min(0f)]
+    [SerializeField]
+    private float choiceButtonsDelay = 2f;
+
+    [Header("Puzzle Objects")]
+    [Tooltip("آبجکت اصلی TapAway را اینجا قرار بده")]
+    [SerializeField]
+    private GameObject tapAwayPuzzle;
+
+    [Tooltip("آبجکت TapAway Puzzle Location را اینجا قرار بده")]
+    [SerializeField]
+    private GameObject tapAwayPuzzleLocation;
+
+    [Tooltip("آبجکت Onion را اینجا قرار بده")]
+    [SerializeField]
+    private GameObject onion;
+
+    [Header("Shrek Animation")]
+    [SerializeField]
+    private Animator shrekAnimator;
+
+    [SerializeField]
+    private string talkAnimationTrigger = "";
+
+    [Header("Shrek Voice")]
+    [SerializeField]
+    private AudioSource shrekAudioSource;
+
+    [SerializeField]
+    private AudioClip dialogueAudioClip;
+
+    [Header("Other")]
+    [Tooltip("کامپوننت GazeInteraction روی Main Camera")]
+    [SerializeField]
+    private Behaviour gazeInteraction;
+
+    private Coroutine choiceRoutine;
+
+    private bool dialogueOpen;
+    private bool puzzleAccepted;
+
+    private CursorLockMode previousCursorLockMode;
+    private bool previousCursorVisible;
+
+    private void Awake()
+    {
+        if (raycastOrigin == null)
+        {
+            raycastOrigin = transform;
+        }
+
+        if (dialoguePanel != null)
+        {
+            dialoguePanel.SetActive(false);
+        }
+
+        if (tapAwayPuzzle != null)
+        {
+            tapAwayPuzzle.SetActive(false);
+        }
+
+        if (tapAwayPuzzleLocation != null)
+        {
+            tapAwayPuzzleLocation.SetActive(false);
+        }
+
+        if (onion != null)
+        {
+            onion.SetActive(false);
+        }
+
+        if (yesButton != null)
+        {
+            yesButton.onClick.AddListener(
+                AcceptPuzzle
+            );
+        }
+
+        if (noButton != null)
+        {
+            noButton.onClick.AddListener(
+                DeclinePuzzle
+            );
+        }
+    }
+
+    private void Update()
+    {
+        if (dialogueOpen || puzzleAccepted)
+        {
+            return;
+        }
+
+        if (!Input.GetKeyDown(interactionKey))
+        {
+            return;
+        }
+
+        if (IsLookingAtShrek())
+        {
+            OpenDialogue();
+        }
+    }
+
+    private bool IsLookingAtShrek()
+    {
+        if (raycastOrigin == null)
+        {
+            return false;
+        }
+
+        Ray ray = new Ray(
+            raycastOrigin.position,
+            raycastOrigin.forward
+        );
+
+        if (!Physics.Raycast(
+                ray,
+                out RaycastHit hit,
+                interactionDistance))
+        {
+            return false;
+        }
+
+        string hitLayerName =
+            LayerMask.LayerToName(
+                hit.collider.gameObject.layer
+            );
+
+        return hitLayerName == shrekLayerName;
+    }
+
+    private void OpenDialogue()
+    {
+        dialogueOpen = true;
+
+        previousCursorLockMode =
+            Cursor.lockState;
+
+        previousCursorVisible =
+            Cursor.visible;
+
+        Cursor.lockState =
+            CursorLockMode.None;
+
+        Cursor.visible = true;
+
+        if (gazeInteraction != null)
+        {
+            gazeInteraction.enabled = false;
+        }
+
+        if (dialoguePanel != null)
+        {
+            dialoguePanel.SetActive(true);
+        }
+
+        SetChoiceButtonsVisible(false);
+        PlayShrekDialogue();
+
+        if (choiceRoutine != null)
+        {
+            StopCoroutine(choiceRoutine);
+        }
+
+        choiceRoutine = StartCoroutine(
+            ShowChoiceButtonsAfterDelay()
+        );
+    }
+
+    private void PlayShrekDialogue()
+    {
+        if (
+            shrekAnimator != null &&
+            !string.IsNullOrWhiteSpace(
+                talkAnimationTrigger
+            ))
+        {
+            shrekAnimator.ResetTrigger(
+                talkAnimationTrigger
+            );
+
+            shrekAnimator.SetTrigger(
+                talkAnimationTrigger
+            );
+        }
+
+        if (
+            shrekAudioSource != null &&
+            dialogueAudioClip != null)
+        {
+            shrekAudioSource.Stop();
+            shrekAudioSource.clip =
+                dialogueAudioClip;
+
+            shrekAudioSource.Play();
+        }
+    }
+
+    private IEnumerator ShowChoiceButtonsAfterDelay()
+    {
+        float delay =
+            choiceButtonsDelay;
+
+        if (dialogueAudioClip != null)
+        {
+            delay = Mathf.Max(
+                delay,
+                dialogueAudioClip.length
+            );
+        }
+
+        yield return new WaitForSecondsRealtime(
+            delay
+        );
+
+        SetChoiceButtonsVisible(true);
+        choiceRoutine = null;
+    }
+
+    private void AcceptPuzzle()
+    {
+        puzzleAccepted = true;
+
+        if (tapAwayPuzzle != null)
+        {
+            tapAwayPuzzle.SetActive(true);
+        }
+
+        if (tapAwayPuzzleLocation != null)
+        {
+            tapAwayPuzzleLocation.SetActive(true);
+        }
+
+        if (onion != null)
+        {
+            onion.SetActive(true);
+        }
+
+        CloseDialogue();
+    }
+
+    private void DeclinePuzzle()
+    {
+        CloseDialogue();
+    }
+
+    private void CloseDialogue()
+    {
+        dialogueOpen = false;
+
+        if (choiceRoutine != null)
+        {
+            StopCoroutine(choiceRoutine);
+            choiceRoutine = null;
+        }
+
+        if (shrekAudioSource != null)
+        {
+            shrekAudioSource.Stop();
+        }
+
+        SetChoiceButtonsVisible(false);
+
+        if (dialoguePanel != null)
+        {
+            dialoguePanel.SetActive(false);
+        }
+
+        Cursor.lockState =
+            previousCursorLockMode;
+
+        Cursor.visible =
+            previousCursorVisible;
+
+        if (gazeInteraction != null)
+        {
+            gazeInteraction.enabled = true;
+        }
+    }
+
+    private void SetChoiceButtonsVisible(
+        bool visible)
+    {
+        if (yesButton != null)
+        {
+            yesButton.gameObject.SetActive(
+                visible
+            );
+        }
+
+        if (noButton != null)
+        {
+            noButton.gameObject.SetActive(
+                visible
+            );
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (yesButton != null)
+        {
+            yesButton.onClick.RemoveListener(
+                AcceptPuzzle
+            );
+        }
+
+        if (noButton != null)
+        {
+            noButton.onClick.RemoveListener(
+                DeclinePuzzle
+            );
+        }
+    }
+}

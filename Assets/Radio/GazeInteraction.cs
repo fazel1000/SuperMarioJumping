@@ -10,16 +10,18 @@ public class InteractionSetting
     [Tooltip("متنی که برای این Layer نمایش داده می‌شود")]
     public TextMeshProUGUI textToDisplay;
 
-    [Tooltip("مدت نمایش متن عادی")]
+    [Min(0.1f)]
+    [Tooltip("فاصله مجاز تعامل با این Layer")]
+    public float interactionDistance = 2f;
+
+    [Min(0f)]
+    [Tooltip("مدت نمایش متن")]
     public float showDuration = 1f;
 }
 
 public class GazeInteraction : MonoBehaviour
 {
-    [Header("General Settings")]
-    [SerializeField]
-    private float interactionDistance = 2f;
-
+    [Header("Interaction Settings")]
     [SerializeField]
     private InteractionSetting[] interactionSettings;
 
@@ -28,7 +30,7 @@ public class GazeInteraction : MonoBehaviour
     [SerializeField]
     private string tapAwayCellLayerName = "Interactable";
 
-    [Tooltip("متن Mistake Fixes Left را اینجا قرار بده")]
+    [Tooltip("متن Mistake Fixes Left")]
     [SerializeField]
     private TextMeshProUGUI mistakeFixesText;
 
@@ -36,6 +38,7 @@ public class GazeInteraction : MonoBehaviour
 
     private TextMeshProUGUI currentTextObject;
     private GameObject currentTargetObject;
+    private InteractionSetting currentSetting;
 
     private void Start()
     {
@@ -49,6 +52,9 @@ public class GazeInteraction : MonoBehaviour
 
     private void Update()
     {
+        float maximumDistance =
+            GetMaximumInteractionDistance();
+
         Ray ray = new Ray(
             transform.position,
             transform.forward
@@ -57,7 +63,7 @@ public class GazeInteraction : MonoBehaviour
         bool hasHit = Physics.Raycast(
             ray,
             out RaycastHit hit,
-            interactionDistance
+            maximumDistance
         );
 
         if (hasHit)
@@ -83,25 +89,32 @@ public class GazeInteraction : MonoBehaviour
                 hitObject.layer
             );
 
-        bool isTapAwayCell =
-            hitLayerName == tapAwayCellLayerName;
-
-        SetMistakeFixesVisible(
-            isTapAwayCell
-        );
-
         InteractionSetting matchedSetting =
             FindMatchingSetting(
                 hitLayerName
             );
 
-        if (matchedSetting == null)
+        bool isInsideSettingDistance =
+            matchedSetting != null &&
+            hit.distance <=
+            matchedSetting.interactionDistance;
+
+        bool isTapAwayCell =
+            hitLayerName == tapAwayCellLayerName &&
+            isInsideSettingDistance;
+
+        SetMistakeFixesVisible(
+            isTapAwayCell
+        );
+
+        if (!isInsideSettingDistance)
         {
             ClearCurrentTarget();
             return;
         }
 
-        if (currentTargetObject == hitObject)
+        if (currentTargetObject == hitObject &&
+            currentSetting == matchedSetting)
         {
             return;
         }
@@ -112,8 +125,8 @@ public class GazeInteraction : MonoBehaviour
             matchedSetting
         );
 
-        currentTargetObject =
-            hitObject;
+        currentTargetObject = hitObject;
+        currentSetting = matchedSetting;
     }
 
     private InteractionSetting FindMatchingSetting(
@@ -128,10 +141,12 @@ public class GazeInteraction : MonoBehaviour
             InteractionSetting setting
             in interactionSettings)
         {
-            if (
-                setting != null &&
-                setting.layerName == layerName
-            )
+            if (setting == null)
+            {
+                continue;
+            }
+
+            if (setting.layerName == layerName)
             {
                 return setting;
             }
@@ -140,9 +155,41 @@ public class GazeInteraction : MonoBehaviour
         return null;
     }
 
+    private float GetMaximumInteractionDistance()
+    {
+        float maximumDistance = 0.1f;
+
+        if (interactionSettings == null)
+        {
+            return maximumDistance;
+        }
+
+        foreach (
+            InteractionSetting setting
+            in interactionSettings)
+        {
+            if (setting == null)
+            {
+                continue;
+            }
+
+            maximumDistance = Mathf.Max(
+                maximumDistance,
+                setting.interactionDistance
+            );
+        }
+
+        return maximumDistance;
+    }
+
     private void ShowSpecificText(
         InteractionSetting setting)
     {
+        if (setting == null)
+        {
+            return;
+        }
+
         if (setting.textToDisplay == null)
         {
             Debug.LogWarning(
@@ -208,19 +255,19 @@ public class GazeInteraction : MonoBehaviour
     private void ClearCurrentTarget()
     {
         HideCurrentInteractionText();
+
         currentTargetObject = null;
+        currentSetting = null;
     }
 
     private void HideCurrentInteractionText()
     {
-        if (currentTextObject == null)
+        if (currentTextObject != null)
         {
-            return;
+            currentTextObject
+                .gameObject
+                .SetActive(false);
         }
-
-        currentTextObject
-            .gameObject
-            .SetActive(false);
 
         currentTextObject = null;
         hideTime = -1f;
@@ -237,15 +284,15 @@ public class GazeInteraction : MonoBehaviour
             InteractionSetting setting
             in interactionSettings)
         {
-            if (
-                setting != null &&
-                setting.textToDisplay != null
-            )
+            if (setting == null ||
+                setting.textToDisplay == null)
             {
-                setting.textToDisplay
-                    .gameObject
-                    .SetActive(false);
+                continue;
             }
+
+            setting.textToDisplay
+                .gameObject
+                .SetActive(false);
         }
     }
 
