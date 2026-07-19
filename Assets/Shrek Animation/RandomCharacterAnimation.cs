@@ -4,7 +4,8 @@ using UnityEngine;
 public class RandomCharacterAnimation : MonoBehaviour
 {
     [Header("Animation")]
-    [SerializeField] private Animator animator;
+    [SerializeField]
+    private Animator animator;
 
     [SerializeField]
     private string animationTrigger = "PlayRandomAnimation";
@@ -16,14 +17,32 @@ public class RandomCharacterAnimation : MonoBehaviour
     [SerializeField]
     private float animationDuration = 21f;
 
-    [Header("Required Objects")]
-    [Tooltip("Drag the main TapAwayPuzzle object here")]
+    [Header("Puzzle Conditions")]
+    [Tooltip("آبجکت اصلی TapAway که فعال و غیرفعال می‌شود")]
     [SerializeField]
-    private GameObject tapAwayPuzzle;
+    private GameObject tapAwayObject;
 
-    [Tooltip("Drag the Onion object here")]
+    [Tooltip("آبجکت اصلی Onion که فعال و غیرفعال می‌شود")]
     [SerializeField]
-    private GameObject onion;
+    private GameObject onionObject;
+
+    [Header("Capsule Collider")]
+    [SerializeField]
+    private CapsuleCollider shrekCollider;
+
+    [Tooltip("مرکز کولایدر هنگام ایستادن")]
+    [SerializeField]
+    private Vector3 standingCenter =
+        new Vector3(0f, 1f, 0f);
+
+    [Min(0.01f)]
+    [Tooltip("ارتفاع کولایدر هنگام ایستادن")]
+    [SerializeField]
+    private float standingHeight = 2f;
+
+    [Min(0f)]
+    [SerializeField]
+    private float colliderTransitionDuration = 0.5f;
 
     [Header("Sound")]
     [SerializeField]
@@ -46,7 +65,12 @@ public class RandomCharacterAnimation : MonoBehaviour
     private float maximumDelay = 120f;
 
     private Coroutine randomRoutine;
+    private Coroutine colliderRoutine;
+
     private bool stoppedByOnion;
+
+    private Vector3 sittingCenter;
+    private float sittingHeight;
 
     private void Awake()
     {
@@ -60,6 +84,17 @@ public class RandomCharacterAnimation : MonoBehaviour
             audioSource = GetComponent<AudioSource>();
         }
 
+        if (shrekCollider == null)
+        {
+            shrekCollider = GetComponent<CapsuleCollider>();
+        }
+
+        if (shrekCollider != null)
+        {
+            sittingCenter = shrekCollider.center;
+            sittingHeight = shrekCollider.height;
+        }
+
         if (maximumDelay < minimumDelay)
         {
             maximumDelay = minimumDelay;
@@ -69,154 +104,157 @@ public class RandomCharacterAnimation : MonoBehaviour
     private void OnEnable()
     {
         PickupAndPlaceWithEffect.OnOnionPlaced +=
-            StopRandomAnimation;
+            HandleOnionPlaced;
+
+        PickupAndPlaceWithEffect.OnOnionReset +=
+            HandleOnionReset;
 
         stoppedByOnion =
             PickupAndPlaceWithEffect.OnionPlaced;
 
-        if (stoppedByOnion)
-        {
-            StopAnimationAndSound();
-            return;
-        }
+        ApplySittingColliderImmediately();
 
-        if (!AreRequiredObjectsActive())
-        {
-            StopAnimationAndSound();
-        }
-
-        randomRoutine = StartCoroutine(
-            RandomAnimationLoop()
-        );
+        StartRandomRoutine();
     }
 
     private void OnDisable()
     {
         PickupAndPlaceWithEffect.OnOnionPlaced -=
-            StopRandomAnimation;
+            HandleOnionPlaced;
 
-        StopRoutine();
-        StopAnimationAndSound();
+        PickupAndPlaceWithEffect.OnOnionReset -=
+            HandleOnionReset;
+
+        StopRandomRoutine();
+        StopColliderRoutine();
+
+        ApplySittingColliderImmediately();
     }
 
     private IEnumerator RandomAnimationLoop()
     {
         while (!stoppedByOnion)
         {
-            while (
-                !stoppedByOnion &&
-                !AreRequiredObjectsActive())
-            {
-                yield return null;
-            }
+            // تا زمانی که TapAway و Onion فعال نشده‌اند صبر می‌کند
+            yield return WaitUntilPuzzleIsReady();
 
             if (stoppedByOnion)
             {
                 yield break;
             }
 
-            float remainingDelay = Random.Range(
+            float randomDelay = Random.Range(
                 minimumDelay,
                 maximumDelay
             );
 
-            bool delayInterrupted = false;
+            float elapsedDelay = 0f;
 
-            while (remainingDelay > 0f)
+            // زمان تصادفی فقط وقتی پازل فعال است جلو می‌رود
+            while (elapsedDelay < randomDelay)
             {
                 if (stoppedByOnion)
                 {
                     yield break;
                 }
 
-                if (!AreRequiredObjectsActive())
+                if (CanPlayAnimation())
                 {
-                    StopAnimationAndSound();
-                    delayInterrupted = true;
-                    break;
+                    elapsedDelay += Time.deltaTime;
                 }
 
-                remainingDelay -= Time.deltaTime;
                 yield return null;
             }
 
-            if (delayInterrupted)
+            if (!CanPlayAnimation())
             {
                 continue;
             }
 
-            if (
-                stoppedByOnion ||
-                !AreRequiredObjectsActive())
-            {
-                continue;
-            }
-
-            PlayRandomAnimation();
+            PlayCharacterAnimation();
 
             float soundDuration =
                 animationSound != null
                     ? animationSound.length
                     : 0f;
 
-            float remainingAnimationTime =
-                Mathf.Max(
-                    animationDuration,
-                    soundDuration
-                );
+            float busyDuration = Mathf.Max(
+                animationDuration,
+                soundDuration
+            );
 
-            while (remainingAnimationTime > 0f)
+            float elapsedAnimation = 0f;
+            bool interrupted = false;
+
+            while (elapsedAnimation < busyDuration)
             {
                 if (stoppedByOnion)
                 {
                     yield break;
                 }
 
-                if (!AreRequiredObjectsActive())
+                // اگر وسط انیمیشن پازل یا پیاز غیرفعال شد
+                if (!CanPlayAnimation())
                 {
-                    StopAnimationAndSound();
+                    StopCurrentAnimation();
+                    interrupted = true;
                     break;
                 }
 
-                remainingAnimationTime -=
-                    Time.deltaTime;
-
+                elapsedAnimation += Time.deltaTime;
                 yield return null;
+            }
+
+            if (!interrupted)
+            {
+                SetSittingCollider();
             }
         }
     }
 
-    private bool AreRequiredObjectsActive()
+    private IEnumerator WaitUntilPuzzleIsReady()
     {
-        if (
-            tapAwayPuzzle == null ||
-            onion == null)
+        while (!CanPlayAnimation())
+        {
+            if (stoppedByOnion)
+            {
+                yield break;
+            }
+
+            yield return null;
+        }
+    }
+
+    private bool CanPlayAnimation()
+    {
+        if (stoppedByOnion ||
+            PickupAndPlaceWithEffect.OnionPlaced)
+        {
+            return false;
+        }
+
+        if (tapAwayObject == null ||
+            onionObject == null)
         {
             return false;
         }
 
         return
-            tapAwayPuzzle.activeInHierarchy &&
-            onion.activeInHierarchy;
+            tapAwayObject.activeInHierarchy &&
+            onionObject.activeInHierarchy;
     }
 
-    private void PlayRandomAnimation()
+    private void PlayCharacterAnimation()
     {
-        if (
-            animator != null &&
-            animator.isActiveAndEnabled)
+        if (animator != null)
         {
-            animator.ResetTrigger(
-                animationTrigger
-            );
-
-            animator.SetTrigger(
-                animationTrigger
-            );
+            animator.ResetTrigger(animationTrigger);
+            animator.SetTrigger(animationTrigger);
         }
 
-        if (
-            audioSource != null &&
+        SetStandingCollider();
+
+        if (audioSource != null &&
             animationSound != null)
         {
             audioSource.PlayOneShot(
@@ -226,37 +264,56 @@ public class RandomCharacterAnimation : MonoBehaviour
         }
     }
 
-    private void StopRandomAnimation()
-    {
-        stoppedByOnion = true;
-
-        StopRoutine();
-        StopAnimationAndSound();
-    }
-
-    private void StopAnimationAndSound()
+    private void StopCurrentAnimation()
     {
         if (audioSource != null)
         {
             audioSource.Stop();
         }
 
-        if (
-            animator != null &&
-            animator.isActiveAndEnabled)
+        if (animator != null)
         {
-            animator.ResetTrigger(
-                animationTrigger
-            );
+            animator.ResetTrigger(animationTrigger);
 
             animator.CrossFade(
                 idleStateName,
                 0.1f
             );
         }
+
+        SetSittingCollider();
     }
 
-    private void StopRoutine()
+    private void HandleOnionPlaced()
+    {
+        stoppedByOnion = true;
+
+        StopRandomRoutine();
+        StopCurrentAnimation();
+    }
+
+    private void HandleOnionReset()
+    {
+        stoppedByOnion = false;
+
+        StopCurrentAnimation();
+        StartRandomRoutine();
+    }
+
+    private void StartRandomRoutine()
+    {
+        if (randomRoutine != null ||
+            stoppedByOnion)
+        {
+            return;
+        }
+
+        randomRoutine = StartCoroutine(
+            RandomAnimationLoop()
+        );
+    }
+
+    private void StopRandomRoutine()
     {
         if (randomRoutine == null)
         {
@@ -265,5 +322,153 @@ public class RandomCharacterAnimation : MonoBehaviour
 
         StopCoroutine(randomRoutine);
         randomRoutine = null;
+    }
+
+    private void SetStandingCollider()
+    {
+        StartColliderTransition(
+            standingCenter,
+            standingHeight
+        );
+    }
+
+    private void SetSittingCollider()
+    {
+        StartColliderTransition(
+            sittingCenter,
+            sittingHeight
+        );
+    }
+
+    private void StartColliderTransition(
+        Vector3 targetCenter,
+        float targetHeight)
+    {
+        if (shrekCollider == null)
+        {
+            return;
+        }
+
+        StopColliderRoutine();
+
+        if (colliderTransitionDuration <= 0f)
+        {
+            ApplyColliderValues(
+                targetCenter,
+                targetHeight
+            );
+
+            return;
+        }
+
+        colliderRoutine = StartCoroutine(
+            AnimateCollider(
+                targetCenter,
+                targetHeight
+            )
+        );
+    }
+
+    private IEnumerator AnimateCollider(
+        Vector3 targetCenter,
+        float targetHeight)
+    {
+        Vector3 startCenter =
+            shrekCollider.center;
+
+        float startHeight =
+            shrekCollider.height;
+
+        float elapsed = 0f;
+
+        while (elapsed < colliderTransitionDuration)
+        {
+            elapsed += Time.deltaTime;
+
+            float progress = Mathf.Clamp01(
+                elapsed /
+                colliderTransitionDuration
+            );
+
+            progress = Mathf.SmoothStep(
+                0f,
+                1f,
+                progress
+            );
+
+            shrekCollider.center = Vector3.Lerp(
+                startCenter,
+                targetCenter,
+                progress
+            );
+
+            shrekCollider.height = Mathf.Lerp(
+                startHeight,
+                GetValidHeight(targetHeight),
+                progress
+            );
+
+            yield return null;
+        }
+
+        ApplyColliderValues(
+            targetCenter,
+            targetHeight
+        );
+
+        colliderRoutine = null;
+    }
+
+    private void ApplyColliderValues(
+        Vector3 targetCenter,
+        float targetHeight)
+    {
+        if (shrekCollider == null)
+        {
+            return;
+        }
+
+        shrekCollider.center = targetCenter;
+        shrekCollider.height =
+            GetValidHeight(targetHeight);
+    }
+
+    private float GetValidHeight(
+        float requestedHeight)
+    {
+        if (shrekCollider == null)
+        {
+            return requestedHeight;
+        }
+
+        float minimumHeight =
+            shrekCollider.radius * 2f;
+
+        return Mathf.Max(
+            requestedHeight,
+            minimumHeight
+        );
+    }
+
+    private void ApplySittingColliderImmediately()
+    {
+        if (shrekCollider == null)
+        {
+            return;
+        }
+
+        shrekCollider.center = sittingCenter;
+        shrekCollider.height = sittingHeight;
+    }
+
+    private void StopColliderRoutine()
+    {
+        if (colliderRoutine == null)
+        {
+            return;
+        }
+
+        StopCoroutine(colliderRoutine);
+        colliderRoutine = null;
     }
 }

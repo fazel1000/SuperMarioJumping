@@ -3,16 +3,23 @@ using UnityEngine;
 
 public class TapAwayPuzzleRotator : MonoBehaviour
 {
-    [SerializeField] private Transform puzzleParent;
-    [SerializeField] private float rotationDuration = 0.5f;
+    [SerializeField]
+    private Transform puzzleParent;
+
+    [SerializeField]
+    private float rotationDuration = 0.5f;
 
     private bool isRotating = false;
 
     private void Update()
     {
-        if (Input.GetKeyDown(KeyCode.R) && !isRotating)
+        if (
+            Input.GetKeyDown(KeyCode.R) &&
+            !isRotating)
         {
-            StartCoroutine(RotatePuzzle90());
+            StartCoroutine(
+                RotatePuzzle90()
+            );
         }
     }
 
@@ -21,7 +28,8 @@ public class TapAwayPuzzleRotator : MonoBehaviour
         if (puzzleParent == null)
         {
             Debug.LogWarning(
-                "TapAwayPuzzleRotator: Puzzle Parent is not assigned."
+                "TapAwayPuzzleRotator: " +
+                "Puzzle Parent is not assigned."
             );
 
             yield break;
@@ -34,7 +42,11 @@ public class TapAwayPuzzleRotator : MonoBehaviour
 
         Quaternion endRotation =
             startRotation *
-            Quaternion.Euler(90f, 0f, 0f);
+            Quaternion.Euler(
+                90f,
+                0f,
+                0f
+            );
 
         float elapsed = 0f;
 
@@ -57,7 +69,9 @@ public class TapAwayPuzzleRotator : MonoBehaviour
             yield return null;
         }
 
-        puzzleParent.rotation = endRotation;
+        puzzleParent.rotation =
+            endRotation;
+
         isRotating = false;
     }
 }

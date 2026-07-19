@@ -18,6 +18,22 @@ namespace Assets._Scripts.FFF.InGame.TapAwayPuzzle.Managers
 
         #endregion
 
+        #region Timer Events
+
+        private static bool _firstCellRemovalReported;
+
+        /// <summary>
+        /// هنگام اولین حذف معتبر سلول اجرا می‌شود.
+        /// </summary>
+        public static event Action OnFirstCellRemoved;
+
+        /// <summary>
+        /// هنگام ساخت یا ریست دوباره پازل اجرا می‌شود.
+        /// </summary>
+        public static event Action OnPuzzleReset;
+
+        #endregion
+
         #region Forced Remove Counter
 
         private static int _forcedRemoveCount;
@@ -156,6 +172,8 @@ namespace Assets._Scripts.FFF.InGame.TapAwayPuzzle.Managers
 
             if (canMove)
             {
+                ReportFirstCellRemoval();
+
                 RaiseOnCanMove(
                     new TapAwayEventArg
                     {
@@ -181,6 +199,8 @@ namespace Assets._Scripts.FFF.InGame.TapAwayPuzzle.Managers
                     $"cell ({x},{y},{z}). " +
                     $"Remaining: {ForcedRemovesLeft}"
                 );
+
+                ReportFirstCellRemoval();
 
                 RaiseOnCanMove(
                     new TapAwayEventArg
@@ -238,6 +258,26 @@ namespace Assets._Scripts.FFF.InGame.TapAwayPuzzle.Managers
 
         #endregion
 
+        #region Timer Control
+
+        private static void ReportFirstCellRemoval()
+        {
+            if (_firstCellRemovalReported)
+            {
+                return;
+            }
+
+            _firstCellRemovalReported = true;
+
+            OnFirstCellRemoved?.Invoke();
+
+            Debug.Log(
+                "TapAway: First cell removed. Timer started."
+            );
+        }
+
+        #endregion
+
         #region Reset And Build
 
         private static void RebuildPuzzle()
@@ -257,6 +297,8 @@ namespace Assets._Scripts.FFF.InGame.TapAwayPuzzle.Managers
 
         private static void ResetRuntimeState()
         {
+            _firstCellRemovalReported = false;
+
             _forcedRemoveCount = 0;
 
             OnForcedRemoveCountChanged?.Invoke(
@@ -264,6 +306,12 @@ namespace Assets._Scripts.FFF.InGame.TapAwayPuzzle.Managers
             );
 
             SetCanPickOnion(false);
+
+            OnPuzzleReset?.Invoke();
+
+            Debug.Log(
+                "TapAway: Timer reset requested."
+            );
         }
 
         private static void ClearSpawnedCells()
