@@ -17,7 +17,7 @@ RenderSettings:
   m_Fog: 0
   m_FogColor: {r: 0, g: 0, b: 0, a: 1}
   m_FogMode: 3
-  m_FogDensity: 0.298
+  m_FogDensity: 0.36
   m_LinearFogStart: 0
   m_LinearFogEnd: 300
   m_AmbientSkyColor: {r: 0.21383637, g: 0.21383637, b: 0.21383637, a: 1}
@@ -27,7 +27,7 @@ RenderSettings:
   m_AmbientMode: 0
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
   m_SkyboxMaterial: {fileID: 0}
-  m_HaloStrength: 0.5
+  m_HaloStrength: 0.52
   m_FlareStrength: 1
   m_FlareFadeSpeed: 3
   m_HaloTexture: {fileID: 0}
@@ -3351,6 +3351,10 @@ MonoBehaviour:
     Should I
     set it up for you?'
   resetDialogueText: Do you want me to rebuild the puzzle from the beginning?
+  completedDialogueText: 'You solved the puzzle.
+
+    The way out is now open.'
+  completedDialogueDuration: 4
   tapAwayPuzzle: {fileID: 2077901549}
   tapAwayPuzzleLocation: {fileID: 361142445}
   onion: {fileID: 2144955404}

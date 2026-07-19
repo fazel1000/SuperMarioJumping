@@ -48,6 +48,27 @@ public class ShrekPuzzleDialogue : MonoBehaviour
     private string resetDialogueText =
         "Do you want me to rebuild the puzzle from the beginning?";
 
+    [TextArea(2, 5)]
+    [SerializeField]
+    private string completedDialogueText =
+        "You solved the puzzle.\n" +
+        "The way out is now open.";
+
+    [Min(0.5f)]
+    [SerializeField]
+    private float completedDialogueDuration = 4f;
+
+    [Header("Keyboard Choice Navigation")]
+    [Tooltip("رنگ گزینه انتخاب‌شده")]
+    [SerializeField]
+    private Color selectedChoiceColor =
+        new Color(0.25f, 0.85f, 0.25f, 1f);
+
+    [Tooltip("رنگ گزینه انتخاب‌نشده")]
+    [SerializeField]
+    private Color unselectedChoiceColor =
+        Color.white;
+
     [Header("Puzzle Objects")]
     [SerializeField]
     private GameObject tapAwayPuzzle;
@@ -82,12 +103,14 @@ public class ShrekPuzzleDialogue : MonoBehaviour
     private Behaviour gazeInteraction;
 
     private Coroutine choiceRoutine;
+    private Coroutine completedDialogueRoutine;
 
     private bool dialogueOpen;
     private bool puzzleStarted;
+    private bool showingCompletedDialogue;
+    private bool choiceButtonsAvailable;
 
-    private CursorLockMode previousCursorLockMode;
-    private bool previousCursorVisible;
+    private int selectedChoiceIndex;
 
     private void Awake()
     {
@@ -121,6 +144,9 @@ public class ShrekPuzzleDialogue : MonoBehaviour
             yesButton.onClick.AddListener(
                 OnYesButtonPressed
             );
+
+            yesButton.transition =
+                Selectable.Transition.None;
         }
 
         if (noButton != null)
@@ -128,13 +154,39 @@ public class ShrekPuzzleDialogue : MonoBehaviour
             noButton.onClick.AddListener(
                 OnNoButtonPressed
             );
+
+            noButton.transition =
+                Selectable.Transition.None;
         }
+
+        SetChoiceButtonsVisible(false);
+    }
+
+    private void OnEnable()
+    {
+        PickupAndPlaceWithEffect.OnOnionPlaced +=
+            HandleOnionPlaced;
+
+        PickupAndPlaceWithEffect.OnOnionReset +=
+            HandleOnionReset;
+    }
+
+    private void OnDisable()
+    {
+        PickupAndPlaceWithEffect.OnOnionPlaced -=
+            HandleOnionPlaced;
+
+        PickupAndPlaceWithEffect.OnOnionReset -=
+            HandleOnionReset;
+
+        StopAllDialogueCoroutines();
     }
 
     private void Update()
     {
         if (dialogueOpen)
         {
+            HandleDialogueInput();
             return;
         }
 
@@ -146,6 +198,60 @@ public class ShrekPuzzleDialogue : MonoBehaviour
         if (IsLookingAtShrek())
         {
             OpenDialogue();
+        }
+    }
+
+    private void HandleDialogueInput()
+    {
+        if (showingCompletedDialogue)
+        {
+            if (Input.GetKeyDown(interactionKey))
+            {
+                CloseDialogue();
+            }
+
+            return;
+        }
+
+        if (!choiceButtonsAvailable)
+        {
+            return;
+        }
+
+        if (
+            Input.GetKeyDown(KeyCode.LeftArrow) ||
+            Input.GetKeyDown(KeyCode.RightArrow))
+        {
+            selectedChoiceIndex =
+                selectedChoiceIndex == 0 ? 1 : 0;
+
+            UpdateChoiceVisuals();
+        }
+
+        if (
+            Input.GetKeyDown(KeyCode.Return) ||
+            Input.GetKeyDown(KeyCode.KeypadEnter))
+        {
+            SubmitSelectedChoice();
+        }
+    }
+
+    private void SubmitSelectedChoice()
+    {
+        if (!choiceButtonsAvailable)
+        {
+            return;
+        }
+
+        choiceButtonsAvailable = false;
+
+        if (selectedChoiceIndex == 0)
+        {
+            OnYesButtonPressed();
+        }
+        else
+        {
+            OnNoButtonPressed();
         }
     }
 
@@ -179,18 +285,25 @@ public class ShrekPuzzleDialogue : MonoBehaviour
 
     private void OpenDialogue()
     {
+        if (PickupAndPlaceWithEffect.OnionPlaced)
+        {
+            OpenCompletedDialogue();
+            return;
+        }
+
+        OpenPuzzleChoiceDialogue();
+    }
+
+    private void OpenPuzzleChoiceDialogue()
+    {
         dialogueOpen = true;
+        showingCompletedDialogue = false;
+        choiceButtonsAvailable = false;
 
-        previousCursorLockMode =
-            Cursor.lockState;
-
-        previousCursorVisible =
-            Cursor.visible;
-
-        Cursor.lockState =
-            CursorLockMode.None;
-
-        Cursor.visible = true;
+        /*
+         * Cursor عمداً تغییر نمی‌کند.
+         * بنابراین دوربین همچنان با موس می‌چرخد.
+         */
 
         if (gazeInteraction != null)
         {
@@ -213,32 +326,50 @@ public class ShrekPuzzleDialogue : MonoBehaviour
         SetChoiceButtonsVisible(false);
         PlayShrekDialogue();
 
-        if (choiceRoutine != null)
-        {
-            StopCoroutine(choiceRoutine);
-        }
+        StopAllDialogueCoroutines();
 
         choiceRoutine = StartCoroutine(
             ShowChoiceButtonsAfterDelay()
         );
     }
 
+    private void OpenCompletedDialogue()
+    {
+        dialogueOpen = true;
+        showingCompletedDialogue = true;
+        choiceButtonsAvailable = false;
+
+        if (gazeInteraction != null)
+        {
+            gazeInteraction.enabled = false;
+        }
+
+        if (dialogueText != null)
+        {
+            dialogueText.text =
+                completedDialogueText;
+        }
+
+        if (dialoguePanel != null)
+        {
+            dialoguePanel.SetActive(true);
+        }
+
+        SetChoiceButtonsVisible(false);
+        SetChoiceButtonsInteractable(false);
+
+        PlayShrekAnimation();
+
+        StopAllDialogueCoroutines();
+
+        completedDialogueRoutine = StartCoroutine(
+            CloseCompletedDialogueAfterDelay()
+        );
+    }
+
     private void PlayShrekDialogue()
     {
-        if (
-            shrekAnimator != null &&
-            !string.IsNullOrWhiteSpace(
-                talkAnimationTrigger
-            ))
-        {
-            shrekAnimator.ResetTrigger(
-                talkAnimationTrigger
-            );
-
-            shrekAnimator.SetTrigger(
-                talkAnimationTrigger
-            );
-        }
+        PlayShrekAnimation();
 
         if (
             shrekAudioSource != null &&
@@ -253,9 +384,30 @@ public class ShrekPuzzleDialogue : MonoBehaviour
         }
     }
 
+    private void PlayShrekAnimation()
+    {
+        if (
+            shrekAnimator == null ||
+            string.IsNullOrWhiteSpace(
+                talkAnimationTrigger
+            ))
+        {
+            return;
+        }
+
+        shrekAnimator.ResetTrigger(
+            talkAnimationTrigger
+        );
+
+        shrekAnimator.SetTrigger(
+            talkAnimationTrigger
+        );
+    }
+
     private IEnumerator ShowChoiceButtonsAfterDelay()
     {
-        float delay = choiceButtonsDelay;
+        float delay =
+            choiceButtonsDelay;
 
         if (dialogueAudioClip != null)
         {
@@ -269,12 +421,75 @@ public class ShrekPuzzleDialogue : MonoBehaviour
             delay
         );
 
+        if (
+            PickupAndPlaceWithEffect.OnionPlaced ||
+            !dialogueOpen ||
+            showingCompletedDialogue)
+        {
+            choiceRoutine = null;
+            yield break;
+        }
+
+        selectedChoiceIndex = 0;
+        choiceButtonsAvailable = true;
+
+        SetChoiceButtonsInteractable(true);
         SetChoiceButtonsVisible(true);
+        UpdateChoiceVisuals();
+
         choiceRoutine = null;
+    }
+
+    private IEnumerator CloseCompletedDialogueAfterDelay()
+    {
+        yield return new WaitForSecondsRealtime(
+            completedDialogueDuration
+        );
+
+        completedDialogueRoutine = null;
+
+        if (
+            dialogueOpen &&
+            showingCompletedDialogue)
+        {
+            CloseDialogue();
+        }
+    }
+
+    private void UpdateChoiceVisuals()
+    {
+        if (
+            yesButton != null &&
+            yesButton.targetGraphic != null)
+        {
+            yesButton.targetGraphic.color =
+                selectedChoiceIndex == 0
+                    ? selectedChoiceColor
+                    : unselectedChoiceColor;
+        }
+
+        if (
+            noButton != null &&
+            noButton.targetGraphic != null)
+        {
+            noButton.targetGraphic.color =
+                selectedChoiceIndex == 1
+                    ? selectedChoiceColor
+                    : unselectedChoiceColor;
+        }
     }
 
     private void OnYesButtonPressed()
     {
+        if (
+            showingCompletedDialogue ||
+            PickupAndPlaceWithEffect.OnionPlaced)
+        {
+            return;
+        }
+
+        choiceButtonsAvailable = false;
+
         if (puzzleStarted)
         {
             ResetPuzzle();
@@ -289,6 +504,14 @@ public class ShrekPuzzleDialogue : MonoBehaviour
 
     private void OnNoButtonPressed()
     {
+        if (
+            showingCompletedDialogue ||
+            PickupAndPlaceWithEffect.OnionPlaced)
+        {
+            return;
+        }
+
+        choiceButtonsAvailable = false;
         CloseDialogue();
     }
 
@@ -351,15 +574,34 @@ public class ShrekPuzzleDialogue : MonoBehaviour
         );
     }
 
+    private void HandleOnionPlaced()
+    {
+        choiceButtonsAvailable = false;
+
+        SetChoiceButtonsVisible(false);
+        SetChoiceButtonsInteractable(false);
+
+        if (
+            dialogueOpen &&
+            !showingCompletedDialogue)
+        {
+            CloseDialogue();
+        }
+    }
+
+    private void HandleOnionReset()
+    {
+        showingCompletedDialogue = false;
+        SetChoiceButtonsInteractable(true);
+    }
+
     private void CloseDialogue()
     {
         dialogueOpen = false;
+        showingCompletedDialogue = false;
+        choiceButtonsAvailable = false;
 
-        if (choiceRoutine != null)
-        {
-            StopCoroutine(choiceRoutine);
-            choiceRoutine = null;
-        }
+        StopAllDialogueCoroutines();
 
         if (shrekAudioSource != null)
         {
@@ -373,15 +615,24 @@ public class ShrekPuzzleDialogue : MonoBehaviour
             dialoguePanel.SetActive(false);
         }
 
-        Cursor.lockState =
-            previousCursorLockMode;
-
-        Cursor.visible =
-            previousCursorVisible;
-
         if (gazeInteraction != null)
         {
             gazeInteraction.enabled = true;
+        }
+    }
+
+    private void StopAllDialogueCoroutines()
+    {
+        if (choiceRoutine != null)
+        {
+            StopCoroutine(choiceRoutine);
+            choiceRoutine = null;
+        }
+
+        if (completedDialogueRoutine != null)
+        {
+            StopCoroutine(completedDialogueRoutine);
+            completedDialogueRoutine = null;
         }
     }
 
@@ -400,6 +651,22 @@ public class ShrekPuzzleDialogue : MonoBehaviour
             noButton.gameObject.SetActive(
                 visible
             );
+        }
+    }
+
+    private void SetChoiceButtonsInteractable(
+        bool interactable)
+    {
+        if (yesButton != null)
+        {
+            yesButton.interactable =
+                interactable;
+        }
+
+        if (noButton != null)
+        {
+            noButton.interactable =
+                interactable;
         }
     }
 
