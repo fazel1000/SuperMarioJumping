@@ -3869,6 +3869,7 @@ GameObject:
   - component: {fileID: 398357595}
   - component: {fileID: 398357596}
   - component: {fileID: 398357597}
+  - component: {fileID: 398357598}
   m_Layer: 5
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -4137,6 +4138,21 @@ MonoBehaviour:
   startPuzzleText: Do you want to start the puzzle?
   resetPuzzleText: Do you want to reset the puzzle?
   completedText: You have already completed the puzzle.
+--- !u!114 &398357598
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 398357588}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86b4c7d77fbdf1649b114840c686cfb1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  shrekDialoguePanel: {fileID: 415195512}
+  guidePanel: {fileID: 659235398}
+  playerCharacter: {fileID: 1565439953}
 --- !u!1001 &409025108
 PrefabInstance:
   m_ObjectHideFlags: 0
