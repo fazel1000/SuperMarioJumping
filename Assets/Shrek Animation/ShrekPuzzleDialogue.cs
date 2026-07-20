@@ -54,6 +54,25 @@ public class ShrekPuzzleDialogue : MonoBehaviour
     [Header("Interaction")]
     [SerializeField] private GazeInteraction gazeInteraction;
 
+    [Header("Button Sounds")]
+    [Tooltip("Audio Source مخصوص صدای دکمه‌ها")]
+    [SerializeField] private AudioSource buttonAudioSource;
+
+    [Tooltip("صدای دکمه Yes")]
+    [SerializeField] private AudioClip yesButtonSound;
+
+    [Tooltip("صدای دکمه Guide")]
+    [SerializeField] private AudioClip guideButtonSound;
+
+    [Tooltip("صدای مشترک فلش‌های چپ و راست هر سه صفحه")]
+    [SerializeField] private AudioClip guideArrowButtonSound;
+
+    [Tooltip("صدای مشترک دکمه No و تمام دکمه‌های Back")]
+    [SerializeField] private AudioClip noAndBackButtonSound;
+
+    [Range(0f, 1f)]
+    [SerializeField] private float buttonSoundVolume = 1f;
+
     [Header("Dialogue Texts")]
     [TextArea(2, 5)]
     [SerializeField]
@@ -90,8 +109,6 @@ public class ShrekPuzzleDialogue : MonoBehaviour
 
     private void Awake()
     {
-        // ترتیب واقعی پنل اصلی:
-        // No → Guide → Yes
         mainButtons = new Button[]
         {
             noButton,
@@ -106,8 +123,6 @@ public class ShrekPuzzleDialogue : MonoBehaviour
             guidePage3
         };
 
-        // ترتیب واقعی دکمه‌های هر صفحه:
-        // Back → Left Arrow → Right Arrow
         guidePageButtons = new Button[][]
         {
             new Button[]
@@ -131,6 +146,12 @@ public class ShrekPuzzleDialogue : MonoBehaviour
                 page3RightButton
             }
         };
+
+        if (buttonAudioSource == null)
+        {
+            buttonAudioSource =
+                GetComponent<AudioSource>();
+        }
 
         SetObjectActive(dialoguePanel, false);
         SetObjectActive(guidePanel, false);
@@ -194,7 +215,7 @@ public class ShrekPuzzleDialogue : MonoBehaviour
         if (noButton != null)
         {
             noButton.onClick.AddListener(
-                CloseDialogue
+                HandleNoButton
             );
         }
 
@@ -232,21 +253,21 @@ public class ShrekPuzzleDialogue : MonoBehaviour
         if (backButton != null)
         {
             backButton.onClick.AddListener(
-                ReturnToDialoguePanel
+                HandleBackButton
             );
         }
 
         if (leftButton != null)
         {
             leftButton.onClick.AddListener(
-                PreviousGuidePage
+                HandlePreviousGuidePageButton
             );
         }
 
         if (rightButton != null)
         {
             rightButton.onClick.AddListener(
-                NextGuidePage
+                HandleNextGuidePageButton
             );
         }
     }
@@ -263,7 +284,7 @@ public class ShrekPuzzleDialogue : MonoBehaviour
         if (noButton != null)
         {
             noButton.onClick.RemoveListener(
-                CloseDialogue
+                HandleNoButton
             );
         }
 
@@ -301,21 +322,21 @@ public class ShrekPuzzleDialogue : MonoBehaviour
         if (backButton != null)
         {
             backButton.onClick.RemoveListener(
-                ReturnToDialoguePanel
+                HandleBackButton
             );
         }
 
         if (leftButton != null)
         {
             leftButton.onClick.RemoveListener(
-                PreviousGuidePage
+                HandlePreviousGuidePageButton
             );
         }
 
         if (rightButton != null)
         {
             rightButton.onClick.RemoveListener(
-                NextGuidePage
+                HandleNextGuidePageButton
             );
         }
     }
@@ -339,6 +360,7 @@ public class ShrekPuzzleDialogue : MonoBehaviour
         }
 
         HideAllGuidePages();
+
         SetObjectActive(guidePanel, false);
         SetObjectActive(dialoguePanel, true);
 
@@ -372,7 +394,7 @@ public class ShrekPuzzleDialogue : MonoBehaviour
 
         SetMainButtonsVisible(true);
 
-        // دکمه Yes در شروع انتخاب شود.
+        // Yes در شروع انتخاب شود
         SelectMainButton(2);
     }
 
@@ -404,14 +426,16 @@ public class ShrekPuzzleDialogue : MonoBehaviour
         }
 
         if (Input.GetKeyDown(KeyCode.LeftArrow) ||
-            Input.GetKeyDown(KeyCode.UpArrow))
+            Input.GetKeyDown(KeyCode.UpArrow) ||
+            Input.GetKeyDown(KeyCode.A))
         {
             SelectPreviousMainButton();
             return;
         }
 
         if (Input.GetKeyDown(KeyCode.RightArrow) ||
-            Input.GetKeyDown(KeyCode.DownArrow))
+            Input.GetKeyDown(KeyCode.DownArrow) ||
+            Input.GetKeyDown(KeyCode.D))
         {
             SelectNextMainButton();
             return;
@@ -433,14 +457,16 @@ public class ShrekPuzzleDialogue : MonoBehaviour
         }
 
         if (Input.GetKeyDown(KeyCode.LeftArrow) ||
-            Input.GetKeyDown(KeyCode.UpArrow))
+            Input.GetKeyDown(KeyCode.UpArrow) ||
+            Input.GetKeyDown(KeyCode.A))
         {
             SelectPreviousGuideButton();
             return;
         }
 
         if (Input.GetKeyDown(KeyCode.RightArrow) ||
-            Input.GetKeyDown(KeyCode.DownArrow))
+            Input.GetKeyDown(KeyCode.DownArrow) ||
+            Input.GetKeyDown(KeyCode.D))
         {
             SelectNextGuideButton();
             return;
@@ -461,6 +487,8 @@ public class ShrekPuzzleDialogue : MonoBehaviour
             return;
         }
 
+        PlayButtonSound(yesButtonSound);
+
         if (currentMode == DialogueMode.StartPuzzle)
         {
             ActivatePuzzle();
@@ -469,6 +497,21 @@ public class ShrekPuzzleDialogue : MonoBehaviour
         {
             ResetPuzzle();
         }
+
+        CloseDialogue();
+    }
+
+    private void HandleNoButton()
+    {
+        if (!dialogueIsOpen ||
+            guideIsOpen)
+        {
+            return;
+        }
+
+        PlayButtonSound(
+            noAndBackButtonSound
+        );
 
         CloseDialogue();
     }
@@ -515,10 +558,14 @@ public class ShrekPuzzleDialogue : MonoBehaviour
             return;
         }
 
+        PlayButtonSound(
+            guideButtonSound
+        );
+
         guideIsOpen = true;
         currentGuidePageIndex = 0;
 
-        // Back هنگام ورود انتخاب شود.
+        // Back هنگام ورود انتخاب شود
         selectedGuideButtonIndex = 0;
 
         BlockInputForFrames(2);
@@ -550,6 +597,52 @@ public class ShrekPuzzleDialogue : MonoBehaviour
         }
 
         guideSelectionRoutine = null;
+    }
+
+    private void HandlePreviousGuidePageButton()
+    {
+        if (!guideIsOpen ||
+            !TryBeginGuideCommand())
+        {
+            return;
+        }
+
+        PlayButtonSound(
+            guideArrowButtonSound
+        );
+
+        MoveGuidePage(-1);
+    }
+
+    private void HandleNextGuidePageButton()
+    {
+        if (!guideIsOpen ||
+            !TryBeginGuideCommand())
+        {
+            return;
+        }
+
+        PlayButtonSound(
+            guideArrowButtonSound
+        );
+
+        MoveGuidePage(1);
+    }
+
+    private void HandleBackButton()
+    {
+        if (!dialogueIsOpen ||
+            !guideIsOpen ||
+            !TryBeginGuideCommand())
+        {
+            return;
+        }
+
+        PlayButtonSound(
+            noAndBackButtonSound
+        );
+
+        ReturnToDialoguePanelInternal();
     }
 
     public void PreviousGuidePage()
@@ -598,7 +691,7 @@ public class ShrekPuzzleDialogue : MonoBehaviour
 
         ShowCurrentGuidePage();
 
-        // همان فلش در صفحه بعدی انتخاب بماند.
+        // همان فلش در صفحه جدید انتخاب بماند
         SelectGuideButton(
             selectedGuideButtonIndex
         );
@@ -733,15 +826,15 @@ public class ShrekPuzzleDialogue : MonoBehaviour
         switch (selectedGuideButtonIndex)
         {
             case 0:
-                ReturnToDialoguePanel();
+                HandleBackButton();
                 break;
 
             case 1:
-                PreviousGuidePage();
+                HandlePreviousGuidePageButton();
                 break;
 
             case 2:
-                NextGuidePage();
+                HandleNextGuidePageButton();
                 break;
         }
     }
@@ -755,6 +848,11 @@ public class ShrekPuzzleDialogue : MonoBehaviour
             return;
         }
 
+        ReturnToDialoguePanelInternal();
+    }
+
+    private void ReturnToDialoguePanelInternal()
+    {
         guideIsOpen = false;
 
         StopGuideSelectionRoutine();
@@ -767,8 +865,6 @@ public class ShrekPuzzleDialogue : MonoBehaviour
         BringDialoguePanelToFront();
         RefreshDialogueState();
 
-        // جلوگیری از اعمال همان Enter
-        // روی دکمه‌های پنل اصلی
         BlockInputForFrames(2);
     }
 
@@ -890,7 +986,7 @@ public class ShrekPuzzleDialogue : MonoBehaviour
         switch (selectedMainButtonIndex)
         {
             case 0:
-                CloseDialogue();
+                HandleNoButton();
                 break;
 
             case 1:
@@ -901,6 +997,21 @@ public class ShrekPuzzleDialogue : MonoBehaviour
                 HandleYesButton();
                 break;
         }
+    }
+
+    private void PlayButtonSound(
+        AudioClip sound)
+    {
+        if (buttonAudioSource == null ||
+            sound == null)
+        {
+            return;
+        }
+
+        buttonAudioSource.PlayOneShot(
+            sound,
+            buttonSoundVolume
+        );
     }
 
     private bool TryBeginGuideCommand()
@@ -917,7 +1028,8 @@ public class ShrekPuzzleDialogue : MonoBehaviour
         return true;
     }
 
-    private void BlockInputForFrames(int frameCount)
+    private void BlockInputForFrames(
+        int frameCount)
     {
         inputBlockedUntilFrame =
             Mathf.Max(
@@ -952,7 +1064,8 @@ public class ShrekPuzzleDialogue : MonoBehaviour
         }
     }
 
-    private bool IsButtonUsable(Button button)
+    private bool IsButtonUsable(
+        Button button)
     {
         return
             button != null &&
@@ -960,7 +1073,8 @@ public class ShrekPuzzleDialogue : MonoBehaviour
             button.interactable;
     }
 
-    private void SelectUnityButton(Button button)
+    private void SelectUnityButton(
+        Button button)
     {
         if (!IsButtonUsable(button))
         {
@@ -971,9 +1085,10 @@ public class ShrekPuzzleDialogue : MonoBehaviour
 
         if (EventSystem.current != null)
         {
-            EventSystem.current.SetSelectedGameObject(
-                button.gameObject
-            );
+            EventSystem.current
+                .SetSelectedGameObject(
+                    button.gameObject
+                );
         }
     }
 
@@ -1013,7 +1128,8 @@ public class ShrekPuzzleDialogue : MonoBehaviour
         guideSelectionRoutine = null;
     }
 
-    private void SetDialogueText(string value)
+    private void SetDialogueText(
+        string value)
     {
         if (dialogueText != null)
         {
@@ -1021,7 +1137,8 @@ public class ShrekPuzzleDialogue : MonoBehaviour
         }
     }
 
-    private bool IsObjectActive(GameObject target)
+    private bool IsObjectActive(
+        GameObject target)
     {
         return
             target != null &&
