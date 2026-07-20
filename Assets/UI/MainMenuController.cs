@@ -84,6 +84,29 @@ public class MainMenuController : MonoBehaviour
     [Range(0f, 1f)]
     [SerializeField] private float doorLockedSoundVolume = 1f;
 
+    [Header("Locked Door Handle Interaction")]
+    [Tooltip("مبدأ Raycast؛ آبجکتی که GazeInteraction روی آن قرار دارد را درگ کن")]
+    [SerializeField] private Transform doorInteractionRayOrigin;
+
+    [Tooltip("گیم‌آبجکت دارای Box Collider روی دستگیره در ورودی")]
+    [SerializeField] private GameObject entranceDoorHandle;
+
+    [Tooltip("گیم‌آبجکت دارای Box Collider روی دستگیره در خروجی")]
+    [SerializeField] private GameObject exitDoorHandle;
+
+    [Min(0.1f)]
+    [Tooltip("حداکثر فاصله زدن E روی دستگیره‌ها")]
+    [SerializeField] private float lockedDoorInteractionDistance = 2f;
+
+    [Tooltip("Audio Source مخصوص صدای تلاش برای بازکردن در قفل‌شده")]
+    [SerializeField] private AudioSource lockedDoorInteractionAudioSource;
+
+    [Tooltip("صدایی که با زدن E روی دستگیره ورودی یا خروجی پخش می‌شود")]
+    [SerializeField] private AudioClip lockedDoorInteractionSound;
+
+    [Range(0f, 1f)]
+    [SerializeField] private float lockedDoorInteractionVolume = 1f;
+
     [Header("Pause Settings")]
     [SerializeField] private bool pauseAllAudio = true;
 
@@ -157,6 +180,8 @@ public class MainMenuController : MonoBehaviour
 
     private void Update()
     {
+        HandleLockedDoorInteraction();
+
         if (!isGameStarted || !Input.GetKeyDown(KeyCode.Escape))
         {
             return;
@@ -774,6 +799,106 @@ public class MainMenuController : MonoBehaviour
 
         StopCoroutine(introDoorRoutine);
         introDoorRoutine = null;
+    }
+
+    private void HandleLockedDoorInteraction()
+    {
+        if (!CanUseLockedDoorInteraction())
+        {
+            return;
+        }
+
+        if (!Input.GetKeyDown(KeyCode.E))
+        {
+            return;
+        }
+
+        Ray ray = new Ray(
+            doorInteractionRayOrigin.position,
+            doorInteractionRayOrigin.forward
+        );
+
+        RaycastHit[] hits = Physics.RaycastAll(
+            ray,
+            lockedDoorInteractionDistance,
+            Physics.DefaultRaycastLayers,
+            QueryTriggerInteraction.Collide
+        );
+
+        foreach (RaycastHit hit in hits)
+        {
+            if (!IsLockedDoorHandle(hit.collider.gameObject))
+            {
+                continue;
+            }
+
+            PlayLockedDoorInteractionSound();
+            return;
+        }
+    }
+
+    private bool CanUseLockedDoorInteraction()
+    {
+        if (!isGameStarted || isIntroPlaying)
+        {
+            return false;
+        }
+
+        if (doorInteractionRayOrigin == null)
+        {
+            return false;
+        }
+
+        if (mainMenuPanel != null && mainMenuPanel.activeSelf)
+        {
+            return false;
+        }
+
+        if (optionsPanel != null && optionsPanel.activeSelf)
+        {
+            return false;
+        }
+
+        return
+            entranceDoorHandle != null ||
+            exitDoorHandle != null;
+    }
+
+    private bool IsLockedDoorHandle(GameObject hitObject)
+    {
+        return
+            IsObjectOrChildOf(hitObject, entranceDoorHandle) ||
+            IsObjectOrChildOf(hitObject, exitDoorHandle);
+    }
+
+    private bool IsObjectOrChildOf(
+        GameObject hitObject,
+        GameObject assignedObject)
+    {
+        if (hitObject == null || assignedObject == null)
+        {
+            return false;
+        }
+
+        return
+            hitObject == assignedObject ||
+            hitObject.transform.IsChildOf(
+                assignedObject.transform
+            );
+    }
+
+    private void PlayLockedDoorInteractionSound()
+    {
+        if (lockedDoorInteractionAudioSource == null ||
+            lockedDoorInteractionSound == null)
+        {
+            return;
+        }
+
+        lockedDoorInteractionAudioSource.PlayOneShot(
+            lockedDoorInteractionSound,
+            lockedDoorInteractionVolume
+        );
     }
 
     private void LockPlayerControl()

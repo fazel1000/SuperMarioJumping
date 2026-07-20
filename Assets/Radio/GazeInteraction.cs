@@ -27,14 +27,18 @@ public class GazeInteraction : MonoBehaviour
     private InteractionSetting[] interactionSettings;
 
     [Header("Shrek Interaction")]
+    [Tooltip("آبجکت اصلی شرک یا آبجکت دارای Collider شرک")]
     [SerializeField]
-    private string shrekLayerName = "ShrekInteractable";
+    private GameObject shrekTarget;
 
-    [SerializeField]
-    private KeyCode shrekInteractionKey = KeyCode.E;
-
+    [Tooltip("کامپوننت ShrekPuzzleDialogue روی شرک")]
     [SerializeField]
     private ShrekPuzzleDialogue shrekPuzzleDialogue;
+
+    [Min(0.1f)]
+    [Tooltip("حداکثر فاصله تعامل با شرک")]
+    [SerializeField]
+    private float shrekInteractionDistance = 3.5f;
 
     [Header("TapAway Texts")]
     [Tooltip("Layer سلول‌های TapAway")]
@@ -54,15 +58,6 @@ public class GazeInteraction : MonoBehaviour
     private TextMeshProUGUI currentTextObject;
     private GameObject currentTargetObject;
     private InteractionSetting currentSetting;
-
-    private void Awake()
-    {
-        if (shrekPuzzleDialogue == null)
-        {
-            shrekPuzzleDialogue =
-                GetComponent<ShrekPuzzleDialogue>();
-        }
-    }
 
     private void Start()
     {
@@ -119,6 +114,11 @@ public class GazeInteraction : MonoBehaviour
             hit.distance <=
             matchedSetting.interactionDistance;
 
+        bool isLookingAtShrek =
+            IsShrekTarget(hitObject) &&
+            hit.distance <=
+            shrekInteractionDistance;
+
         bool isTapAwayCell =
             hitLayerName == tapAwayCellLayerName &&
             isInsideSettingDistance;
@@ -127,47 +127,84 @@ public class GazeInteraction : MonoBehaviour
             isTapAwayCell
         );
 
-        if (!isInsideSettingDistance)
+        if (!isInsideSettingDistance &&
+            !isLookingAtShrek)
         {
             ClearCurrentTarget();
             return;
         }
 
-        HandleShrekInteraction(
-            hitLayerName
-        );
+        bool targetChanged =
+            currentTargetObject != hitObject ||
+            currentSetting != matchedSetting;
 
-        if (
-            currentTargetObject == hitObject &&
-            currentSetting == matchedSetting)
+        if (targetChanged)
         {
-            return;
+            HideCurrentInteractionText();
+
+            if (isInsideSettingDistance)
+            {
+                ShowSpecificText(
+                    matchedSetting
+                );
+            }
+
+            currentTargetObject = hitObject;
+            currentSetting = matchedSetting;
         }
 
-        HideCurrentInteractionText();
-
-        ShowSpecificText(
-            matchedSetting
-        );
-
-        currentTargetObject = hitObject;
-        currentSetting = matchedSetting;
+        if (isLookingAtShrek &&
+            Input.GetKeyDown(KeyCode.E))
+        {
+            InteractWithShrek();
+        }
     }
 
-    private void HandleShrekInteraction(
-        string hitLayerName)
+    private bool IsShrekTarget(
+        GameObject hitObject)
     {
-        if (hitLayerName != shrekLayerName)
+        if (hitObject == null)
         {
-            return;
+            return false;
         }
 
-        if (!Input.GetKeyDown(
-                shrekInteractionKey))
+        if (IsObjectOrChildOf(
+                hitObject,
+                shrekTarget))
         {
-            return;
+            return true;
         }
 
+        if (shrekPuzzleDialogue == null)
+        {
+            return false;
+        }
+
+        return IsObjectOrChildOf(
+            hitObject,
+            shrekPuzzleDialogue.gameObject
+        );
+    }
+
+    private bool IsObjectOrChildOf(
+        GameObject hitObject,
+        GameObject assignedObject)
+    {
+        if (hitObject == null ||
+            assignedObject == null)
+        {
+            return false;
+        }
+
+        return
+            hitObject == assignedObject ||
+            hitObject.transform.IsChildOf(
+                assignedObject.transform
+            );
+    }
+
+    private void InteractWithShrek()
+    {
         if (shrekPuzzleDialogue == null)
         {
             Debug.LogWarning(
@@ -178,10 +215,7 @@ public class GazeInteraction : MonoBehaviour
             return;
         }
 
-        HideCurrentInteractionText();
-        HideTapAwayTexts();
-
-        shrekPuzzleDialogue.OpenDialogue();
+        shrekPuzzleDialogue.Interact();
     }
 
     private void UpdateTapAwayTexts(
@@ -267,7 +301,11 @@ public class GazeInteraction : MonoBehaviour
 
     private float GetMaximumInteractionDistance()
     {
-        float maximumDistance = 0.1f;
+        float maximumDistance =
+            Mathf.Max(
+                0.1f,
+                shrekInteractionDistance
+            );
 
         if (interactionSettings == null)
         {
