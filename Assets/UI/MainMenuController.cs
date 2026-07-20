@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -14,11 +15,9 @@ public class MainMenuController : MonoBehaviour
     [SerializeField] private GameObject mainMenuPanel;
     [SerializeField] private TMP_InputField playerNameInput;
     [SerializeField] private TMP_InputField countryInput;
-
     [SerializeField] private Button playButton;
     [SerializeField] private Button optionsButton;
     [SerializeField] private Button exitButton;
-
     [SerializeField] private TMP_Text playButtonText;
 
     [Header("Canvas Options Menu")]
@@ -27,6 +26,10 @@ public class MainMenuController : MonoBehaviour
     [SerializeField] private TMP_Dropdown qualityDropdown;
     [SerializeField] private Button backButton;
 
+    [Header("UI Cursor")]
+    [Tooltip("آبجکت UI Image با نام Cursor را اینجا قرار بده")]
+    [SerializeField] private GameObject cursorUiObject;
+
     [Header("Intro Cinematic")]
     [Tooltip("Playable Director مربوط به IntroCinematic")]
     [SerializeField] private PlayableDirector introDirector;
@@ -34,14 +37,52 @@ public class MainMenuController : MonoBehaviour
     [Tooltip("Character اصلی پلیر در Game Creator 2")]
     [SerializeField] private Character playerCharacter;
 
-    [Tooltip("تریگری که دوربین را به Intro Camera Shot تغییر می‌دهد")]
+    [Tooltip("Trigger تغییر دوربین به Intro Camera Shot")]
     [SerializeField] private Trigger introCameraStartTrigger;
 
-    [Tooltip("تریگری که دوربین را به Camera Shot اصلی بازی برمی‌گرداند")]
+    [Tooltip("Trigger بازگرداندن دوربین به First Person Camera Shot")]
     [SerializeField] private Trigger introCameraEndTrigger;
 
-    [Tooltip("با Escape سینماتیک متوقف شود")]
+    [Tooltip("اجازه رد کردن سینماتیک با Escape")]
     [SerializeField] private bool allowEscapeToSkipIntro = true;
+
+    [Header("Intro Footstep Sound")]
+    [Tooltip("Audio Source مخصوص صدای قدم‌زدن")]
+    [SerializeField] private AudioSource introFootstepAudioSource;
+
+    [Tooltip("صدای قدم‌زدن که هنگام سینماتیک به‌صورت Loop پخش می‌شود")]
+    [SerializeField] private AudioClip introFootstepSound;
+
+    [Range(0f, 1f)]
+    [SerializeField] private float introFootstepVolume = 1f;
+
+    [Header("Intro Entrance Door")]
+    [Tooltip("Transform در یا ورودی که باید در پایان سینماتیک بسته شود")]
+    [SerializeField] private Transform entranceDoor;
+
+    [Tooltip("چرخش Y در حالت باز")]
+    [SerializeField] private float doorOpenRotationY = -180f;
+
+    [Tooltip("چرخش Y در حالت بسته")]
+    [SerializeField] private float doorClosedRotationY = -90f;
+
+    [Min(0.05f)]
+    [Tooltip("مدت بسته‌شدن نرم در")]
+    [SerializeField] private float doorCloseDuration = 1.25f;
+
+    [Min(0.05f)]
+    [Tooltip("چند ثانیه مانده به پایان سینماتیک، بسته‌شدن در آغاز شود")]
+    [SerializeField] private float doorCloseLeadTime = 1.5f;
+
+    [Header("Door Locked Sound")]
+    [Tooltip("Audio Source مخصوص صدای قفل‌شدن در")]
+    [SerializeField] private AudioSource doorAudioSource;
+
+    [Tooltip("صدایی که بعد از بسته‌شدن کامل در پخش می‌شود")]
+    [SerializeField] private AudioClip doorLockedSound;
+
+    [Range(0f, 1f)]
+    [SerializeField] private float doorLockedSoundVolume = 1f;
 
     [Header("Pause Settings")]
     [SerializeField] private bool pauseAllAudio = true;
@@ -53,52 +94,42 @@ public class MainMenuController : MonoBehaviour
     [Range(0.03f, 0.50f)]
     [SerializeField] private float defaultSensitivity = 0.15f;
 
-    public static float MouseSensitivity
-    {
-        get;
-        private set;
-    } = 0.15f;
-
-    public static event Action<float>
-        MouseSensitivityChanged;
+    public static float MouseSensitivity { get; private set; } = 0.15f;
+    public static event Action<float> MouseSensitivityChanged;
 
     public static string playerName;
     public static string playerCountry;
 
-    private const string SensitivityKey =
-        "MouseSensitivity";
+    private const string SensitivityKey = "MouseSensitivity";
+    private const string QualityKey = "GraphicsQuality";
+    private const string SensitivityVariableName = "MouseSensitivity";
 
-    private const string QualityKey =
-        "GraphicsQuality";
-
-    private const string SensitivityVariableName =
-        "MouseSensitivity";
+    private readonly List<string> qualityOptions = new List<string>
+    {
+        "High",
+        "Medium",
+        "Low"
+    };
 
     private bool isGameStarted;
-
     private bool introHasStartedThisSession;
     private bool isIntroPlaying;
     private bool introCompletionStarted;
+    private bool showMenuAfterIntroStops;
 
     private bool previousPlayerControllableState = true;
     private bool playerControlWasChanged;
 
-    private int introSequenceVersion;
+    private bool doorLockedSoundPlayed;
+    private Coroutine introDoorRoutine;
 
-    private readonly List<string> qualityOptions =
-        new List<string>
-        {
-            "High",
-            "Medium",
-            "Low"
-        };
+    private int introSequenceVersion;
 
     private void OnEnable()
     {
         if (introDirector != null)
         {
-            introDirector.stopped +=
-                HandleIntroDirectorStopped;
+            introDirector.stopped += HandleIntroDirectorStopped;
         }
     }
 
@@ -111,20 +142,12 @@ public class MainMenuController : MonoBehaviour
         if (introDirector != null)
         {
             introDirector.playOnAwake = false;
-
-            introDirector.extrapolationMode =
-                DirectorWrapMode.None;
+            introDirector.extrapolationMode = DirectorWrapMode.None;
         }
 
-        if (mainMenuPanel != null)
-        {
-            mainMenuPanel.SetActive(true);
-        }
-
-        if (optionsPanel != null)
-        {
-            optionsPanel.SetActive(false);
-        }
+        SetPanelActive(mainMenuPanel, true);
+        SetPanelActive(optionsPanel, false);
+        SetCursorUiVisible(false);
 
         PauseGame();
 
@@ -132,46 +155,70 @@ public class MainMenuController : MonoBehaviour
         Cursor.lockState = CursorLockMode.None;
     }
 
+    private void Update()
+    {
+        if (!isGameStarted || !Input.GetKeyDown(KeyCode.Escape))
+        {
+            return;
+        }
+
+        if (isIntroPlaying)
+        {
+            if (allowEscapeToSkipIntro)
+            {
+                StopIntroCinematic(true);
+            }
+
+            return;
+        }
+
+        if (optionsPanel != null && optionsPanel.activeSelf)
+        {
+            CloseOptions();
+            return;
+        }
+
+        if (mainMenuPanel != null && mainMenuPanel.activeSelf)
+        {
+            ResumeGame();
+        }
+        else
+        {
+            ShowMenu();
+        }
+    }
+
     private void RegisterButtons()
     {
         if (playButton != null)
         {
-            playButton.onClick.AddListener(
-                OnPlayClicked
-            );
+            playButton.onClick.AddListener(OnPlayClicked);
         }
 
         if (optionsButton != null)
         {
-            optionsButton.onClick.AddListener(
-                OpenOptions
-            );
+            optionsButton.onClick.AddListener(OpenOptions);
         }
 
         if (exitButton != null)
         {
-            exitButton.onClick.AddListener(
-                OnExitClicked
-            );
+            exitButton.onClick.AddListener(OnExitClicked);
         }
 
         if (backButton != null)
         {
-            backButton.onClick.AddListener(
-                CloseOptions
-            );
+            backButton.onClick.AddListener(CloseOptions);
         }
     }
 
     private void SetupPlayerFields()
     {
-        playerName = "";
-        playerCountry = "";
+        playerName = string.Empty;
+        playerCountry = string.Empty;
 
         if (playerNameInput != null)
         {
-            playerNameInput.text = "";
-
+            playerNameInput.text = string.Empty;
             playerNameInput.onValueChanged.AddListener(
                 value => playerName = value
             );
@@ -179,8 +226,7 @@ public class MainMenuController : MonoBehaviour
 
         if (countryInput != null)
         {
-            countryInput.text = "";
-
+            countryInput.text = string.Empty;
             countryInput.onValueChanged.AddListener(
                 value => playerCountry = value
             );
@@ -206,9 +252,7 @@ public class MainMenuController : MonoBehaviour
             0.50f
         );
 
-        ApplySensitivityToGameCreator(
-            MouseSensitivity
-        );
+        ApplySensitivityToGameCreator(MouseSensitivity);
 
         if (sensitivitySlider == null)
         {
@@ -218,42 +262,23 @@ public class MainMenuController : MonoBehaviour
         sensitivitySlider.minValue = 0.03f;
         sensitivitySlider.maxValue = 0.50f;
         sensitivitySlider.wholeNumbers = false;
-
-        sensitivitySlider.SetValueWithoutNotify(
-            MouseSensitivity
-        );
-
-        sensitivitySlider.onValueChanged.AddListener(
-            SetMouseSensitivity
-        );
+        sensitivitySlider.SetValueWithoutNotify(MouseSensitivity);
+        sensitivitySlider.onValueChanged.AddListener(SetMouseSensitivity);
     }
 
     private void SetMouseSensitivity(float value)
     {
-        MouseSensitivity = Mathf.Clamp(
-            value,
-            0.03f,
-            0.50f
-        );
+        MouseSensitivity = Mathf.Clamp(value, 0.03f, 0.50f);
 
-        ApplySensitivityToGameCreator(
-            MouseSensitivity
-        );
+        ApplySensitivityToGameCreator(MouseSensitivity);
 
-        PlayerPrefs.SetFloat(
-            SensitivityKey,
-            MouseSensitivity
-        );
-
+        PlayerPrefs.SetFloat(SensitivityKey, MouseSensitivity);
         PlayerPrefs.Save();
 
-        MouseSensitivityChanged?.Invoke(
-            MouseSensitivity
-        );
+        MouseSensitivityChanged?.Invoke(MouseSensitivity);
     }
 
-    private void ApplySensitivityToGameCreator(
-        float value)
+    private void ApplySensitivityToGameCreator(float value)
     {
         if (gameSettingsVariables == null)
         {
@@ -275,121 +300,83 @@ public class MainMenuController : MonoBehaviour
         }
 
         qualityDropdown.ClearOptions();
-        qualityDropdown.AddOptions(
-            qualityOptions
+        qualityDropdown.AddOptions(qualityOptions);
+
+        string savedQuality = PlayerPrefs.GetString(
+            QualityKey,
+            "High"
         );
 
-        string savedQuality =
-            PlayerPrefs.GetString(
-                QualityKey,
-                "High"
-            );
-
-        int dropdownIndex =
-            qualityOptions.FindIndex(
-                option =>
-                    option.Equals(
-                        savedQuality,
-                        StringComparison
-                            .OrdinalIgnoreCase
-                    )
-            );
+        int dropdownIndex = qualityOptions.FindIndex(
+            option => option.Equals(
+                savedQuality,
+                StringComparison.OrdinalIgnoreCase
+            )
+        );
 
         if (dropdownIndex < 0)
         {
             dropdownIndex = 0;
         }
 
-        qualityDropdown.SetValueWithoutNotify(
-            dropdownIndex
-        );
-
+        qualityDropdown.SetValueWithoutNotify(dropdownIndex);
         qualityDropdown.RefreshShownValue();
+        qualityDropdown.onValueChanged.AddListener(SetQuality);
 
-        qualityDropdown.onValueChanged.AddListener(
-            SetQuality
-        );
-
-        ApplyQuality(
-            qualityOptions[dropdownIndex],
-            false
-        );
+        ApplyQuality(qualityOptions[dropdownIndex], false);
     }
 
     private void SetQuality(int dropdownIndex)
     {
-        if (dropdownIndex < 0 ||
-            dropdownIndex >=
-            qualityOptions.Count)
+        if (dropdownIndex < 0 || dropdownIndex >= qualityOptions.Count)
         {
             return;
         }
 
-        ApplyQuality(
-            qualityOptions[dropdownIndex],
-            true
-        );
+        ApplyQuality(qualityOptions[dropdownIndex], true);
     }
 
-    private void ApplyQuality(
-        string requestedQuality,
-        bool save)
+    private void ApplyQuality(string requestedQuality, bool save)
     {
-        int qualityIndex =
-            FindQualityIndex(
-                requestedQuality
-            );
+        int qualityIndex = FindQualityIndex(requestedQuality);
 
         if (qualityIndex < 0)
         {
             return;
         }
 
-        QualitySettings.SetQualityLevel(
-            qualityIndex,
-            true
-        );
+        QualitySettings.SetQualityLevel(qualityIndex, true);
 
-        if (save)
+        if (!save)
         {
-            PlayerPrefs.SetString(
-                QualityKey,
-                requestedQuality
-            );
-
-            PlayerPrefs.Save();
+            return;
         }
+
+        PlayerPrefs.SetString(QualityKey, requestedQuality);
+        PlayerPrefs.Save();
     }
 
-    private int FindQualityIndex(
-        string requestedQuality)
+    private int FindQualityIndex(string requestedQuality)
     {
-        string[] availableQualities =
-            QualitySettings.names;
+        string[] availableQualities = QualitySettings.names;
 
-        if (availableQualities == null ||
-            availableQualities.Length == 0)
+        if (availableQualities == null || availableQualities.Length == 0)
         {
             return -1;
         }
 
-        for (int index = 0;
-             index < availableQualities.Length;
-             index++)
+        for (int index = 0; index < availableQualities.Length; index++)
         {
-            if (availableQualities[index]
-                .Equals(
-                    requestedQuality,
-                    StringComparison
-                        .OrdinalIgnoreCase
-                ))
+            if (availableQualities[index].Equals(
+                requestedQuality,
+                StringComparison.OrdinalIgnoreCase
+            ))
             {
                 return index;
             }
         }
 
-        switch (
-            requestedQuality.ToLowerInvariant())
+        switch (requestedQuality.ToLowerInvariant())
         {
             case "low":
                 return 0;
@@ -402,53 +389,8 @@ public class MainMenuController : MonoBehaviour
                 );
 
             case "high":
-                return
-                    availableQualities.Length - 1;
-
             default:
-                return
-                    availableQualities.Length - 1;
-        }
-    }
-
-    private void Update()
-    {
-        if (!isGameStarted)
-        {
-            return;
-        }
-
-        if (!Input.GetKeyDown(KeyCode.Escape))
-        {
-            return;
-        }
-
-        if (isIntroPlaying)
-        {
-            if (allowEscapeToSkipIntro)
-            {
-                StopIntroCinematic();
-                ShowMenu();
-            }
-
-            return;
-        }
-
-        if (optionsPanel != null &&
-            optionsPanel.activeSelf)
-        {
-            CloseOptions();
-            return;
-        }
-
-        if (mainMenuPanel != null &&
-            mainMenuPanel.activeSelf)
-        {
-            ResumeGame();
-        }
-        else
-        {
-            ShowMenu();
+                return availableQualities.Length - 1;
         }
     }
 
@@ -458,11 +400,11 @@ public class MainMenuController : MonoBehaviour
 
         if (introHasStartedThisSession)
         {
+            SetCursorUiVisible(true);
             return;
         }
 
         introHasStartedThisSession = true;
-
         StartIntroCinematic();
     }
 
@@ -470,21 +412,18 @@ public class MainMenuController : MonoBehaviour
     {
         SavePlayerInformation();
 
-        if (mainMenuPanel != null)
-        {
-            mainMenuPanel.SetActive(false);
-        }
-
-        if (optionsPanel != null)
-        {
-            optionsPanel.SetActive(false);
-        }
+        SetPanelActive(mainMenuPanel, false);
+        SetPanelActive(optionsPanel, false);
 
         UnpauseGame();
 
         Cursor.visible = false;
-        Cursor.lockState =
-            CursorLockMode.Locked;
+        Cursor.lockState = CursorLockMode.Locked;
+
+        if (!isIntroPlaying)
+        {
+            SetCursorUiVisible(true);
+        }
 
         isGameStarted = true;
 
@@ -500,48 +439,49 @@ public class MainMenuController : MonoBehaviour
     {
         playerName =
             playerNameInput == null ||
-            string.IsNullOrWhiteSpace(
-                playerNameInput.text
-            )
+            string.IsNullOrWhiteSpace(playerNameInput.text)
                 ? "Player"
                 : playerNameInput.text.Trim();
 
         playerCountry =
             countryInput == null ||
-            string.IsNullOrWhiteSpace(
-                countryInput.text
-            )
+            string.IsNullOrWhiteSpace(countryInput.text)
                 ? "Unknown"
                 : countryInput.text.Trim();
     }
 
     private async void StartIntroCinematic()
     {
+        SetCursorUiVisible(false);
+
+        Cursor.visible = false;
+        Cursor.lockState = CursorLockMode.Locked;
+
         if (introDirector == null)
         {
             Debug.LogWarning(
-                "MainMenuController: " +
-                "Intro Director is not assigned."
+                "MainMenuController: Intro Director is not assigned."
             );
 
+            SetCursorUiVisible(true);
             return;
         }
 
         isIntroPlaying = true;
         introCompletionStarted = false;
+        showMenuAfterIntroStops = false;
 
-        int currentVersion =
-            ++introSequenceVersion;
+        int currentVersion = ++introSequenceVersion;
 
+        PrepareEntranceDoorForIntro();
+        StartIntroFootsteps();
         LockPlayerControl();
 
         try
         {
             if (introCameraStartTrigger != null)
             {
-                await introCameraStartTrigger.Execute(
-                    gameObject
-                );
+                await introCameraStartTrigger.Execute(gameObject);
             }
         }
         catch (Exception exception)
@@ -549,26 +489,23 @@ public class MainMenuController : MonoBehaviour
             Debug.LogException(exception);
         }
 
-        if (!isIntroPlaying ||
-            currentVersion !=
-            introSequenceVersion)
+        if (!isIntroPlaying || currentVersion != introSequenceVersion)
         {
             return;
         }
 
-        introDirector.extrapolationMode =
-            DirectorWrapMode.None;
-
+        introDirector.extrapolationMode = DirectorWrapMode.None;
         introDirector.time = 0d;
         introDirector.Evaluate();
         introDirector.Play();
+
+        StartIntroDoorRoutine(currentVersion);
     }
 
     private void HandleIntroDirectorStopped(
         PlayableDirector stoppedDirector)
     {
-        if (stoppedDirector != introDirector ||
-            !isIntroPlaying)
+        if (stoppedDirector != introDirector || !isIntroPlaying)
         {
             return;
         }
@@ -588,13 +525,15 @@ public class MainMenuController : MonoBehaviour
 
         ++introSequenceVersion;
 
+        StopIntroDoorRoutine();
+        StopIntroFootsteps();
+        CloseEntranceDoorImmediately(true);
+
         try
         {
             if (introCameraEndTrigger != null)
             {
-                await introCameraEndTrigger.Execute(
-                    gameObject
-                );
+                await introCameraEndTrigger.Execute(gameObject);
             }
         }
         catch (Exception exception)
@@ -604,17 +543,36 @@ public class MainMenuController : MonoBehaviour
         finally
         {
             RestorePlayerControl();
+
+            if (showMenuAfterIntroStops)
+            {
+                ShowMenu();
+            }
+            else
+            {
+                SetCursorUiVisible(true);
+
+                Cursor.visible = false;
+                Cursor.lockState = CursorLockMode.Locked;
+            }
+
+            showMenuAfterIntroStops = false;
         }
     }
 
-    private void StopIntroCinematic()
+    private void StopIntroCinematic(bool openMenuAfterStop)
     {
         if (!isIntroPlaying)
         {
             return;
         }
 
+        showMenuAfterIntroStops = openMenuAfterStop;
         ++introSequenceVersion;
+
+        StopIntroDoorRoutine();
+        StopIntroFootsteps();
+        CloseEntranceDoorImmediately(true);
 
         if (introDirector != null)
         {
@@ -624,108 +582,272 @@ public class MainMenuController : MonoBehaviour
         CompleteIntroCinematic();
     }
 
+    private void StartIntroFootsteps()
+    {
+        if (introFootstepAudioSource == null ||
+            introFootstepSound == null)
+        {
+            return;
+        }
+
+        introFootstepAudioSource.Stop();
+        introFootstepAudioSource.clip = introFootstepSound;
+        introFootstepAudioSource.loop = true;
+        introFootstepAudioSource.volume = introFootstepVolume;
+        introFootstepAudioSource.Play();
+    }
+
+    private void StopIntroFootsteps()
+    {
+        if (introFootstepAudioSource == null)
+        {
+            return;
+        }
+
+        introFootstepAudioSource.Stop();
+        introFootstepAudioSource.loop = false;
+    }
+
+    private void PrepareEntranceDoorForIntro()
+    {
+        doorLockedSoundPlayed = false;
+        StopIntroDoorRoutine();
+
+        if (entranceDoor == null)
+        {
+            return;
+        }
+
+        Vector3 euler = entranceDoor.localEulerAngles;
+        euler.y = doorOpenRotationY;
+        entranceDoor.localEulerAngles = euler;
+    }
+
+    private void StartIntroDoorRoutine(int sequenceVersion)
+    {
+        StopIntroDoorRoutine();
+
+        if (entranceDoor == null)
+        {
+            return;
+        }
+
+        introDoorRoutine = StartCoroutine(
+            CloseEntranceDoorNearIntroEnd(sequenceVersion)
+        );
+    }
+
+    private IEnumerator CloseEntranceDoorNearIntroEnd(
+        int sequenceVersion)
+    {
+        float introDuration = GetIntroDurationSeconds();
+
+        float requiredLeadTime = Mathf.Max(
+            doorCloseLeadTime,
+            doorCloseDuration
+        );
+
+        float waitTime = Mathf.Max(
+            0f,
+            introDuration - requiredLeadTime
+        );
+
+        if (waitTime > 0f)
+        {
+            yield return new WaitForSeconds(waitTime);
+        }
+
+        if (!isIntroPlaying ||
+            sequenceVersion != introSequenceVersion)
+        {
+            introDoorRoutine = null;
+            yield break;
+        }
+
+        Quaternion startRotation = entranceDoor.localRotation;
+
+        Vector3 targetEuler = entranceDoor.localEulerAngles;
+        targetEuler.y = doorClosedRotationY;
+
+        Quaternion targetRotation = Quaternion.Euler(targetEuler);
+
+        float duration = Mathf.Max(0.05f, doorCloseDuration);
+        float elapsed = 0f;
+
+        while (elapsed < duration)
+        {
+            if (!isIntroPlaying ||
+                sequenceVersion != introSequenceVersion)
+            {
+                introDoorRoutine = null;
+                yield break;
+            }
+
+            elapsed += Time.deltaTime;
+
+            float progress = Mathf.Clamp01(
+                elapsed / duration
+            );
+
+            float smoothProgress =
+                progress * progress * (3f - 2f * progress);
+
+            entranceDoor.localRotation = Quaternion.Slerp(
+                startRotation,
+                targetRotation,
+                smoothProgress
+            );
+
+            yield return null;
+        }
+
+        entranceDoor.localRotation = targetRotation;
+        PlayDoorLockedSound();
+
+        introDoorRoutine = null;
+    }
+
+    private float GetIntroDurationSeconds()
+    {
+        if (introDirector == null)
+        {
+            return doorCloseLeadTime;
+        }
+
+        double duration = introDirector.duration;
+
+        if (double.IsNaN(duration) ||
+            double.IsInfinity(duration) ||
+            duration <= 0d)
+        {
+            return doorCloseLeadTime;
+        }
+
+        return (float)duration;
+    }
+
+    private void CloseEntranceDoorImmediately(
+        bool playLockedSound)
+    {
+        if (entranceDoor == null)
+        {
+            return;
+        }
+
+        Vector3 euler = entranceDoor.localEulerAngles;
+        euler.y = doorClosedRotationY;
+        entranceDoor.localEulerAngles = euler;
+
+        if (playLockedSound)
+        {
+            PlayDoorLockedSound();
+        }
+    }
+
+    private void PlayDoorLockedSound()
+    {
+        if (doorLockedSoundPlayed)
+        {
+            return;
+        }
+
+        doorLockedSoundPlayed = true;
+
+        if (doorAudioSource == null ||
+            doorLockedSound == null)
+        {
+            return;
+        }
+
+        doorAudioSource.PlayOneShot(
+            doorLockedSound,
+            doorLockedSoundVolume
+        );
+    }
+
+    private void StopIntroDoorRoutine()
+    {
+        if (introDoorRoutine == null)
+        {
+            return;
+        }
+
+        StopCoroutine(introDoorRoutine);
+        introDoorRoutine = null;
+    }
+
     private void LockPlayerControl()
     {
         if (playerCharacter == null)
         {
             Debug.LogWarning(
-                "MainMenuController: " +
-                "Player Character is not assigned."
+                "MainMenuController: Player Character is not assigned."
             );
 
             return;
         }
 
         previousPlayerControllableState =
-            playerCharacter.Player
-                .IsControllable;
+            playerCharacter.Player.IsControllable;
 
-        playerCharacter.Player
-            .IsControllable = false;
-
+        playerCharacter.Player.IsControllable = false;
         playerControlWasChanged = true;
     }
 
     private void RestorePlayerControl()
     {
-        if (playerCharacter == null ||
-            !playerControlWasChanged)
+        if (playerCharacter == null || !playerControlWasChanged)
         {
             return;
         }
 
-        playerCharacter.Player
-            .IsControllable =
-                previousPlayerControllableState;
+        playerCharacter.Player.IsControllable =
+            previousPlayerControllableState;
 
         playerControlWasChanged = false;
     }
 
     private void OpenOptions()
     {
-        if (mainMenuPanel != null)
-        {
-            mainMenuPanel.SetActive(false);
-        }
-
-        if (optionsPanel != null)
-        {
-            optionsPanel.SetActive(true);
-        }
+        SetPanelActive(mainMenuPanel, false);
+        SetPanelActive(optionsPanel, true);
+        SetCursorUiVisible(false);
 
         if (sensitivitySlider != null)
         {
-            sensitivitySlider
-                .SetValueWithoutNotify(
-                    MouseSensitivity
-                );
+            sensitivitySlider.SetValueWithoutNotify(MouseSensitivity);
         }
 
         PauseGame();
 
         Cursor.visible = true;
-        Cursor.lockState =
-            CursorLockMode.None;
+        Cursor.lockState = CursorLockMode.None;
     }
 
     public void CloseOptions()
     {
-        if (optionsPanel != null)
-        {
-            optionsPanel.SetActive(false);
-        }
-
-        if (mainMenuPanel != null)
-        {
-            mainMenuPanel.SetActive(true);
-        }
+        SetPanelActive(optionsPanel, false);
+        SetPanelActive(mainMenuPanel, true);
+        SetCursorUiVisible(false);
 
         PauseGame();
 
         PlayerPrefs.Save();
 
         Cursor.visible = true;
-        Cursor.lockState =
-            CursorLockMode.None;
+        Cursor.lockState = CursorLockMode.None;
     }
 
     private void ShowMenu()
     {
-        if (optionsPanel != null)
-        {
-            optionsPanel.SetActive(false);
-        }
-
-        if (mainMenuPanel != null)
-        {
-            mainMenuPanel.SetActive(true);
-        }
+        SetPanelActive(optionsPanel, false);
+        SetPanelActive(mainMenuPanel, true);
+        SetCursorUiVisible(false);
 
         PauseGame();
 
         Cursor.visible = true;
-        Cursor.lockState =
-            CursorLockMode.None;
+        Cursor.lockState = CursorLockMode.None;
     }
 
     private void PauseGame()
@@ -748,14 +870,29 @@ public class MainMenuController : MonoBehaviour
         }
     }
 
+    private void SetCursorUiVisible(bool visible)
+    {
+        if (cursorUiObject != null)
+        {
+            cursorUiObject.SetActive(visible);
+        }
+    }
+
+    private void SetPanelActive(GameObject panel, bool active)
+    {
+        if (panel != null)
+        {
+            panel.SetActive(active);
+        }
+    }
+
     private void OnExitClicked()
     {
         PlayerPrefs.Save();
         Application.Quit();
 
 #if UNITY_EDITOR
-        UnityEditor.EditorApplication
-            .isPlaying = false;
+        UnityEditor.EditorApplication.isPlaying = false;
 #endif
     }
 
@@ -763,17 +900,19 @@ public class MainMenuController : MonoBehaviour
     {
         if (introDirector != null)
         {
-            introDirector.stopped -=
-                HandleIntroDirectorStopped;
+            introDirector.stopped -= HandleIntroDirectorStopped;
         }
+
+        StopIntroDoorRoutine();
+        StopIntroFootsteps();
 
         if (isIntroPlaying)
         {
             isIntroPlaying = false;
             introCompletionStarted = true;
-
             ++introSequenceVersion;
 
+            CloseEntranceDoorImmediately(false);
             RestorePlayerControl();
         }
     }
@@ -782,48 +921,38 @@ public class MainMenuController : MonoBehaviour
     {
         if (playButton != null)
         {
-            playButton.onClick.RemoveListener(
-                OnPlayClicked
-            );
+            playButton.onClick.RemoveListener(OnPlayClicked);
         }
 
         if (optionsButton != null)
         {
-            optionsButton.onClick.RemoveListener(
-                OpenOptions
-            );
+            optionsButton.onClick.RemoveListener(OpenOptions);
         }
 
         if (exitButton != null)
         {
-            exitButton.onClick.RemoveListener(
-                OnExitClicked
-            );
+            exitButton.onClick.RemoveListener(OnExitClicked);
         }
 
         if (backButton != null)
         {
-            backButton.onClick.RemoveListener(
-                CloseOptions
-            );
+            backButton.onClick.RemoveListener(CloseOptions);
         }
 
         if (sensitivitySlider != null)
         {
-            sensitivitySlider
-                .onValueChanged.RemoveListener(
-                    SetMouseSensitivity
-                );
+            sensitivitySlider.onValueChanged.RemoveListener(
+                SetMouseSensitivity
+            );
         }
 
         if (qualityDropdown != null)
         {
-            qualityDropdown
-                .onValueChanged.RemoveListener(
-                    SetQuality
-                );
+            qualityDropdown.onValueChanged.RemoveListener(SetQuality);
         }
 
+        StopIntroDoorRoutine();
+        StopIntroFootsteps();
         RestorePlayerControl();
 
         AudioListener.pause = false;
