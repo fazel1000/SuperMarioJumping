@@ -1513,6 +1513,57 @@ Transform:
   - {fileID: 947659939}
   m_Father: {fileID: 749121923}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &124874634
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 124874635}
+  - component: {fileID: 124874636}
+  m_Layer: 0
+  m_Name: IntroCinematic
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &124874635
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 124874634}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 15.478749, y: -0.11897564, z: 9.928808}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!320 &124874636
+PlayableDirector:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 124874634}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_PlayableAsset: {fileID: 11400000, guid: 4d2880804f004994881ed2d7299b7f1f, type: 2}
+  m_InitialState: 0
+  m_WrapMode: 2
+  m_DirectorUpdateMode: 1
+  m_InitialTime: 0
+  m_SceneBindings:
+  - key: {fileID: 8586508394216703964, guid: 4d2880804f004994881ed2d7299b7f1f, type: 2}
+    value: {fileID: 2094657288}
+  m_ExposedReferences:
+    m_References: []
 --- !u!1 &125107305
 GameObject:
   m_ObjectHideFlags: 0
@@ -3894,8 +3945,8 @@ Camera:
   m_GameObject: {fileID: 398357588}
   m_Enabled: 1
   serializedVersion: 2
-  m_ClearFlags: 1
-  m_BackGroundColor: {r: 0.19215687, g: 0.3019608, b: 0.4745098, a: 0}
+  m_ClearFlags: 2
+  m_BackGroundColor: {r: 0, g: 0, b: 0, a: 0}
   m_projectionMatrixMode: 1
   m_GateFitMode: 2
   m_FOVAxisMode: 0
@@ -3944,14 +3995,14 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 398357588}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.2809584, z: -0, w: 0.9597199}
-  m_LocalPosition: {x: 2.661, y: 1.506, z: -4.729}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 3.62, y: 1.506, z: -6.89}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 94516601}
   m_Father: {fileID: 1472072517}
-  m_LocalEulerAnglesHint: {x: 0, y: 32.635, z: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &398357592
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4136,7 +4187,7 @@ MonoBehaviour:
   onionObject: {fileID: 2144955404}
   gazeInteraction: {fileID: 398357596}
   buttonAudioSource: {fileID: 1659913856}
-  yesButtonSound: {fileID: 8300000, guid: bf07a010f973fcd438ca7df14163e2ff, type: 3}
+  yesButtonSound: {fileID: 8300000, guid: 0dd1ff203d0d0334b86b594b771174ed, type: 3}
   guideButtonSound: {fileID: 8300000, guid: 2b38092526adbc74d9419f27e1197f38, type: 3}
   guideArrowButtonSound: {fileID: 8300000, guid: 9674c3dcc669a1f418a8a0a942a75fa7, type: 3}
   noAndBackButtonSound: {fileID: 8300000, guid: b576c158784ccd5409d2ef30dc02a748, type: 3}
@@ -5073,6 +5124,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 7818786473050102258, guid: 6fa71175a9161324195297d95809a59e, type: 3}
   m_PrefabInstance: {fileID: 500319857}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &506216792
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 506216793}
+  m_Layer: 0
+  m_Name: Intro Camera Shot Look
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &506216793
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 506216792}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 3.59, y: 1.53, z: -5.32}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1472072517}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &515456367
 GameObject:
   m_ObjectHideFlags: 0
@@ -8563,6 +8645,84 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 843987089}
   m_CullTransparentMesh: 1
+--- !u!1 &846037897
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 846037898}
+  - component: {fileID: 846037899}
+  m_Layer: 0
+  m_Name: IntroCameraStartTrigger
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &846037898
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 846037897}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1929933168}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &846037899
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 846037897}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ecd922218e245e2b85d51f9f08338c2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_Instructions:
+    m_Instructions:
+    - rid: 7450799224493178967
+  m_TriggerEvent:
+    rid: 7450799224493178965
+  references:
+    version: 2
+    RefIds:
+    - rid: 7450799224493178965
+      type: {class: EventOnReceiveSignal, ns: GameCreator.Runtime.VisualScripting, asm: GameCreator.Runtime.Core}
+      data:
+        m_Signal:
+          m_String: UnusedIntroSignal
+    - rid: 7450799224493178967
+      type: {class: InstructionCameraShotChange, ns: GameCreator.Runtime.VisualScripting, asm: GameCreator.Runtime.Core}
+      data:
+        m_Breakpoint: 0
+        m_IsEnabled: 1
+        m_Camera:
+          m_Property:
+            rid: 7450799224493178968
+        m_Shot:
+          m_Property:
+            rid: 7450799224493178969
+        m_Easing: 3
+        m_Duration: 0
+        m_WaitToComplete: 0
+    - rid: 7450799224493178968
+      type: {class: GetGameObjectCameraMain, ns: GameCreator.Runtime.Cameras, asm: GameCreator.Runtime.Core}
+      data: 
+    - rid: 7450799224493178969
+      type: {class: GetGameObjectShot, ns: GameCreator.Runtime.Cameras, asm: GameCreator.Runtime.Core}
+      data:
+        m_Shot: {fileID: 2094657286}
 --- !u!1 &856884912
 GameObject:
   m_ObjectHideFlags: 0
@@ -11992,7 +12152,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5234496405685333563, guid: e211680d54bd8e247a71ba6e9557c6d4, type: 3}
       propertyPath: m_LocalRotation.w
-      value: -0.7079943
+      value: -0.9997659
       objectReference: {fileID: 0}
     - target: {fileID: 5234496405685333563, guid: e211680d54bd8e247a71ba6e9557c6d4, type: 3}
       propertyPath: m_LocalRotation.x
@@ -12000,11 +12160,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5234496405685333563, guid: e211680d54bd8e247a71ba6e9557c6d4, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0.70621824
+      value: -0.021640321
       objectReference: {fileID: 0}
     - target: {fileID: 5234496405685333563, guid: e211680d54bd8e247a71ba6e9557c6d4, type: 3}
       propertyPath: m_LocalRotation.z
-      value: -0
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 5234496405685333563, guid: e211680d54bd8e247a71ba6e9557c6d4, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -12012,7 +12172,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5234496405685333563, guid: e211680d54bd8e247a71ba6e9557c6d4, type: 3}
       propertyPath: m_LocalEulerAnglesHint.y
-      value: 270.14398
+      value: 362.48
       objectReference: {fileID: 0}
     - target: {fileID: 5234496405685333563, guid: e211680d54bd8e247a71ba6e9557c6d4, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
@@ -12936,6 +13096,84 @@ MonoBehaviour:
   verticalScrollbar: {fileID: 1940366920}
   wheelScrollSpeed: 0.238
   dragSpeed: 0.1
+--- !u!1 &1239555834
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1239555835}
+  - component: {fileID: 1239555836}
+  m_Layer: 0
+  m_Name: IntroCameraEndTrigger
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1239555835
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1239555834}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1929933168}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1239555836
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1239555834}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ecd922218e245e2b85d51f9f08338c2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_Instructions:
+    m_Instructions:
+    - rid: 7450799224493178970
+  m_TriggerEvent:
+    rid: 7450799224493178966
+  references:
+    version: 2
+    RefIds:
+    - rid: 7450799224493178966
+      type: {class: EventOnReceiveSignal, ns: GameCreator.Runtime.VisualScripting, asm: GameCreator.Runtime.Core}
+      data:
+        m_Signal:
+          m_String: UnusedIntroSignal
+    - rid: 7450799224493178970
+      type: {class: InstructionCameraShotChange, ns: GameCreator.Runtime.VisualScripting, asm: GameCreator.Runtime.Core}
+      data:
+        m_Breakpoint: 0
+        m_IsEnabled: 1
+        m_Camera:
+          m_Property:
+            rid: 7450799224493178971
+        m_Shot:
+          m_Property:
+            rid: 7450799224493178972
+        m_Easing: 3
+        m_Duration: 0
+        m_WaitToComplete: 0
+    - rid: 7450799224493178971
+      type: {class: GetGameObjectCameraMain, ns: GameCreator.Runtime.Cameras, asm: GameCreator.Runtime.Core}
+      data: 
+    - rid: 7450799224493178972
+      type: {class: GetGameObjectShot, ns: GameCreator.Runtime.Cameras, asm: GameCreator.Runtime.Core}
+      data:
+        m_Shot: {fileID: 2035537154}
 --- !u!1 &1244034784
 GameObject:
   m_ObjectHideFlags: 0
@@ -19523,6 +19761,11 @@ MonoBehaviour:
   sensitivitySlider: {fileID: 295545639}
   qualityDropdown: {fileID: 1072812809}
   backButton: {fileID: 1797552620}
+  introDirector: {fileID: 0}
+  playerCharacter: {fileID: 0}
+  introCameraStartTrigger: {fileID: 0}
+  introCameraEndTrigger: {fileID: 0}
+  allowEscapeToSkipIntro: 1
   pauseAllAudio: 1
   gameSettingsVariables: {fileID: 11400000, guid: 93c4a3ed3c2752a4ea46ddf24f1000e5, type: 2}
   defaultSensitivity: 0.5
@@ -19777,6 +20020,8 @@ Transform:
   m_Children:
   - {fileID: 398357591}
   - {fileID: 2035537155}
+  - {fileID: 2094657287}
+  - {fileID: 506216793}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1473812633
@@ -21285,7 +21530,7 @@ Transform:
   m_GameObject: {fileID: 1565439952}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 3.75, y: 1, z: -6.98}
+  m_LocalPosition: {x: 3.55, y: 1, z: -6.78}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -21338,7 +21583,7 @@ GameObject:
   - component: {fileID: 1574975609}
   - component: {fileID: 1574975608}
   m_Layer: 0
-  m_Name: MainMenuCanvas
+  m_Name: MainMenuPanel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -22609,6 +22854,10 @@ MonoBehaviour:
     type: UnityEngine.GameObject, UnityEngine.CoreModule, Version=0.0.0.0, Culture=neutral,
       PublicKeyToken=null
     target: {fileID: 659235398}
+  - title: Canvas1
+    type: UnityEngine.GameObject, UnityEngine.CoreModule, Version=0.0.0.0, Culture=neutral,
+      PublicKeyToken=null
+    target: {fileID: 1970016802}
   hierarchyBackgrounds: []
 --- !u!4 &1718437814
 Transform:
@@ -24669,6 +24918,39 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1919905255}
   m_CullTransparentMesh: 1
+--- !u!1 &1929933167
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1929933168}
+  m_Layer: 0
+  m_Name: CinematicTriggers
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1929933168
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1929933167}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 3.9092693, y: -0.8518984, z: -6.6872473}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 846037898}
+  - {fileID: 1239555835}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1932323180
 GameObject:
   m_ObjectHideFlags: 0
@@ -25153,6 +25435,11 @@ MonoBehaviour:
   sensitivitySlider: {fileID: 295545639}
   qualityDropdown: {fileID: 1072812809}
   backButton: {fileID: 1797552620}
+  introDirector: {fileID: 124874636}
+  playerCharacter: {fileID: 1565439953}
+  introCameraStartTrigger: {fileID: 846037899}
+  introCameraEndTrigger: {fileID: 1239555836}
+  allowEscapeToSkipIntro: 1
   pauseAllAudio: 1
   gameSettingsVariables: {fileID: 11400000, guid: 93c4a3ed3c2752a4ea46ddf24f1000e5, type: 2}
   defaultSensitivity: 0.15
@@ -26061,7 +26348,7 @@ GameObject:
   - component: {fileID: 2035537155}
   - component: {fileID: 2035537154}
   m_Layer: 0
-  m_Name: Camera Shot - First Person
+  m_Name: 'First Person Camera Shot '
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -26613,6 +26900,124 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2082398530}
   m_CullTransparentMesh: 1
+--- !u!1 &2094657285
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2094657287}
+  - component: {fileID: 2094657286}
+  - component: {fileID: 2094657288}
+  m_Layer: 0
+  m_Name: Intro Camera Shot
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &2094657286
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2094657285}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f55db089f35f4457a8ff1981374b2de6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_IsMainShot: 0
+  m_TimeMode:
+    m_UpdateTime: 0
+  m_Clipping: 0
+  m_ShotType:
+    rid: 7450799224493178961
+  references:
+    version: 2
+    RefIds:
+    - rid: 7450799224493178961
+      type: {class: ShotTypeAnimation, ns: GameCreator.Runtime.Cameras, asm: GameCreator.Runtime.Core}
+      data:
+        m_ShotSystemViewport:
+          m_Projection:
+            m_IsEnabled: 0
+            m_Value: 0
+          m_FieldOfView:
+            m_IsEnabled: 0
+            m_Value: 60
+          m_OrthographicSize:
+            m_IsEnabled: 0
+            m_Value: 5
+          m_ClipPlaneNear:
+            m_IsEnabled: 0
+            m_Value: 0.3
+          m_ClipPlaneFar:
+            m_IsEnabled: 0
+            m_Value: 1000
+        m_ShotSystemLook:
+          m_IsActive: 1
+          m_LookTarget:
+            m_Property:
+              rid: 7450799224493178974
+          m_LookOffset:
+            m_Property:
+              rid: 7450799224493178963
+        m_ShotSystemAnimation:
+          m_Duration: 10
+          m_Easing: 3
+          m_Path:
+            m_PointA: {x: 0, y: 0, z: -2}
+            m_ControlA: {x: 0, y: 0, z: 0.9533367}
+            m_PointB: {x: 0, y: 0, z: 0.52110064}
+            m_ControlB: {x: 0, y: 0, z: -1.0358533}
+    - rid: 7450799224493178963
+      type: {class: GetDirectionVector3Zero, ns: GameCreator.Runtime.Common, asm: GameCreator.Runtime.Core}
+      data: 
+    - rid: 7450799224493178974
+      type: {class: GetGameObjectInstance, ns: GameCreator.Runtime.Common, asm: GameCreator.Runtime.Core}
+      data:
+        m_GameObject: {fileID: 506216792}
+--- !u!4 &2094657287
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2094657285}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -4.7, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1472072517}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!95 &2094657288
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2094657285}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 0}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
 --- !u!1 &2103543619
 GameObject:
   m_ObjectHideFlags: 0
@@ -29520,7 +29925,7 @@ AudioSource:
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 1
-  m_Volume: 0.61
+  m_Volume: 0.211
   m_Pitch: 1
   Loop: 0
   Mute: 0
@@ -29627,7 +30032,7 @@ MonoBehaviour:
   standingHeight: 2
   colliderTransitionDuration: 0.5
   audioSource: {fileID: 919132149596256067}
-  animationSound: {fileID: 0}
+  animationSound: {fileID: 8300000, guid: 98ee4c2eda655c54a8e71ad6d2f5e814, type: 3}
   volume: 0.1
   minimumDelay: 10
   maximumDelay: 20
@@ -48408,3 +48813,5 @@ SceneRoots:
   - {fileID: 1272053220}
   - {fileID: 125107307}
   - {fileID: 750503169}
+  - {fileID: 124874635}
+  - {fileID: 1929933168}

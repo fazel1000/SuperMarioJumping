@@ -2,8 +2,11 @@ using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Playables;
 using UnityEngine.UI;
+using GameCreator.Runtime.Characters;
 using GameCreator.Runtime.Variables;
+using GameCreator.Runtime.VisualScripting;
 
 public class MainMenuController : MonoBehaviour
 {
@@ -24,6 +27,22 @@ public class MainMenuController : MonoBehaviour
     [SerializeField] private TMP_Dropdown qualityDropdown;
     [SerializeField] private Button backButton;
 
+    [Header("Intro Cinematic")]
+    [Tooltip("Playable Director مربوط به IntroCinematic")]
+    [SerializeField] private PlayableDirector introDirector;
+
+    [Tooltip("Character اصلی پلیر در Game Creator 2")]
+    [SerializeField] private Character playerCharacter;
+
+    [Tooltip("تریگری که دوربین را به Intro Camera Shot تغییر می‌دهد")]
+    [SerializeField] private Trigger introCameraStartTrigger;
+
+    [Tooltip("تریگری که دوربین را به Camera Shot اصلی بازی برمی‌گرداند")]
+    [SerializeField] private Trigger introCameraEndTrigger;
+
+    [Tooltip("با Escape سینماتیک متوقف شود")]
+    [SerializeField] private bool allowEscapeToSkipIntro = true;
+
     [Header("Pause Settings")]
     [SerializeField] private bool pauseAllAudio = true;
 
@@ -34,18 +53,37 @@ public class MainMenuController : MonoBehaviour
     [Range(0.03f, 0.50f)]
     [SerializeField] private float defaultSensitivity = 0.15f;
 
-    public static float MouseSensitivity { get; private set; } = 0.15f;
+    public static float MouseSensitivity
+    {
+        get;
+        private set;
+    } = 0.15f;
 
-    public static event Action<float> MouseSensitivityChanged;
+    public static event Action<float>
+        MouseSensitivityChanged;
 
     public static string playerName;
     public static string playerCountry;
 
-    private const string SensitivityKey = "MouseSensitivity";
-    private const string QualityKey = "GraphicsQuality";
-    private const string SensitivityVariableName = "MouseSensitivity";
+    private const string SensitivityKey =
+        "MouseSensitivity";
+
+    private const string QualityKey =
+        "GraphicsQuality";
+
+    private const string SensitivityVariableName =
+        "MouseSensitivity";
 
     private bool isGameStarted;
+
+    private bool introHasStartedThisSession;
+    private bool isIntroPlaying;
+    private bool introCompletionStarted;
+
+    private bool previousPlayerControllableState = true;
+    private bool playerControlWasChanged;
+
+    private int introSequenceVersion;
 
     private readonly List<string> qualityOptions =
         new List<string>
@@ -55,11 +93,28 @@ public class MainMenuController : MonoBehaviour
             "Low"
         };
 
+    private void OnEnable()
+    {
+        if (introDirector != null)
+        {
+            introDirector.stopped +=
+                HandleIntroDirectorStopped;
+        }
+    }
+
     private void Start()
     {
         RegisterButtons();
         SetupOptionsPanel();
         SetupPlayerFields();
+
+        if (introDirector != null)
+        {
+            introDirector.playOnAwake = false;
+
+            introDirector.extrapolationMode =
+                DirectorWrapMode.None;
+        }
 
         if (mainMenuPanel != null)
         {
@@ -81,22 +136,30 @@ public class MainMenuController : MonoBehaviour
     {
         if (playButton != null)
         {
-            playButton.onClick.AddListener(OnPlayClicked);
+            playButton.onClick.AddListener(
+                OnPlayClicked
+            );
         }
 
         if (optionsButton != null)
         {
-            optionsButton.onClick.AddListener(OpenOptions);
+            optionsButton.onClick.AddListener(
+                OpenOptions
+            );
         }
 
         if (exitButton != null)
         {
-            exitButton.onClick.AddListener(OnExitClicked);
+            exitButton.onClick.AddListener(
+                OnExitClicked
+            );
         }
 
         if (backButton != null)
         {
-            backButton.onClick.AddListener(CloseOptions);
+            backButton.onClick.AddListener(
+                CloseOptions
+            );
         }
     }
 
@@ -143,7 +206,9 @@ public class MainMenuController : MonoBehaviour
             0.50f
         );
 
-        ApplySensitivityToGameCreator(MouseSensitivity);
+        ApplySensitivityToGameCreator(
+            MouseSensitivity
+        );
 
         if (sensitivitySlider == null)
         {
@@ -171,7 +236,9 @@ public class MainMenuController : MonoBehaviour
             0.50f
         );
 
-        ApplySensitivityToGameCreator(MouseSensitivity);
+        ApplySensitivityToGameCreator(
+            MouseSensitivity
+        );
 
         PlayerPrefs.SetFloat(
             SensitivityKey,
@@ -185,7 +252,8 @@ public class MainMenuController : MonoBehaviour
         );
     }
 
-    private void ApplySensitivityToGameCreator(float value)
+    private void ApplySensitivityToGameCreator(
+        float value)
     {
         if (gameSettingsVariables == null)
         {
@@ -207,19 +275,23 @@ public class MainMenuController : MonoBehaviour
         }
 
         qualityDropdown.ClearOptions();
-        qualityDropdown.AddOptions(qualityOptions);
-
-        string savedQuality = PlayerPrefs.GetString(
-            QualityKey,
-            "High"
+        qualityDropdown.AddOptions(
+            qualityOptions
         );
+
+        string savedQuality =
+            PlayerPrefs.GetString(
+                QualityKey,
+                "High"
+            );
 
         int dropdownIndex =
             qualityOptions.FindIndex(
                 option =>
                     option.Equals(
                         savedQuality,
-                        StringComparison.OrdinalIgnoreCase
+                        StringComparison
+                            .OrdinalIgnoreCase
                     )
             );
 
@@ -246,10 +318,9 @@ public class MainMenuController : MonoBehaviour
 
     private void SetQuality(int dropdownIndex)
     {
-        if (
-            dropdownIndex < 0 ||
-            dropdownIndex >= qualityOptions.Count
-        )
+        if (dropdownIndex < 0 ||
+            dropdownIndex >=
+            qualityOptions.Count)
         {
             return;
         }
@@ -262,11 +333,12 @@ public class MainMenuController : MonoBehaviour
 
     private void ApplyQuality(
         string requestedQuality,
-        bool save
-    )
+        bool save)
     {
         int qualityIndex =
-            FindQualityIndex(requestedQuality);
+            FindQualityIndex(
+                requestedQuality
+            );
 
         if (qualityIndex < 0)
         {
@@ -289,37 +361,35 @@ public class MainMenuController : MonoBehaviour
         }
     }
 
-    private int FindQualityIndex(string requestedQuality)
+    private int FindQualityIndex(
+        string requestedQuality)
     {
         string[] availableQualities =
             QualitySettings.names;
 
-        if (
-            availableQualities == null ||
-            availableQualities.Length == 0
-        )
+        if (availableQualities == null ||
+            availableQualities.Length == 0)
         {
             return -1;
         }
 
-        for (
-            int index = 0;
-            index < availableQualities.Length;
-            index++
-        )
+        for (int index = 0;
+             index < availableQualities.Length;
+             index++)
         {
-            if (
-                availableQualities[index].Equals(
+            if (availableQualities[index]
+                .Equals(
                     requestedQuality,
-                    StringComparison.OrdinalIgnoreCase
-                )
-            )
+                    StringComparison
+                        .OrdinalIgnoreCase
+                ))
             {
                 return index;
             }
         }
 
-        switch (requestedQuality.ToLowerInvariant())
+        switch (
+            requestedQuality.ToLowerInvariant())
         {
             case "low":
                 return 0;
@@ -332,10 +402,12 @@ public class MainMenuController : MonoBehaviour
                 );
 
             case "high":
-                return availableQualities.Length - 1;
+                return
+                    availableQualities.Length - 1;
 
             default:
-                return availableQualities.Length - 1;
+                return
+                    availableQualities.Length - 1;
         }
     }
 
@@ -351,19 +423,26 @@ public class MainMenuController : MonoBehaviour
             return;
         }
 
-        if (
-            optionsPanel != null &&
-            optionsPanel.activeSelf
-        )
+        if (isIntroPlaying)
+        {
+            if (allowEscapeToSkipIntro)
+            {
+                StopIntroCinematic();
+                ShowMenu();
+            }
+
+            return;
+        }
+
+        if (optionsPanel != null &&
+            optionsPanel.activeSelf)
         {
             CloseOptions();
             return;
         }
 
-        if (
-            mainMenuPanel != null &&
-            mainMenuPanel.activeSelf
-        )
+        if (mainMenuPanel != null &&
+            mainMenuPanel.activeSelf)
         {
             ResumeGame();
         }
@@ -376,21 +455,20 @@ public class MainMenuController : MonoBehaviour
     private void OnPlayClicked()
     {
         ResumeGame();
+
+        if (introHasStartedThisSession)
+        {
+            return;
+        }
+
+        introHasStartedThisSession = true;
+
+        StartIntroCinematic();
     }
 
     private void ResumeGame()
     {
-        playerName =
-            playerNameInput == null ||
-            string.IsNullOrWhiteSpace(playerNameInput.text)
-                ? "Player"
-                : playerNameInput.text.Trim();
-
-        playerCountry =
-            countryInput == null ||
-            string.IsNullOrWhiteSpace(countryInput.text)
-                ? "Unknown"
-                : countryInput.text.Trim();
+        SavePlayerInformation();
 
         if (mainMenuPanel != null)
         {
@@ -405,7 +483,8 @@ public class MainMenuController : MonoBehaviour
         UnpauseGame();
 
         Cursor.visible = false;
-        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.lockState =
+            CursorLockMode.Locked;
 
         isGameStarted = true;
 
@@ -415,6 +494,171 @@ public class MainMenuController : MonoBehaviour
         }
 
         PlayerPrefs.Save();
+    }
+
+    private void SavePlayerInformation()
+    {
+        playerName =
+            playerNameInput == null ||
+            string.IsNullOrWhiteSpace(
+                playerNameInput.text
+            )
+                ? "Player"
+                : playerNameInput.text.Trim();
+
+        playerCountry =
+            countryInput == null ||
+            string.IsNullOrWhiteSpace(
+                countryInput.text
+            )
+                ? "Unknown"
+                : countryInput.text.Trim();
+    }
+
+    private async void StartIntroCinematic()
+    {
+        if (introDirector == null)
+        {
+            Debug.LogWarning(
+                "MainMenuController: " +
+                "Intro Director is not assigned."
+            );
+
+            return;
+        }
+
+        isIntroPlaying = true;
+        introCompletionStarted = false;
+
+        int currentVersion =
+            ++introSequenceVersion;
+
+        LockPlayerControl();
+
+        try
+        {
+            if (introCameraStartTrigger != null)
+            {
+                await introCameraStartTrigger.Execute(
+                    gameObject
+                );
+            }
+        }
+        catch (Exception exception)
+        {
+            Debug.LogException(exception);
+        }
+
+        if (!isIntroPlaying ||
+            currentVersion !=
+            introSequenceVersion)
+        {
+            return;
+        }
+
+        introDirector.extrapolationMode =
+            DirectorWrapMode.None;
+
+        introDirector.time = 0d;
+        introDirector.Evaluate();
+        introDirector.Play();
+    }
+
+    private void HandleIntroDirectorStopped(
+        PlayableDirector stoppedDirector)
+    {
+        if (stoppedDirector != introDirector ||
+            !isIntroPlaying)
+        {
+            return;
+        }
+
+        CompleteIntroCinematic();
+    }
+
+    private async void CompleteIntroCinematic()
+    {
+        if (introCompletionStarted)
+        {
+            return;
+        }
+
+        introCompletionStarted = true;
+        isIntroPlaying = false;
+
+        ++introSequenceVersion;
+
+        try
+        {
+            if (introCameraEndTrigger != null)
+            {
+                await introCameraEndTrigger.Execute(
+                    gameObject
+                );
+            }
+        }
+        catch (Exception exception)
+        {
+            Debug.LogException(exception);
+        }
+        finally
+        {
+            RestorePlayerControl();
+        }
+    }
+
+    private void StopIntroCinematic()
+    {
+        if (!isIntroPlaying)
+        {
+            return;
+        }
+
+        ++introSequenceVersion;
+
+        if (introDirector != null)
+        {
+            introDirector.Stop();
+        }
+
+        CompleteIntroCinematic();
+    }
+
+    private void LockPlayerControl()
+    {
+        if (playerCharacter == null)
+        {
+            Debug.LogWarning(
+                "MainMenuController: " +
+                "Player Character is not assigned."
+            );
+
+            return;
+        }
+
+        previousPlayerControllableState =
+            playerCharacter.Player
+                .IsControllable;
+
+        playerCharacter.Player
+            .IsControllable = false;
+
+        playerControlWasChanged = true;
+    }
+
+    private void RestorePlayerControl()
+    {
+        if (playerCharacter == null ||
+            !playerControlWasChanged)
+        {
+            return;
+        }
+
+        playerCharacter.Player
+            .IsControllable =
+                previousPlayerControllableState;
+
+        playerControlWasChanged = false;
     }
 
     private void OpenOptions()
@@ -431,15 +675,17 @@ public class MainMenuController : MonoBehaviour
 
         if (sensitivitySlider != null)
         {
-            sensitivitySlider.SetValueWithoutNotify(
-                MouseSensitivity
-            );
+            sensitivitySlider
+                .SetValueWithoutNotify(
+                    MouseSensitivity
+                );
         }
 
         PauseGame();
 
         Cursor.visible = true;
-        Cursor.lockState = CursorLockMode.None;
+        Cursor.lockState =
+            CursorLockMode.None;
     }
 
     public void CloseOptions()
@@ -459,7 +705,8 @@ public class MainMenuController : MonoBehaviour
         PlayerPrefs.Save();
 
         Cursor.visible = true;
-        Cursor.lockState = CursorLockMode.None;
+        Cursor.lockState =
+            CursorLockMode.None;
     }
 
     private void ShowMenu()
@@ -477,7 +724,8 @@ public class MainMenuController : MonoBehaviour
         PauseGame();
 
         Cursor.visible = true;
-        Cursor.lockState = CursorLockMode.None;
+        Cursor.lockState =
+            CursorLockMode.None;
     }
 
     private void PauseGame()
@@ -506,45 +754,77 @@ public class MainMenuController : MonoBehaviour
         Application.Quit();
 
 #if UNITY_EDITOR
-        UnityEditor.EditorApplication.isPlaying = false;
+        UnityEditor.EditorApplication
+            .isPlaying = false;
 #endif
+    }
+
+    private void OnDisable()
+    {
+        if (introDirector != null)
+        {
+            introDirector.stopped -=
+                HandleIntroDirectorStopped;
+        }
+
+        if (isIntroPlaying)
+        {
+            isIntroPlaying = false;
+            introCompletionStarted = true;
+
+            ++introSequenceVersion;
+
+            RestorePlayerControl();
+        }
     }
 
     private void OnDestroy()
     {
         if (playButton != null)
         {
-            playButton.onClick.RemoveListener(OnPlayClicked);
+            playButton.onClick.RemoveListener(
+                OnPlayClicked
+            );
         }
 
         if (optionsButton != null)
         {
-            optionsButton.onClick.RemoveListener(OpenOptions);
+            optionsButton.onClick.RemoveListener(
+                OpenOptions
+            );
         }
 
         if (exitButton != null)
         {
-            exitButton.onClick.RemoveListener(OnExitClicked);
+            exitButton.onClick.RemoveListener(
+                OnExitClicked
+            );
         }
 
         if (backButton != null)
         {
-            backButton.onClick.RemoveListener(CloseOptions);
+            backButton.onClick.RemoveListener(
+                CloseOptions
+            );
         }
 
         if (sensitivitySlider != null)
         {
-            sensitivitySlider.onValueChanged.RemoveListener(
-                SetMouseSensitivity
-            );
+            sensitivitySlider
+                .onValueChanged.RemoveListener(
+                    SetMouseSensitivity
+                );
         }
 
         if (qualityDropdown != null)
         {
-            qualityDropdown.onValueChanged.RemoveListener(
-                SetQuality
-            );
+            qualityDropdown
+                .onValueChanged.RemoveListener(
+                    SetQuality
+                );
         }
+
+        RestorePlayerControl();
 
         AudioListener.pause = false;
     }
