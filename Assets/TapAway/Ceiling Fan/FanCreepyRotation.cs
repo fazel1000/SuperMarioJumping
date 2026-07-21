@@ -15,6 +15,13 @@ public class FanCreepyRotation : MonoBehaviour
     public AnimationCurve speedCurve;  // برای تغییرات طبیعی‌تر سرعت
     public float curveTimeScale = 1f;  // سرعت اجرای Curve
 
+    [Header("Fan Sound")]
+    public AudioSource fanAudioSource;
+    public AudioClip fanSound;
+
+    [Range(0f, 1f)]
+    public float fanSoundVolume = 1f;
+
     private float targetSpeed;
     private float currentSpeed;
     private float timeCounter;
@@ -29,6 +36,15 @@ public class FanCreepyRotation : MonoBehaviour
 
         // شروع با یک سرعت تصادفی
         targetSpeed = Random.Range(minSpeed, maxSpeed);
+
+        // پخش صدای مداوم پنکه
+        if (fanAudioSource != null && fanSound != null)
+        {
+            fanAudioSource.clip = fanSound;
+            fanAudioSource.loop = true;
+            fanAudioSource.volume = fanSoundVolume;
+            fanAudioSource.Play();
+        }
     }
 
     void Update()

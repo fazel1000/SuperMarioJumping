@@ -12,6 +12,16 @@ public class ClockWithDateAndWeather_LocalIcons : MonoBehaviour
     public Transform minuteHand;
     public Transform secondHand;
 
+    [Header("Second Hand Tick Sound")]
+    [Tooltip("Audio Source مخصوص صدای تیک ساعت")]
+    public AudioSource tickAudioSource;
+
+    [Tooltip("صدایی که با هر حرکت یک‌ثانیه‌ای عقربه پخش می‌شود")]
+    public AudioClip tickSound;
+
+    [Range(0f, 1f)]
+    public float tickSoundVolume = 1f;
+
     [Header("Date & Weather Display")]
     public TMP_Text dateText;
     public TMP_Text temperatureText;
@@ -33,6 +43,7 @@ public class ClockWithDateAndWeather_LocalIcons : MonoBehaviour
     public int geoCacheDays = 7;
 
     private bool haveFetchedOnce;
+    private int lastDisplayedSecond = -1;
 
     private const string CachedLatitudeKey =
         "Weather_CachedLatitude";
@@ -48,6 +59,9 @@ public class ClockWithDateAndWeather_LocalIcons : MonoBehaviour
 
     private void Start()
     {
+        lastDisplayedSecond =
+            System.DateTime.Now.Second;
+
         if (cityText != null)
         {
             cityText.text = "";
@@ -74,8 +88,9 @@ public class ClockWithDateAndWeather_LocalIcons : MonoBehaviour
         float seconds = now.Second;
         float milliseconds = now.Millisecond;
 
+        // ثانیه‌شمار به‌صورت پله‌ای و هر ثانیه ۶ درجه حرکت می‌کند.
         float secondAngle =
-            (seconds + milliseconds / 1000f) * 6f;
+            seconds * 6f;
 
         float minuteAngle =
             (
@@ -121,11 +136,31 @@ public class ClockWithDateAndWeather_LocalIcons : MonoBehaviour
                 );
         }
 
+        if (now.Second != lastDisplayedSecond)
+        {
+            lastDisplayedSecond = now.Second;
+            PlayTickSound();
+        }
+
         if (dateText != null)
         {
             dateText.text =
                 now.ToString("yyyy/MM/dd");
         }
+    }
+
+    private void PlayTickSound()
+    {
+        if (tickAudioSource == null ||
+            tickSound == null)
+        {
+            return;
+        }
+
+        tickAudioSource.PlayOneShot(
+            tickSound,
+            tickSoundVolume
+        );
     }
 
     private IEnumerator InitialGeoAndWeatherRoutine()

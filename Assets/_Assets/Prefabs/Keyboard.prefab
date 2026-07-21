@@ -3520,7 +3520,7 @@ MonoBehaviour:
   toch: 
   password: {fileID: 4722045166182671924}
   error: {fileID: 8300000, guid: 6c4e736f1c0933141956fc73a17c9950, type: 3}
-  sucsessful: {fileID: 8300000, guid: ba19cb8b02bf28d43afcca160c80868f, type: 3}
+  sucsessful: {fileID: 0}
   doorMoveSound: {fileID: 8300000, guid: 70ee6efe8e3d7df4faad141c719945e9, type: 3}
   audio: {fileID: 3624068524650932390}
   Object: {fileID: 0}
