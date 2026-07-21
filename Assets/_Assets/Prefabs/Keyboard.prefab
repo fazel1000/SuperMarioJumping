@@ -3524,7 +3524,7 @@ MonoBehaviour:
   doorMoveSound: {fileID: 8300000, guid: 70ee6efe8e3d7df4faad141c719945e9, type: 3}
   audio: {fileID: 3624068524650932390}
   Object: {fileID: 0}
-  doorOpenDuration: 4
+  doorOpenDuration: 6
   cube: {fileID: 0}
   textOnCube: {fileID: 0}
 --- !u!1 &7320377262000438564
