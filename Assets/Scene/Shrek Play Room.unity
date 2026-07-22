@@ -6387,7 +6387,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &180692134
 RectTransform:
   m_ObjectHideFlags: 0
@@ -11976,8 +11976,8 @@ MonoBehaviour:
   gazeInteraction: {fileID: 398357596}
   buttonAudioSource: {fileID: 1659913856}
   yesButtonSound: {fileID: 8300000, guid: 0dd1ff203d0d0334b86b594b771174ed, type: 3}
-  guideButtonSound: {fileID: 8300000, guid: 465648b26023dcb409febf33783bb4a9, type: 3}
-  guideArrowButtonSound: {fileID: 8300000, guid: 9674c3dcc669a1f418a8a0a942a75fa7, type: 3}
+  guideButtonSound: {fileID: 8300000, guid: 6eba7c1187628e6448c0f9a676128840, type: 3}
+  guideArrowButtonSound: {fileID: 8300000, guid: 9b501b0ec6b115e4eab7ef177b5406e8, type: 3}
   noAndBackButtonSound: {fileID: 8300000, guid: 1f0e5ee14a981e0488f33e1bd36a30a5, type: 3}
   buttonSoundVolume: 1
 --- !u!114 &398357598
@@ -51731,145 +51731,6 @@ Transform:
   - {fileID: 1393326506}
   m_Father: {fileID: 344411452}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1435888987
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1435888988}
-  - component: {fileID: 1435888989}
-  - component: {fileID: 1435888990}
-  - component: {fileID: 1435888991}
-  m_Layer: 0
-  m_Name: MainMenu
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 0
---- !u!4 &1435888988
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1435888987}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -396.43707, y: 0, z: 7953.02}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1435888989
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1435888987}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 19102, guid: 0000000000000000e000000000000000, type: 0}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  m_PanelSettings: {fileID: 11400000, guid: 86012227f051d684a8be67c7cc4bce08, type: 2}
-  m_ParentUI: {fileID: 0}
-  sourceAsset: {fileID: 9197481963319205126, guid: 90065c51ccfdb6b49a4a1308ad629901, type: 3}
-  m_SortingOrder: 0
-  m_WorldSpaceSizeMode: 1
-  m_WorldSpaceWidth: 1920
-  m_WorldSpaceHeight: 1080
---- !u!114 &1435888990
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1435888987}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 546de5c59066a7343977b0ecd269811c, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  mainMenuPanel: {fileID: 0}
-  playerNameInput: {fileID: 0}
-  countryInput: {fileID: 0}
-  playButton: {fileID: 0}
-  optionsButton: {fileID: 0}
-  exitButton: {fileID: 0}
-  playButtonText: {fileID: 0}
-  optionsPanel: {fileID: 50177157}
-  sensitivitySlider: {fileID: 295545639}
-  qualityDropdown: {fileID: 1072812809}
-  backButton: {fileID: 1797552620}
-  cursorUiObject: {fileID: 0}
-  introDirector: {fileID: 0}
-  playerCharacter: {fileID: 0}
-  introCameraStartTrigger: {fileID: 0}
-  introCameraEndTrigger: {fileID: 0}
-  allowEscapeToSkipIntro: 1
-  introFootstepAudioSource: {fileID: 0}
-  introFootstepSound: {fileID: 0}
-  introFootstepVolume: 1
-  entranceDoor: {fileID: 0}
-  doorOpenRotationY: -180
-  doorClosedRotationY: -90
-  doorCloseDuration: 1.25
-  doorCloseLeadTime: 1.5
-  doorAudioSource: {fileID: 0}
-  doorLockedSound: {fileID: 0}
-  doorLockedSoundVolume: 1
-  doorInteractionRayOrigin: {fileID: 0}
-  entranceDoorHandle: {fileID: 0}
-  exitDoorHandle: {fileID: 0}
-  lockedDoorInteractionDistance: 2
-  lockedDoorInteractionAudioSource: {fileID: 0}
-  lockedDoorInteractionSound: {fileID: 0}
-  lockedDoorInteractionVolume: 1
-  pauseAllAudio: 1
-  gameSettingsVariables: {fileID: 11400000, guid: 93c4a3ed3c2752a4ea46ddf24f1000e5, type: 2}
-  defaultSensitivity: 0.5
---- !u!114 &1435888991
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1435888987}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b808b5149a6465645937d7d9b8b2a0f4, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  uiDocument: {fileID: 1435888989}
-  buttonWidthPercent: 0.568
-  buttonHeightPercent: 0.131
-  buttonSpacingPercent: 0.015
-  textFieldWidthPercent: 0.663
-  textFieldHeightPercent: 0.107
-  textFieldSpacingPercent: 0.012
-  buttonBaseColor: {r: 0.47644463, g: 0.91823894, b: 0.9076946, a: 0.025}
-  buttonHoverColor: {r: 1, g: 1, b: 1, a: 0.07}
-  buttonClickColor: {r: 1, g: 1, b: 1, a: 0.05}
-  buttonBaseOpacity: 0.966
-  buttonHoverOpacity: 0.545
-  buttonClickOpacity: 0.699
-  textFieldBackgroundColor: {r: 0.7990981, g: 0.9471798, b: 0.9811321, a: 1}
-  textFieldBackgroundOpacity: 1
-  textFieldLabelBackgroundColor: {r: 0, g: 0, b: 0, a: 1}
-  textFieldLabelBackgroundOpacity: 0
-  buttonTextColor: {r: 0.23270428, g: 0.14269601, b: 0.14269601, a: 1}
-  textFieldTextColor: {r: 0.041394632, g: 0.04170125, b: 0.044025064, a: 1}
-  textFieldLabelColor: {r: 0.23899364, g: 0.07139745, b: 0.07139745, a: 1}
-  buttonTextOpacity: 1
-  textFieldTextOpacity: 1
-  textFieldLabelOpacity: 1
-  fadeDuration: 0.3
 --- !u!1 &1439952660
 GameObject:
   m_ObjectHideFlags: 0
@@ -54171,7 +54032,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1517563874}
   m_Layer: 0
-  m_Name: GameObject
+  m_Name: Tapaway
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -64276,7 +64137,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ac873bccbde18f6409626b4d9047d860, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.942
+      value: 1.0801835
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ac873bccbde18f6409626b4d9047d860, type: 3}
       propertyPath: m_LocalPosition.z
@@ -70222,7 +70083,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 0, y: 0.21002197}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &2009556412
@@ -97089,7 +96950,6 @@ SceneRoots:
   - {fileID: 310063694}
   - {fileID: 1620868567}
   - {fileID: 1565439954}
-  - {fileID: 1435888988}
   - {fileID: 780173301}
   - {fileID: 537927479}
   - {fileID: 1395760984}
