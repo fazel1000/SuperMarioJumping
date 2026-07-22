@@ -6,8 +6,7 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/TapAway/241102 - Test Tap Away Game/241102 - Test Tap Away Game
-      2.unity
+    path: Assets/Scene/Shrek Play Room.unity
     guid: 4a796f665273db0479abf1e44fde3829
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
