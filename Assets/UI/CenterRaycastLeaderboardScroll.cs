@@ -1,35 +1,89 @@
-using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
+
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
 
 public class CenterRaycastLeaderboardScroll : MonoBehaviour
 {
     [Header("References")]
-    [SerializeField] private GraphicRaycaster graphicRaycaster;
+    [Tooltip("دوربین واقعی پلیر؛ Main Camera را قرار بده، نه Camera Shot")]
+    [SerializeField] private Camera playerCamera;
+
+    [Tooltip("Scroll Rect لیدربورد")]
     [SerializeField] private ScrollRect leaderboardScrollRect;
-    [SerializeField] private Scrollbar verticalScrollbar;
 
-    [Header("Scroll Settings")]
-    [Range(0.01f, 0.5f)]
-    [SerializeField] private float wheelScrollSpeed = 0.12f;
+    [Tooltip("Box Collider روی LeaderboardPanel")]
+    [SerializeField] private Collider leaderboardHitbox;
 
-    [Range(0.001f, 0.1f)]
-    [SerializeField] private float dragSpeed = 0.02f;
+    [Header("Raycast")]
+    [Min(0.1f)]
+    [SerializeField] private float maxRayDistance = 8f;
 
-    public static bool IsDraggingScrollbar { get; private set; }
+    [Header("Mouse Wheel")]
+    [Min(0.001f)]
+    [SerializeField] private float scrollSpeed = 0.12f;
 
-    private readonly List<RaycastResult> raycastResults =
-        new List<RaycastResult>();
+    [Header("Left Mouse Drag")]
+    [Tooltip("وقتی مرکز دوربین روی لیدربورد است، با نگه‌داشتن کلیک چپ و حرکت عمودی ماوس اسکرول می‌کند")]
+    [SerializeField] private bool enableCenterDrag = true;
+
+    [Min(0.01f)]
+    [SerializeField] private float dragSensitivity = 1f;
+
+    [Header("Auto Fit Box Collider")]
+    [Tooltip("اندازه Box Collider را خودکار با RectTransform پنل برابر می‌کند")]
+    [SerializeField] private bool autoFitBoxCollider = true;
+
+    [Min(0.01f)]
+    [SerializeField] private float hitboxDepth = 20f;
 
     private bool isDragging;
 
     private void Awake()
     {
-        if (graphicRaycaster == null)
+        ResolveReferences();
+        ConfigureScrollRect();
+        FitHitboxToPanel();
+    }
+
+    private void Start()
+    {
+        ResolveReferences();
+        ConfigureScrollRect();
+        FitHitboxToPanel();
+    }
+
+    private void OnRectTransformDimensionsChange()
+    {
+        if (Application.isPlaying)
         {
-            graphicRaycaster =
-                GetComponent<GraphicRaycaster>();
+            FitHitboxToPanel();
+        }
+    }
+
+    private void Update()
+    {
+        if (playerCamera == null ||
+            leaderboardScrollRect == null ||
+            leaderboardHitbox == null)
+        {
+            return;
+        }
+
+        bool isLookingAtBoard =
+            IsLookingAtLeaderboard();
+
+        HandleMouseWheel(isLookingAtBoard);
+        HandleLeftMouseDrag(isLookingAtBoard);
+    }
+
+    private void ResolveReferences()
+    {
+        if (playerCamera == null)
+        {
+            playerCamera = Camera.main;
         }
 
         if (leaderboardScrollRect == null)
@@ -38,176 +92,268 @@ public class CenterRaycastLeaderboardScroll : MonoBehaviour
                 GetComponentInChildren<ScrollRect>(true);
         }
 
-        if (
-            verticalScrollbar == null &&
-            leaderboardScrollRect != null
-        )
+        if (leaderboardHitbox == null)
         {
-            verticalScrollbar =
-                leaderboardScrollRect.verticalScrollbar;
+            leaderboardHitbox =
+                GetComponent<Collider>();
         }
     }
 
-    private void Update()
+    private void ConfigureScrollRect()
     {
-        if (
-            graphicRaycaster == null ||
-            leaderboardScrollRect == null ||
-            EventSystem.current == null
-        )
+        if (leaderboardScrollRect == null)
         {
             return;
         }
 
-        HandleMouseWheel();
-        HandleScrollbarDrag();
+        leaderboardScrollRect.horizontal = false;
+        leaderboardScrollRect.vertical = true;
     }
 
-    private void HandleMouseWheel()
+    private void HandleMouseWheel(
+        bool isLookingAtBoard)
     {
-        float mouseWheel = Input.mouseScrollDelta.y;
-
-        if (Mathf.Approximately(mouseWheel, 0f))
+        if (!isLookingAtBoard)
         {
             return;
         }
 
-        if (!IsCenterOverLeaderboard())
+        float wheelDelta =
+            ReadMouseWheelDelta();
+
+        if (Mathf.Approximately(
+                wheelDelta,
+                0f))
         {
             return;
         }
 
-        leaderboardScrollRect.verticalNormalizedPosition =
+        float newPosition =
+            leaderboardScrollRect
+                .verticalNormalizedPosition +
+            wheelDelta *
+            scrollSpeed;
+
+        leaderboardScrollRect
+            .verticalNormalizedPosition =
+            Mathf.Clamp01(newPosition);
+    }
+
+    private void HandleLeftMouseDrag(
+        bool isLookingAtBoard)
+    {
+        if (!enableCenterDrag)
+        {
+            return;
+        }
+
+        if (WasLeftMousePressedThisFrame() &&
+            isLookingAtBoard)
+        {
+            isDragging = true;
+        }
+
+        if (WasLeftMouseReleasedThisFrame())
+        {
+            isDragging = false;
+        }
+
+        if (!isDragging ||
+            !IsLeftMousePressed())
+        {
+            return;
+        }
+
+        float pointerDeltaY =
+            ReadPointerDeltaY();
+
+        if (Mathf.Approximately(
+                pointerDeltaY,
+                0f))
+        {
+            return;
+        }
+
+        RectTransform content =
+            leaderboardScrollRect.content;
+
+        RectTransform viewport =
+            leaderboardScrollRect.viewport;
+
+        if (content == null ||
+            viewport == null)
+        {
+            return;
+        }
+
+        float scrollableHeight =
+            Mathf.Max(
+                1f,
+                content.rect.height -
+                viewport.rect.height
+            );
+
+        float normalizedDelta =
+            pointerDeltaY *
+            dragSensitivity /
+            scrollableHeight;
+
+        leaderboardScrollRect
+            .verticalNormalizedPosition =
             Mathf.Clamp01(
                 leaderboardScrollRect
                     .verticalNormalizedPosition +
-                mouseWheel * wheelScrollSpeed
+                normalizedDelta
             );
     }
 
-    private void HandleScrollbarDrag()
+    private bool IsLookingAtLeaderboard()
     {
-        if (verticalScrollbar == null)
+        Ray centerRay =
+            playerCamera.ViewportPointToRay(
+                new Vector3(
+                    0.5f,
+                    0.5f,
+                    0f
+                )
+            );
+
+        return leaderboardHitbox.Raycast(
+            centerRay,
+            out _,
+            maxRayDistance
+        );
+    }
+
+    private void FitHitboxToPanel()
+    {
+        if (!autoFitBoxCollider ||
+            leaderboardHitbox == null)
         {
             return;
         }
 
-        if (Input.GetMouseButtonDown(0))
-        {
-            isDragging =
-                IsCenterOverVerticalScrollbar();
+        BoxCollider boxCollider =
+            leaderboardHitbox as BoxCollider;
 
-            IsDraggingScrollbar = isDragging;
+        RectTransform panelRect =
+            leaderboardHitbox.GetComponent<
+                RectTransform
+            >();
+
+        if (boxCollider == null ||
+            panelRect == null)
+        {
+            return;
         }
 
-        if (
-            isDragging &&
-            Input.GetMouseButton(0)
-        )
-        {
-            float mouseMovementY =
-                Input.GetAxisRaw("Mouse Y");
+        Rect rect = panelRect.rect;
 
-            float direction = 1f;
-
-            if (
-                verticalScrollbar.direction ==
-                Scrollbar.Direction.TopToBottom
-            )
-            {
-                direction = -1f;
-            }
-
-            verticalScrollbar.value =
-                Mathf.Clamp01(
-                    verticalScrollbar.value +
-                    mouseMovementY *
-                    dragSpeed *
-                    direction
-                );
-        }
-
-        if (Input.GetMouseButtonUp(0))
-        {
-            StopDragging();
-        }
-    }
-
-    private bool IsCenterOverLeaderboard()
-    {
-        RaycastFromScreenCenter();
-
-        foreach (RaycastResult result in raycastResults)
-        {
-            Transform hitTransform =
-                result.gameObject.transform;
-
-            if (
-                hitTransform ==
-                leaderboardScrollRect.transform ||
-                hitTransform.IsChildOf(
-                    leaderboardScrollRect.transform
-                )
-            )
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private bool IsCenterOverVerticalScrollbar()
-    {
-        RaycastFromScreenCenter();
-
-        foreach (RaycastResult result in raycastResults)
-        {
-            Transform hitTransform =
-                result.gameObject.transform;
-
-            if (
-                hitTransform ==
-                verticalScrollbar.transform ||
-                hitTransform.IsChildOf(
-                    verticalScrollbar.transform
-                )
-            )
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private void RaycastFromScreenCenter()
-    {
-        PointerEventData pointerData =
-            new PointerEventData(EventSystem.current);
-
-        pointerData.position =
-            new Vector2(
-                Screen.width * 0.5f,
-                Screen.height * 0.5f
+        boxCollider.center =
+            new Vector3(
+                rect.center.x,
+                rect.center.y,
+                0f
             );
 
-        raycastResults.Clear();
-
-        graphicRaycaster.Raycast(
-            pointerData,
-            raycastResults
-        );
+        boxCollider.size =
+            new Vector3(
+                Mathf.Max(1f, rect.width),
+                Mathf.Max(1f, rect.height),
+                hitboxDepth
+            );
     }
 
-    private void StopDragging()
+    private float ReadMouseWheelDelta()
     {
-        isDragging = false;
-        IsDraggingScrollbar = false;
+#if ENABLE_INPUT_SYSTEM
+        if (Mouse.current != null)
+        {
+            float rawDelta =
+                Mouse.current.scroll
+                    .ReadValue().y;
+
+            if (Mathf.Abs(rawDelta) > 1f)
+            {
+                rawDelta /= 120f;
+            }
+
+            return rawDelta;
+        }
+#endif
+
+#if ENABLE_LEGACY_INPUT_MANAGER
+        return Input.mouseScrollDelta.y;
+#else
+        return 0f;
+#endif
     }
 
-    private void OnDisable()
+    private bool WasLeftMousePressedThisFrame()
     {
-        StopDragging();
+#if ENABLE_INPUT_SYSTEM
+        if (Mouse.current != null)
+        {
+            return Mouse.current.leftButton
+                .wasPressedThisFrame;
+        }
+#endif
+
+#if ENABLE_LEGACY_INPUT_MANAGER
+        return Input.GetMouseButtonDown(0);
+#else
+        return false;
+#endif
+    }
+
+    private bool WasLeftMouseReleasedThisFrame()
+    {
+#if ENABLE_INPUT_SYSTEM
+        if (Mouse.current != null)
+        {
+            return Mouse.current.leftButton
+                .wasReleasedThisFrame;
+        }
+#endif
+
+#if ENABLE_LEGACY_INPUT_MANAGER
+        return Input.GetMouseButtonUp(0);
+#else
+        return false;
+#endif
+    }
+
+    private bool IsLeftMousePressed()
+    {
+#if ENABLE_INPUT_SYSTEM
+        if (Mouse.current != null)
+        {
+            return Mouse.current.leftButton
+                .isPressed;
+        }
+#endif
+
+#if ENABLE_LEGACY_INPUT_MANAGER
+        return Input.GetMouseButton(0);
+#else
+        return false;
+#endif
+    }
+
+    private float ReadPointerDeltaY()
+    {
+#if ENABLE_INPUT_SYSTEM
+        if (Mouse.current != null)
+        {
+            return Mouse.current.delta
+                .ReadValue().y;
+        }
+#endif
+
+#if ENABLE_LEGACY_INPUT_MANAGER
+        return Input.GetAxisRaw("Mouse Y");
+#else
+        return 0f;
+#endif
     }
 }
