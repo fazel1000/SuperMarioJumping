@@ -26,7 +26,7 @@ TagManager:
   - Default
   - TransparentFX
   - Ignore Raycast
-  - Interactable
+  - 
   - Water
   - UI
   - Pickup
@@ -38,7 +38,7 @@ TagManager:
   - TapAwayUI
   - ShrekInteractable
   - LockedDoor
-  - 
+  - Sign
   - 
   - 
   - 
@@ -67,4 +67,4 @@ TagManager:
   - Light Layer 4
   - Light Layer 5
   - Light Layer 6
-  - Light Layer 7
+  - "Only\u064DEnterCorridor"
