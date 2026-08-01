@@ -10,7 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 786637376050718662}
   - component: {fileID: 805927587099246357}
-  m_Layer: 3
+  m_Layer: 16
   m_Name: Audio Source
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -139,7 +139,7 @@ GameObject:
   m_Component:
   - component: {fileID: 531676619130758622}
   - component: {fileID: 1187968876833917243}
-  m_Layer: 3
+  m_Layer: 16
   m_Name: On Can't Move
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -226,7 +226,7 @@ GameObject:
   m_Component:
   - component: {fileID: 4089884275276991103}
   - component: {fileID: 5212512602621630849}
-  m_Layer: 3
+  m_Layer: 16
   m_Name: On Enter
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -397,7 +397,7 @@ GameObject:
   - component: {fileID: 317315877163149847}
   - component: {fileID: 6462224989499708347}
   - component: {fileID: 2815231582231050521}
-  m_Layer: 3
+  m_Layer: 16
   m_Name: Fbx - TapAway
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -536,7 +536,7 @@ GameObject:
   m_Component:
   - component: {fileID: 306926688961617412}
   - component: {fileID: 5004241903028472669}
-  m_Layer: 3
+  m_Layer: 16
   m_Name: On Can Move
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -671,7 +671,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1466229741344511125}
   - component: {fileID: 2386916801182337208}
-  m_Layer: 3
+  m_Layer: 16
   m_Name: On Exit
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -757,7 +757,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2123730987541516411}
-  m_Layer: 3
+  m_Layer: 16
   m_Name: '- Events'
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -794,7 +794,7 @@ GameObject:
   m_Component:
   - component: {fileID: 6407684745742972407}
   - component: {fileID: 3024470539518896821}
-  m_Layer: 3
+  m_Layer: 16
   m_Name: On Interact
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -873,7 +873,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1607323444065217989}
-  m_Layer: 3
+  m_Layer: 16
   m_Name: '- Logic'
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -907,7 +907,7 @@ GameObject:
   - component: {fileID: 4573335955482197232}
   - component: {fileID: 5708924336700832150}
   - component: {fileID: 2121572500494866730}
-  m_Layer: 3
+  m_Layer: 16
   m_Name: TapAway
   m_TagString: Untagged
   m_Icon: {fileID: 0}
