@@ -612,7 +612,7 @@ MonoBehaviour:
     - rid: 4594694321227169887
       type: {class: GetAudioClip, ns: GameCreator.Runtime.Common, asm: GameCreator.Runtime.Core}
       data:
-        m_Value: {fileID: 8300000, guid: 1f4f2d0b5ff4d9c42a220c59b24c9e05, type: 3}
+        m_Value: {fileID: 8300000, guid: b391e6884fc6fcc48934638032202110, type: 3}
     - rid: 4594694321227169888
       type: {class: GetGameObjectNone, ns: GameCreator.Runtime.Common, asm: GameCreator.Runtime.Core}
       data: 
