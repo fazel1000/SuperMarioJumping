@@ -9,6 +9,7 @@ using GameCreator.Runtime.Characters;
 using GameCreator.Runtime.Variables;
 using GameCreator.Runtime.VisualScripting;
 
+// VERSION: Separate sounds for Play, Settings, Exit and Back
 public class MainMenuController : MonoBehaviour
 {
     [Header("Canvas Main Menu")]
@@ -27,12 +28,21 @@ public class MainMenuController : MonoBehaviour
     [SerializeField] private TMP_Dropdown qualityDropdown;
     [SerializeField] private Button backButton;
 
-    [Header("Menu UI Feedback")]
+    [Header("BUTTON SOUNDS - PLAY / SETTINGS / EXIT / BACK")]
     [Tooltip("Audio Source مخصوص صداهای رابط کاربری؛ در صورت خالی‌بودن خودکار ساخته می‌شود")]
     [SerializeField] private AudioSource uiAudioSource;
 
-    [Tooltip("صدای کلیک دکمه‌های Play، Settings، Exit و Back")]
-    [SerializeField] private AudioClip buttonClickSound;
+    [Tooltip("صدای مخصوص دکمه Play")]
+    [SerializeField] private AudioClip playButtonSound;
+
+    [Tooltip("صدای مخصوص دکمه Settings")]
+    [SerializeField] private AudioClip settingsButtonSound;
+
+    [Tooltip("صدای مخصوص دکمه Exit")]
+    [SerializeField] private AudioClip exitButtonSound;
+
+    [Tooltip("صدای مخصوص دکمه Back")]
+    [SerializeField] private AudioClip backButtonSound;
 
     [Range(0f, 1f)]
     [SerializeField] private float buttonClickVolume = 1f;
@@ -316,26 +326,43 @@ public class MainMenuController : MonoBehaviour
 
     private void OnPlayButtonPressed()
     {
-        StartButtonFeedback(playButton, OnPlayClicked);
+        StartButtonFeedback(
+            playButton,
+            playButtonSound,
+            OnPlayClicked
+        );
     }
 
     private void OnOptionsButtonPressed()
     {
-        StartButtonFeedback(optionsButton, OpenOptions);
+        StartButtonFeedback(
+            optionsButton,
+            settingsButtonSound,
+            OpenOptions
+        );
     }
 
     private void OnExitButtonPressed()
     {
-        StartButtonFeedback(exitButton, OnExitClicked);
+        StartButtonFeedback(
+            exitButton,
+            exitButtonSound,
+            OnExitClicked
+        );
     }
 
     private void OnBackButtonPressed()
     {
-        StartButtonFeedback(backButton, CloseOptions);
+        StartButtonFeedback(
+            backButton,
+            backButtonSound,
+            CloseOptions
+        );
     }
 
     private void StartButtonFeedback(
         Button button,
+        AudioClip clickSound,
         Action actionAfterAnimation)
     {
         if (isUiButtonAnimating)
@@ -350,16 +377,21 @@ public class MainMenuController : MonoBehaviour
         }
 
         StartCoroutine(
-            AnimateButtonClick(button, actionAfterAnimation)
+            AnimateButtonClick(
+                button,
+                clickSound,
+                actionAfterAnimation
+            )
         );
     }
 
     private IEnumerator AnimateButtonClick(
         Button button,
+        AudioClip clickSound,
         Action actionAfterAnimation)
     {
         isUiButtonAnimating = true;
-        PlayButtonClickSound();
+        PlayButtonClickSound(clickSound);
 
         CacheButtonScale(button);
 
@@ -427,15 +459,15 @@ public class MainMenuController : MonoBehaviour
         }
     }
 
-    private void PlayButtonClickSound()
+    private void PlayButtonClickSound(AudioClip clickSound)
     {
-        if (uiAudioSource == null || buttonClickSound == null)
+        if (uiAudioSource == null || clickSound == null)
         {
             return;
         }
 
         uiAudioSource.PlayOneShot(
-            buttonClickSound,
+            clickSound,
             buttonClickVolume
         );
     }

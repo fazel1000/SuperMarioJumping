@@ -14594,7 +14594,7 @@ AudioSource:
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 0
-  m_Volume: 1
+  m_Volume: 0.531
   m_Pitch: 1
   Loop: 0
   Mute: 0
@@ -16872,7 +16872,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 505, y: -132.16}
-  m_SizeDelta: {x: 396.78, y: 83.6}
+  m_SizeDelta: {x: 470, y: 120}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &474953757
 MonoBehaviour:
@@ -69777,11 +69777,14 @@ MonoBehaviour:
   qualityDropdown: {fileID: 1072812809}
   backButton: {fileID: 1797552620}
   uiAudioSource: {fileID: 358156089}
-  buttonClickSound: {fileID: 8300000, guid: b391e6884fc6fcc48934638032202110, type: 3}
+  playButtonSound: {fileID: 8300000, guid: fc9bbd0e3d942254ab9d9263c91b4129, type: 3}
+  settingsButtonSound: {fileID: 8300000, guid: 1cbf49088fd8ef04f862a56a228ee390, type: 3}
+  exitButtonSound: {fileID: 8300000, guid: 314a3b009fd1c3c4f8d5913bd65e2990, type: 3}
+  backButtonSound: {fileID: 8300000, guid: 0e68bb9ffc9fa104fa6bf152c1c0053e, type: 3}
   buttonClickVolume: 1
-  typingSound: {fileID: 8300000, guid: aadbad2a6a6b73b479302ab013f6aad5, type: 3}
-  typingSoundVolume: 0.65
-  buttonPressedScale: 0.9
+  typingSound: {fileID: 8300000, guid: 0b814cf2ee44ea249a892093fbbda6e3, type: 3}
+  typingSoundVolume: 1
+  buttonPressedScale: 0.966
   buttonShrinkDuration: 0.07
   buttonRestoreDuration: 0.09
   cursorUiObject: {fileID: 1646177302}
@@ -74027,8 +74030,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 505, y: 54.47}
-  m_SizeDelta: {x: 396.78, y: 83.6}
+  m_AnchoredPosition: {x: 505, y: 78.8}
+  m_SizeDelta: {x: 470, y: 120}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &2124526554
 MonoBehaviour:
