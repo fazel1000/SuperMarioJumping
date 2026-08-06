@@ -23,8 +23,37 @@ public class MainMenuController : MonoBehaviour
     [Header("Canvas Options Menu")]
     [SerializeField] private GameObject optionsPanel;
     [SerializeField] private Slider sensitivitySlider;
+    [SerializeField] private Slider volumeSlider;
     [SerializeField] private TMP_Dropdown qualityDropdown;
     [SerializeField] private Button backButton;
+
+    [Header("Menu UI Feedback")]
+    [Tooltip("Audio Source مخصوص صداهای رابط کاربری؛ در صورت خالی‌بودن خودکار ساخته می‌شود")]
+    [SerializeField] private AudioSource uiAudioSource;
+
+    [Tooltip("صدای کلیک دکمه‌های Play، Settings، Exit و Back")]
+    [SerializeField] private AudioClip buttonClickSound;
+
+    [Range(0f, 1f)]
+    [SerializeField] private float buttonClickVolume = 1f;
+
+    [Tooltip("صدای کوتاه تایپ برای Player Name و Country")]
+    [SerializeField] private AudioClip typingSound;
+
+    [Range(0f, 1f)]
+    [SerializeField] private float typingSoundVolume = 0.65f;
+
+    [Range(0.75f, 1f)]
+    [Tooltip("اندازه دکمه هنگام فشرده‌شدن")]
+    [SerializeField] private float buttonPressedScale = 0.90f;
+
+    [Min(0.01f)]
+    [Tooltip("مدت کوچک‌شدن نرم دکمه")]
+    [SerializeField] private float buttonShrinkDuration = 0.07f;
+
+    [Min(0.01f)]
+    [Tooltip("مدت بازگشت نرم دکمه به اندازه اصلی")]
+    [SerializeField] private float buttonRestoreDuration = 0.09f;
 
     [Header("UI Cursor")]
     [Tooltip("آبجکت UI Image با نام Cursor را اینجا قرار بده")]
@@ -120,10 +149,18 @@ public class MainMenuController : MonoBehaviour
     public static float MouseSensitivity { get; private set; } = 0.15f;
     public static event Action<float> MouseSensitivityChanged;
 
+    [Header("Master Volume")]
+    [Range(0f, 1f)]
+    [SerializeField] private float defaultVolume = 1f;
+
+    public static float MasterVolume { get; private set; } = 1f;
+    public static event Action<float> MasterVolumeChanged;
+
     public static string playerName;
     public static string playerCountry;
 
     private const string SensitivityKey = "MouseSensitivity";
+    private const string VolumeKey = "MasterVolume";
     private const string QualityKey = "GraphicsQuality";
     private const string SensitivityVariableName = "MouseSensitivity";
 
@@ -148,6 +185,13 @@ public class MainMenuController : MonoBehaviour
 
     private int introSequenceVersion;
 
+    private readonly Dictionary<Button, Vector3> buttonOriginalScales =
+        new Dictionary<Button, Vector3>();
+
+    private bool isUiButtonAnimating;
+    private string previousPlayerNameText = string.Empty;
+    private string previousCountryText = string.Empty;
+
     private void OnEnable()
     {
         if (introDirector != null)
@@ -158,6 +202,7 @@ public class MainMenuController : MonoBehaviour
 
     private void Start()
     {
+        SetupUiFeedback();
         RegisterButtons();
         SetupOptionsPanel();
         SetupPlayerFields();
@@ -217,35 +262,209 @@ public class MainMenuController : MonoBehaviour
     {
         if (playButton != null)
         {
-            playButton.onClick.AddListener(OnPlayClicked);
+            playButton.onClick.AddListener(OnPlayButtonPressed);
         }
 
         if (optionsButton != null)
         {
-            optionsButton.onClick.AddListener(OpenOptions);
+            optionsButton.onClick.AddListener(OnOptionsButtonPressed);
         }
 
         if (exitButton != null)
         {
-            exitButton.onClick.AddListener(OnExitClicked);
+            exitButton.onClick.AddListener(OnExitButtonPressed);
         }
 
         if (backButton != null)
         {
-            backButton.onClick.AddListener(CloseOptions);
+            backButton.onClick.AddListener(OnBackButtonPressed);
         }
+    }
+
+    private void SetupUiFeedback()
+    {
+        if (uiAudioSource == null)
+        {
+            GameObject audioObject = new GameObject("UI Audio Source");
+            audioObject.transform.SetParent(transform, false);
+            uiAudioSource = audioObject.AddComponent<AudioSource>();
+        }
+
+        uiAudioSource.playOnAwake = false;
+        uiAudioSource.loop = false;
+        uiAudioSource.spatialBlend = 0f;
+        uiAudioSource.ignoreListenerPause = true;
+
+        CacheButtonScale(playButton);
+        CacheButtonScale(optionsButton);
+        CacheButtonScale(exitButton);
+        CacheButtonScale(backButton);
+    }
+
+    private void CacheButtonScale(Button button)
+    {
+        if (button == null || buttonOriginalScales.ContainsKey(button))
+        {
+            return;
+        }
+
+        buttonOriginalScales.Add(
+            button,
+            button.transform.localScale
+        );
+    }
+
+    private void OnPlayButtonPressed()
+    {
+        StartButtonFeedback(playButton, OnPlayClicked);
+    }
+
+    private void OnOptionsButtonPressed()
+    {
+        StartButtonFeedback(optionsButton, OpenOptions);
+    }
+
+    private void OnExitButtonPressed()
+    {
+        StartButtonFeedback(exitButton, OnExitClicked);
+    }
+
+    private void OnBackButtonPressed()
+    {
+        StartButtonFeedback(backButton, CloseOptions);
+    }
+
+    private void StartButtonFeedback(
+        Button button,
+        Action actionAfterAnimation)
+    {
+        if (isUiButtonAnimating)
+        {
+            return;
+        }
+
+        if (button == null)
+        {
+            actionAfterAnimation?.Invoke();
+            return;
+        }
+
+        StartCoroutine(
+            AnimateButtonClick(button, actionAfterAnimation)
+        );
+    }
+
+    private IEnumerator AnimateButtonClick(
+        Button button,
+        Action actionAfterAnimation)
+    {
+        isUiButtonAnimating = true;
+        PlayButtonClickSound();
+
+        CacheButtonScale(button);
+
+        Transform buttonTransform = button.transform;
+        Vector3 originalScale = buttonOriginalScales[button];
+        Vector3 pressedScale = originalScale * buttonPressedScale;
+
+        yield return ScaleButton(
+            buttonTransform,
+            buttonTransform.localScale,
+            pressedScale,
+            buttonShrinkDuration
+        );
+
+        yield return ScaleButton(
+            buttonTransform,
+            buttonTransform.localScale,
+            originalScale,
+            buttonRestoreDuration
+        );
+
+        buttonTransform.localScale = originalScale;
+        isUiButtonAnimating = false;
+
+        actionAfterAnimation?.Invoke();
+    }
+
+    private IEnumerator ScaleButton(
+        Transform target,
+        Vector3 startScale,
+        Vector3 endScale,
+        float duration)
+    {
+        float safeDuration = Mathf.Max(0.01f, duration);
+        float elapsed = 0f;
+
+        while (elapsed < safeDuration)
+        {
+            if (target == null)
+            {
+                yield break;
+            }
+
+            elapsed += Time.unscaledDeltaTime;
+
+            float progress = Mathf.Clamp01(
+                elapsed / safeDuration
+            );
+
+            float smoothProgress =
+                progress * progress * (3f - 2f * progress);
+
+            target.localScale = Vector3.LerpUnclamped(
+                startScale,
+                endScale,
+                smoothProgress
+            );
+
+            yield return null;
+        }
+
+        if (target != null)
+        {
+            target.localScale = endScale;
+        }
+    }
+
+    private void PlayButtonClickSound()
+    {
+        if (uiAudioSource == null || buttonClickSound == null)
+        {
+            return;
+        }
+
+        uiAudioSource.PlayOneShot(
+            buttonClickSound,
+            buttonClickVolume
+        );
+    }
+
+    private void PlayTypingSound()
+    {
+        if (uiAudioSource == null || typingSound == null)
+        {
+            return;
+        }
+
+        uiAudioSource.PlayOneShot(
+            typingSound,
+            typingSoundVolume
+        );
     }
 
     private void SetupPlayerFields()
     {
         playerName = string.Empty;
         playerCountry = string.Empty;
+        previousPlayerNameText = string.Empty;
+        previousCountryText = string.Empty;
 
         if (playerNameInput != null)
         {
             playerNameInput.text = string.Empty;
             playerNameInput.onValueChanged.AddListener(
-                value => playerName = value
+                HandlePlayerNameChanged
             );
         }
 
@@ -253,14 +472,52 @@ public class MainMenuController : MonoBehaviour
         {
             countryInput.text = string.Empty;
             countryInput.onValueChanged.AddListener(
-                value => playerCountry = value
+                HandleCountryChanged
             );
         }
+    }
+
+    private void HandlePlayerNameChanged(string value)
+    {
+        playerName = value;
+
+        if (ShouldPlayTypingSound(value, previousPlayerNameText))
+        {
+            PlayTypingSound();
+        }
+
+        previousPlayerNameText = value;
+    }
+
+    private void HandleCountryChanged(string value)
+    {
+        playerCountry = value;
+
+        if (ShouldPlayTypingSound(value, previousCountryText))
+        {
+            PlayTypingSound();
+        }
+
+        previousCountryText = value;
+    }
+
+    private bool ShouldPlayTypingSound(
+        string currentText,
+        string previousText)
+    {
+        currentText ??= string.Empty;
+        previousText ??= string.Empty;
+
+        return
+            currentText != previousText &&
+            currentText.Length >= previousText.Length &&
+            currentText.Length > 0;
     }
 
     private void SetupOptionsPanel()
     {
         SetupSensitivitySlider();
+        SetupVolumeSlider();
         SetupQualityDropdown();
     }
 
@@ -315,6 +572,39 @@ public class MainMenuController : MonoBehaviour
             SensitivityVariableName,
             (double)value
         );
+    }
+
+    private void SetupVolumeSlider()
+    {
+        MasterVolume = PlayerPrefs.GetFloat(
+            VolumeKey,
+            defaultVolume
+        );
+
+        MasterVolume = Mathf.Clamp01(MasterVolume);
+        AudioListener.volume = MasterVolume;
+
+        if (volumeSlider == null)
+        {
+            return;
+        }
+
+        volumeSlider.minValue = 0f;
+        volumeSlider.maxValue = 1f;
+        volumeSlider.wholeNumbers = false;
+        volumeSlider.SetValueWithoutNotify(MasterVolume);
+        volumeSlider.onValueChanged.AddListener(SetMasterVolume);
+    }
+
+    private void SetMasterVolume(float value)
+    {
+        MasterVolume = Mathf.Clamp01(value);
+        AudioListener.volume = MasterVolume;
+
+        PlayerPrefs.SetFloat(VolumeKey, MasterVolume);
+        PlayerPrefs.Save();
+
+        MasterVolumeChanged?.Invoke(MasterVolume);
     }
 
     private void SetupQualityDropdown()
@@ -943,6 +1233,11 @@ public class MainMenuController : MonoBehaviour
             sensitivitySlider.SetValueWithoutNotify(MouseSensitivity);
         }
 
+        if (volumeSlider != null)
+        {
+            volumeSlider.SetValueWithoutNotify(MasterVolume);
+        }
+
         PauseGame();
 
         Cursor.visible = true;
@@ -1021,8 +1316,23 @@ public class MainMenuController : MonoBehaviour
 #endif
     }
 
+    private void RestoreButtonScales()
+    {
+        foreach (KeyValuePair<Button, Vector3> entry in buttonOriginalScales)
+        {
+            if (entry.Key != null)
+            {
+                entry.Key.transform.localScale = entry.Value;
+            }
+        }
+
+        isUiButtonAnimating = false;
+    }
+
     private void OnDisable()
     {
+        RestoreButtonScales();
+
         if (introDirector != null)
         {
             introDirector.stopped -= HandleIntroDirectorStopped;
@@ -1046,22 +1356,36 @@ public class MainMenuController : MonoBehaviour
     {
         if (playButton != null)
         {
-            playButton.onClick.RemoveListener(OnPlayClicked);
+            playButton.onClick.RemoveListener(OnPlayButtonPressed);
         }
 
         if (optionsButton != null)
         {
-            optionsButton.onClick.RemoveListener(OpenOptions);
+            optionsButton.onClick.RemoveListener(OnOptionsButtonPressed);
         }
 
         if (exitButton != null)
         {
-            exitButton.onClick.RemoveListener(OnExitClicked);
+            exitButton.onClick.RemoveListener(OnExitButtonPressed);
         }
 
         if (backButton != null)
         {
-            backButton.onClick.RemoveListener(CloseOptions);
+            backButton.onClick.RemoveListener(OnBackButtonPressed);
+        }
+
+        if (playerNameInput != null)
+        {
+            playerNameInput.onValueChanged.RemoveListener(
+                HandlePlayerNameChanged
+            );
+        }
+
+        if (countryInput != null)
+        {
+            countryInput.onValueChanged.RemoveListener(
+                HandleCountryChanged
+            );
         }
 
         if (sensitivitySlider != null)
@@ -1069,6 +1393,11 @@ public class MainMenuController : MonoBehaviour
             sensitivitySlider.onValueChanged.RemoveListener(
                 SetMouseSensitivity
             );
+        }
+
+        if (volumeSlider != null)
+        {
+            volumeSlider.onValueChanged.RemoveListener(SetMasterVolume);
         }
 
         if (qualityDropdown != null)
