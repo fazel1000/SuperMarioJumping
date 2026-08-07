@@ -16666,13 +16666,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 460494518}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 1, z: 0, w: 0}
+  m_LocalRotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
   m_LocalPosition: {x: -0.022, y: -0.018, z: -0.367}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1937711725}
-  m_LocalEulerAnglesHint: {x: 0, y: 180, z: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 90, z: 0}
 --- !u!82 &460494521
 AudioSource:
   m_ObjectHideFlags: 0
@@ -16858,12 +16858,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   shrekAnimator: {fileID: 1141940628}
+  playerView: {fileID: 1565439954}
   runStateName: Shrek 1_Shrek_Run
   animatorLayer: 0
   delayRange: {x: 2, y: 6}
   visibleDurationRange: {x: 3, y: 4}
   fadeInDurationRange: {x: 1.5, y: 1.5}
   fadeOutDurationRange: {x: 1.5, y: 1.5}
+  followPlayerOnY: 1
+  yFollowSpeed: 360
+  ghostAudioSource: {fileID: 460494521}
+  ghostSound: {fileID: 8300000, guid: ba62adb146d03f642978d04636c7b5ed, type: 3}
+  maximumVolume: 1
   maximumAlpha: 1
   shadowImage1: {fileID: 2800000, guid: 379f543669c39a24390b55526d994012, type: 3}
   shadowImage2: {fileID: 0}

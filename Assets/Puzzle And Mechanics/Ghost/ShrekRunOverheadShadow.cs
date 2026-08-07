@@ -3,10 +3,11 @@ using UnityEngine;
 
 [DisallowMultipleComponent]
 [RequireComponent(typeof(MeshRenderer))]
-public class ShrekRunOverheadShadowV3 : MonoBehaviour
+public class ShrekRunOverheadShadowV9 : MonoBehaviour
 {
     [Header("References")]
     [SerializeField] private Animator shrekAnimator;
+    [SerializeField] private Transform playerView;
 
     [Header("Animator State")]
     [SerializeField] private string runStateName = "Shrek 1_Shrek_Run";
@@ -15,15 +16,33 @@ public class ShrekRunOverheadShadowV3 : MonoBehaviour
     [Header("Timing")]
     [SerializeField] private Vector2 delayRange = new Vector2(2f, 6f);
     [SerializeField] private Vector2 visibleDurationRange = new Vector2(2f, 4f);
-    [SerializeField] private Vector2 fadeInDurationRange = new Vector2(0.5f, 1f);
-    [SerializeField] private Vector2 fadeOutDurationRange = new Vector2(0.5f, 1f);
+    [SerializeField] private Vector2 fadeInDurationRange = new Vector2(1.5f, 1.5f);
+    [SerializeField] private Vector2 fadeOutDurationRange = new Vector2(1.5f, 1.5f);
+
+    [Header("Follow Player - Y Only")]
+    [Tooltip("Only Local Rotation Y changes. Position and Rotation X/Z are never changed.")]
+    [SerializeField] private bool followPlayerOnY = true;
+
+    [Tooltip("How fast Ghost turns toward Player, in degrees per second.")]
+    [SerializeField] private float yFollowSpeed = 360f;
+
+    [Header("Ghost Audio")]
+    [Tooltip("AudioSource placed on the Ghost. If empty, the script tries GetComponent<AudioSource>().")]
+    [SerializeField] private AudioSource ghostAudioSource;
+
+    [Tooltip("Drag the Ghost sound clip here.")]
+    [SerializeField] private AudioClip ghostSound;
+
+    [Range(0f, 1f)]
+    [Tooltip("Maximum volume multiplier. Audio volume follows Ghost alpha smoothly.")]
+    [SerializeField] private float maximumVolume = 1f;
 
     [Header("Alpha")]
     [Range(0f, 1f)]
     [SerializeField] private float maximumAlpha = 1f;
 
     [Header("Optional Random Images")]
-    [Tooltip("Leave all empty to keep the material's current texture.")]
+    [Tooltip("Leave all empty to keep the current material texture.")]
     [SerializeField] private Texture2D shadowImage1;
     [SerializeField] private Texture2D shadowImage2;
     [SerializeField] private Texture2D shadowImage3;
@@ -35,6 +54,7 @@ public class ShrekRunOverheadShadowV3 : MonoBehaviour
     private Coroutine exitFadeRoutine;
 
     private bool wasRunActive;
+    private bool runActiveCached;
     private int lastImageIndex = -1;
 
     private int runShortHash;
@@ -56,13 +76,25 @@ public class ShrekRunOverheadShadowV3 : MonoBehaviour
         shadowRenderer = GetComponent<MeshRenderer>();
         runtimeMaterial = shadowRenderer.material;
 
+        if (ghostAudioSource == null)
+            ghostAudioSource = GetComponent<AudioSource>();
+
+        if (ghostAudioSource != null)
+        {
+            if (ghostSound != null)
+                ghostAudioSource.clip = ghostSound;
+
+            ghostAudioSource.volume = 0f;
+            ghostAudioSource.Stop();
+        }
+
         if (runtimeMaterial.HasProperty(BaseColorId))
             colorPropertyId = BaseColorId;
         else if (runtimeMaterial.HasProperty(ColorId))
             colorPropertyId = ColorId;
         else
             Debug.LogWarning(
-                "ShrekRunOverheadShadowV3: Material has no _BaseColor or _Color property, so alpha fading cannot work.",
+                "ShrekRunOverheadShadowV9: Material has no _BaseColor or _Color property, so alpha fading cannot work.",
                 this
             );
 
@@ -72,18 +104,52 @@ public class ShrekRunOverheadShadowV3 : MonoBehaviour
 
     private void Update()
     {
-        bool runActive = IsRunActive();
+        runActiveCached = IsRunActive();
 
-        if (runActive && !wasRunActive)
-        {
+        if (runActiveCached && !wasRunActive)
             StartLoop();
-        }
-        else if (!runActive && wasRunActive)
-        {
+        else if (!runActiveCached && wasRunActive)
             StopLoopAndFade();
-        }
 
-        wasRunActive = runActive;
+        wasRunActive = runActiveCached;
+    }
+
+    private void LateUpdate()
+    {
+        if (runActiveCached)
+            RotateOnlyYToPlayer();
+    }
+
+    private void RotateOnlyYToPlayer()
+    {
+        if (!followPlayerOnY || playerView == null || transform.parent == null)
+            return;
+
+        // Convert Player direction into the Ghost parent's local space.
+        Vector3 worldDirection = playerView.position - transform.position;
+        worldDirection.y = 0f;
+
+        if (worldDirection.sqrMagnitude < 0.0001f)
+            return;
+
+        Vector3 localDirection =
+            transform.parent.InverseTransformDirection(worldDirection.normalized);
+
+        // Ghost's visible/front direction is +X.
+        // This computes the Y angle needed for local +X to point at Player.
+        float targetLocalY =
+            Mathf.Atan2(-localDirection.z, localDirection.x) * Mathf.Rad2Deg - 90f;
+
+        Vector3 localEuler = transform.localEulerAngles;
+
+        // ONLY Y changes. X and Z stay exactly as they are.
+        localEuler.y = Mathf.MoveTowardsAngle(
+            localEuler.y,
+            targetLocalY,
+            yFollowSpeed * Time.deltaTime
+        );
+
+        transform.localEulerAngles = localEuler;
     }
 
     private void CacheStateHashes()
@@ -151,6 +217,7 @@ public class ShrekRunOverheadShadowV3 : MonoBehaviour
 
             SetAlpha(0f);
             shadowRenderer.enabled = true;
+            StartGhostAudio();
 
             yield return FadeTo(
                 maximumAlpha,
@@ -232,6 +299,7 @@ public class ShrekRunOverheadShadowV3 : MonoBehaviour
 
         SetAlpha(0f);
         shadowRenderer.enabled = false;
+        StopGhostAudio();
 
         if (!requireRun)
             exitFadeRoutine = null;
@@ -276,56 +344,20 @@ public class ShrekRunOverheadShadowV3 : MonoBehaviour
         if (runtimeMaterial == null)
             return;
 
-        Texture2D[] images =
-        {
-            shadowImage1,
-            shadowImage2,
-            shadowImage3
-        };
-
         int validCount = 0;
 
-        for (int i = 0; i < images.Length; i++)
-        {
-            if (images[i] != null)
-                validCount++;
-        }
+        if (shadowImage1 != null) validCount++;
+        if (shadowImage2 != null) validCount++;
+        if (shadowImage3 != null) validCount++;
 
         if (validCount == 0)
             return;
 
-        int selectedIndex = -1;
+        int selectedIndex = ChooseRandomImageIndex(validCount);
+        Texture2D selectedImage = GetImageByIndex(selectedIndex);
 
-        for (int attempt = 0; attempt < 20; attempt++)
-        {
-            int candidate = Random.Range(0, images.Length);
-
-            if (images[candidate] == null)
-                continue;
-
-            if (validCount == 1 || candidate != lastImageIndex)
-            {
-                selectedIndex = candidate;
-                break;
-            }
-        }
-
-        if (selectedIndex < 0)
-        {
-            for (int i = 0; i < images.Length; i++)
-            {
-                if (images[i] != null)
-                {
-                    selectedIndex = i;
-                    break;
-                }
-            }
-        }
-
-        if (selectedIndex < 0)
+        if (selectedImage == null)
             return;
-
-        Texture2D selectedImage = images[selectedIndex];
 
         if (runtimeMaterial.HasProperty(BaseMapId))
             runtimeMaterial.SetTexture(BaseMapId, selectedImage);
@@ -334,6 +366,76 @@ public class ShrekRunOverheadShadowV3 : MonoBehaviour
             runtimeMaterial.SetTexture(MainTexId, selectedImage);
 
         lastImageIndex = selectedIndex;
+    }
+
+    private int ChooseRandomImageIndex(int validCount)
+    {
+        if (validCount == 1)
+        {
+            if (shadowImage1 != null) return 0;
+            if (shadowImage2 != null) return 1;
+            return 2;
+        }
+
+        int selectedIndex = -1;
+
+        for (int attempt = 0; attempt < 8; attempt++)
+        {
+            int candidate = Random.Range(0, 3);
+
+            if (candidate == lastImageIndex)
+                continue;
+
+            if (GetImageByIndex(candidate) != null)
+            {
+                selectedIndex = candidate;
+                break;
+            }
+        }
+
+        if (selectedIndex >= 0)
+            return selectedIndex;
+
+        if (shadowImage1 != null && lastImageIndex != 0) return 0;
+        if (shadowImage2 != null && lastImageIndex != 1) return 1;
+        if (shadowImage3 != null && lastImageIndex != 2) return 2;
+
+        if (shadowImage1 != null) return 0;
+        if (shadowImage2 != null) return 1;
+        return 2;
+    }
+
+    private Texture2D GetImageByIndex(int index)
+    {
+        switch (index)
+        {
+            case 0: return shadowImage1;
+            case 1: return shadowImage2;
+            case 2: return shadowImage3;
+            default: return null;
+        }
+    }
+
+    private void StartGhostAudio()
+    {
+        if (ghostAudioSource == null || ghostAudioSource.clip == null)
+            return;
+
+        ghostAudioSource.volume = 0f;
+
+        if (!ghostAudioSource.isPlaying)
+            ghostAudioSource.Play();
+    }
+
+    private void StopGhostAudio()
+    {
+        if (ghostAudioSource == null)
+            return;
+
+        ghostAudioSource.volume = 0f;
+
+        if (ghostAudioSource.isPlaying)
+            ghostAudioSource.Stop();
     }
 
     private float GetAlpha()
@@ -353,6 +455,9 @@ public class ShrekRunOverheadShadowV3 : MonoBehaviour
         color.a = Mathf.Clamp01(value);
 
         runtimeMaterial.SetColor(colorPropertyId, color);
+
+        if (ghostAudioSource != null)
+            ghostAudioSource.volume = Mathf.Clamp01(value) * maximumVolume;
     }
 
     private static float RandomRange(Vector2 range)
@@ -377,9 +482,12 @@ public class ShrekRunOverheadShadowV3 : MonoBehaviour
             shadowRenderer.enabled = false;
         }
 
+        StopGhostAudio();
+
         loopRoutine = null;
         exitFadeRoutine = null;
         wasRunActive = false;
+        runActiveCached = false;
     }
 
     private void OnDestroy()
