@@ -8300,7 +8300,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   mode: 1
-  size: {x: 24.7, y: 5.500001, z: 65.45}
+  size: {x: 24.7, y: 5.500001, z: 65.450005}
   overrideRendererFilters: 0
   minRendererVolumeSize: 0.1
   objectLayerMask:
@@ -8340,7 +8340,7 @@ Transform:
   m_GameObject: {fileID: 125107305}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 3.6, y: 1.2000002, z: 19.225}
+  m_LocalPosition: {x: 3.6, y: 1.2000002, z: 19.225002}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -8789,6 +8789,11 @@ PrefabInstance:
 Transform:
   m_CorrespondingSourceObject: {fileID: 4423955796723999480, guid: 3f69499410d6d874b9998617ae5b108f, type: 3}
   m_PrefabInstance: {fileID: 135489843}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &136497240 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 9125965437368494613, guid: fbb738e79614bda48ad6542d4daf8daa, type: 3}
+  m_PrefabInstance: {fileID: 6575304484189553587}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &139504827
 PrefabInstance:
@@ -15281,7 +15286,7 @@ AudioSource:
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 0
-  m_Volume: 1
+  m_Volume: 0.513
   m_Pitch: 1
   Loop: 1
   Mute: 0
@@ -30339,11 +30344,6 @@ PrefabInstance:
 Transform:
   m_CorrespondingSourceObject: {fileID: 7818786473050102258, guid: 6fa71175a9161324195297d95809a59e, type: 3}
   m_PrefabInstance: {fileID: 865528736}
-  m_PrefabAsset: {fileID: 0}
---- !u!1 &865948135 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 3785026158875132425, guid: fbb738e79614bda48ad6542d4daf8daa, type: 3}
-  m_PrefabInstance: {fileID: 6575304484189553587}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &869008002
 GameObject:
@@ -58248,6 +58248,37 @@ Transform:
   - {fileID: 2103543620}
   m_Father: {fileID: 696764893}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1526722038
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1526722039}
+  m_Layer: 13
+  m_Name: Weapon Local Position
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1526722039
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1526722038}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0.258819, z: 0, w: 0.9659259}
+  m_LocalPosition: {x: 0.00152, y: 0.00178, z: -0.00089}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 836210225107216822}
+  m_LocalEulerAnglesHint: {x: 0, y: -30, z: 0}
 --- !u!1 &1528274170
 GameObject:
   m_ObjectHideFlags: 0
@@ -71823,6 +71854,11 @@ MonoBehaviour:
   standFrames: 70
   animationFrameRate: 30
   transitionDuration: 0.1
+  chaseWeapon: {fileID: 730534743}
+  rightHand: {fileID: 1526722039}
+  weaponLocalPosition: {x: 0, y: 0, z: 0}
+  weaponLocalEulerAngles: {x: 0, y: 0, z: 0}
+  makeWeaponKinematicOnAttach: 1
   destinationUpdateInterval: 0.1
   stoppingDistance: 1.5
 --- !u!54 &2010997348
@@ -76691,6 +76727,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 652420054}
+  - {fileID: 1526722039}
   - {fileID: 6177038926376239481}
   - {fileID: 128848489402434490}
   - {fileID: 4488534644705655464}
@@ -81503,7 +81540,7 @@ PrefabInstance:
     - target: {fileID: 7069556821866485915, guid: 3be75b91332747f4c9756bbff620b4bf, type: 3}
       propertyPath: Object
       value: 
-      objectReference: {fileID: 865948135}
+      objectReference: {fileID: 136497240}
     - target: {fileID: 7069556821866485915, guid: 3be75b91332747f4c9756bbff620b4bf, type: 3}
       propertyPath: textOnCube
       value: 
@@ -81524,10 +81561,6 @@ PrefabInstance:
       propertyPath: cam
       value: 
       objectReference: {fileID: 398357590}
-    - target: {fileID: 8517625457865564399, guid: 3be75b91332747f4c9756bbff620b4bf, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
     - target: {fileID: 8539835526161760972, guid: 3be75b91332747f4c9756bbff620b4bf, type: 3}
       propertyPath: cam
       value: 

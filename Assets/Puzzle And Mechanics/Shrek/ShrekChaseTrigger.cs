@@ -36,12 +36,29 @@ public class ShrekChaseTrigger : MonoBehaviour
     [SerializeField, Min(1f)] private float animationFrameRate = 30f;
     [SerializeField, Min(0f)] private float transitionDuration = 0.1f;
 
+    [Header("Chase Weapon")]
+    [Tooltip("پتک/نیزه‌ای که ابتدا داخل اتاق قرار دارد")]
+    [SerializeField] private Transform chaseWeapon;
+
+    [Tooltip("ترنسفورم دست راست شرک، مثلا DEF-hand.R یا یک Holder زیر آن")]
+    [SerializeField] private Transform rightHand;
+
+    [Tooltip("موقعیت Local پتک بعد از قرار گرفتن در دست")]
+    [SerializeField] private Vector3 weaponLocalPosition = Vector3.zero;
+
+    [Tooltip("روتیشن Local پتک بعد از قرار گرفتن در دست")]
+    [SerializeField] private Vector3 weaponLocalEulerAngles = Vector3.zero;
+
+    [Tooltip("Rigidbody های پتک هنگام گرفتن Kinematic می‌شوند تا Physics با دست شرک درگیر نشود")]
+    [SerializeField] private bool makeWeaponKinematicOnAttach = true;
+
     [Header("Chase")]
     [SerializeField, Min(0.05f)] private float destinationUpdateInterval = 0.1f;
     [SerializeField, Min(0f)] private float stoppingDistance = 1.5f;
 
     private bool hasTriggered;
     private bool isChasing;
+    private bool weaponAttached;
     private float nextDestinationUpdateTime;
 
     private void Reset()
@@ -180,11 +197,62 @@ public class ShrekChaseTrigger : MonoBehaviour
             0
         );
 
+        // همان لحظه‌ای که Run شروع می‌شود، پتک یک‌بار به دست راست منتقل می‌شود
+        // و دیگر به محل قبلی برنمی‌گردد.
+        AttachWeaponToRightHand();
+
         shrekAgent.stoppingDistance = stoppingDistance;
         shrekAgent.isStopped = false;
 
         isChasing = true;
         nextDestinationUpdateTime = 0f;
+    }
+
+    private void AttachWeaponToRightHand()
+    {
+        if (weaponAttached)
+            return;
+
+        if (chaseWeapon == null)
+        {
+            Debug.LogWarning(
+                "ShrekChaseTrigger: Chase Weapon تنظیم نشده است.",
+                this
+            );
+            return;
+        }
+
+        if (rightHand == null)
+        {
+            Debug.LogWarning(
+                "ShrekChaseTrigger: Right Hand تنظیم نشده است.",
+                this
+            );
+            return;
+        }
+
+        if (makeWeaponKinematicOnAttach)
+        {
+            Rigidbody[] weaponRigidbodies =
+                chaseWeapon.GetComponentsInChildren<Rigidbody>(true);
+
+            foreach (Rigidbody weaponBody in weaponRigidbodies)
+            {
+                weaponBody.linearVelocity = Vector3.zero;
+                weaponBody.angularVelocity = Vector3.zero;
+                weaponBody.useGravity = false;
+                weaponBody.isKinematic = true;
+            }
+        }
+
+        // World scale هنگام تغییر Parent حفظ می‌شود.
+        chaseWeapon.SetParent(rightHand, true);
+
+        chaseWeapon.localPosition = weaponLocalPosition;
+        chaseWeapon.localRotation =
+            Quaternion.Euler(weaponLocalEulerAngles);
+
+        weaponAttached = true;
     }
 
     private void Update()
