@@ -14,26 +14,31 @@ public class SmokeGrenadeInventory : MonoBehaviour
     [SerializeField] private GameObject smokeGrenadePanel;
     [SerializeField] private TMP_Text smokeGrenadeCountText;
 
+    [Header("Pickup / Throw Point")]
+    [SerializeField] private Transform throwOrigin;
+
     [Header("Throw")]
     [SerializeField] private GameObject throwableSmokeGrenadePrefab;
-    [SerializeField] private Transform throwOrigin;
     [SerializeField] private KeyCode throwKey = KeyCode.G;
 
-    [Tooltip("Horizontal target distance in front of the player.")]
-    [SerializeField, Min(0.5f)] private float throwDistance = 3f;
+    [SerializeField, Min(0.1f)] private float minimumThrowDistance = 1f;
+    [SerializeField, Min(0.1f)] private float maximumThrowDistance = 5f;
+    [SerializeField, Min(0.1f)] private float maximumChargeTime = 3f;
 
-    [Tooltip("Approximate flight time to the target point.")]
-    [SerializeField, Min(0.15f)] private float throwFlightTime = 0.65f;
+    [SerializeField, Min(0.15f)] private float minimumFlightTime = 0.4f;
+    [SerializeField, Min(0.15f)] private float maximumFlightTime = 0.85f;
 
-    [Tooltip("Target point height relative to spawn point.")]
     [SerializeField] private float targetHeightOffset = -0.55f;
-
     [SerializeField, Min(0f)] private float spinStrength = 8f;
 
     [Header("Inventory")]
     [SerializeField, Min(0)] private int smokeGrenadeCount = 0;
 
     public int Count => smokeGrenadeCount;
+    public bool IsChargingThrow => isChargingThrow;
+
+    private bool isChargingThrow;
+    private float throwChargeStartTime;
 
     private void Awake()
     {
@@ -48,8 +53,34 @@ public class SmokeGrenadeInventory : MonoBehaviour
         if (Input.GetKeyDown(pickupKey))
             TryPickupLookedAtGrenade();
 
+        HandleChargedThrow();
+    }
+
+    private void HandleChargedThrow()
+    {
         if (Input.GetKeyDown(throwKey))
-            TryThrowSmokeGrenade();
+        {
+            if (smokeGrenadeCount <= 0)
+                return;
+
+            isChargingThrow = true;
+            throwChargeStartTime = Time.time;
+        }
+
+        if (Input.GetKeyUp(throwKey) && isChargingThrow)
+        {
+            float heldTime = Mathf.Max(0f, Time.time - throwChargeStartTime);
+            float charge01 = Mathf.Clamp01(heldTime / maximumChargeTime);
+
+            float throwDistance =
+                Mathf.Lerp(minimumThrowDistance, maximumThrowDistance, charge01);
+
+            float flightTime =
+                Mathf.Lerp(minimumFlightTime, maximumFlightTime, charge01);
+
+            isChargingThrow = false;
+            TryThrowSmokeGrenade(throwDistance, flightTime);
+        }
     }
 
     private void TryPickupLookedAtGrenade()
@@ -68,9 +99,7 @@ public class SmokeGrenadeInventory : MonoBehaviour
                 pickupDistance,
                 pickupMask,
                 QueryTriggerInteraction.Ignore))
-        {
             return;
-        }
 
         SmokeGrenadePickup pickup =
             hit.collider.GetComponentInParent<SmokeGrenadePickup>();
@@ -88,7 +117,34 @@ public class SmokeGrenadeInventory : MonoBehaviour
         RefreshUI();
     }
 
-    private void TryThrowSmokeGrenade()
+    public Vector3 GetPickupAnimationTargetPosition()
+    {
+        if (throwOrigin != null)
+            return throwOrigin.position;
+
+        if (playerCamera != null)
+        {
+            return
+                playerCamera.transform.position +
+                playerCamera.transform.forward * 0.45f +
+                Vector3.down * 0.25f;
+        }
+
+        return transform.position;
+    }
+
+    public Quaternion GetPickupAnimationTargetRotation()
+    {
+        if (throwOrigin != null)
+            return throwOrigin.rotation;
+
+        if (playerCamera != null)
+            return playerCamera.transform.rotation;
+
+        return transform.rotation;
+    }
+
+    private void TryThrowSmokeGrenade(float throwDistance, float flightTime)
     {
         if (smokeGrenadeCount <= 0)
             return;
@@ -115,13 +171,8 @@ public class SmokeGrenadeInventory : MonoBehaviour
         }
         else
         {
-            spawnPosition =
-                playerCamera.transform.position +
-                horizontalForward * 0.45f +
-                Vector3.down * 0.25f;
-
-            spawnRotation =
-                throwableSmokeGrenadePrefab.transform.rotation;
+            spawnPosition = GetPickupAnimationTargetPosition();
+            spawnRotation = throwableSmokeGrenadePrefab.transform.rotation;
         }
 
         GameObject grenade = Instantiate(
@@ -138,7 +189,6 @@ public class SmokeGrenadeInventory : MonoBehaviour
                 "SmokeGrenadeInventory: Rigidbody is missing on throwable prefab.",
                 grenade
             );
-
             Destroy(grenade);
             return;
         }
@@ -148,7 +198,7 @@ public class SmokeGrenadeInventory : MonoBehaviour
             horizontalForward * throwDistance +
             Vector3.up * targetHeightOffset;
 
-        float t = Mathf.Max(0.15f, throwFlightTime);
+        float t = Mathf.Max(0.15f, flightTime);
 
         Vector3 launchVelocity =
             (targetPosition - spawnPosition) / t -
@@ -167,17 +217,7 @@ public class SmokeGrenadeInventory : MonoBehaviour
             grenade.GetComponent<ThrownSmokeGrenade>();
 
         if (thrownSmoke != null)
-        {
-            // Arms the grenade. The fuse itself starts at first valid impact.
             thrownSmoke.StartFuse();
-        }
-        else
-        {
-            Debug.LogWarning(
-                "SmokeGrenadeInventory: ThrownSmokeGrenade is missing from the throwable prefab.",
-                grenade
-            );
-        }
 
         smokeGrenadeCount--;
         RefreshUI();
@@ -186,8 +226,7 @@ public class SmokeGrenadeInventory : MonoBehaviour
     private void RefreshUI()
     {
         if (smokeGrenadeCountText != null)
-            smokeGrenadeCountText.text =
-                smokeGrenadeCount.ToString();
+            smokeGrenadeCountText.text = smokeGrenadeCount.ToString();
 
         if (smokeGrenadePanel != null)
             smokeGrenadePanel.SetActive(smokeGrenadeCount > 0);

@@ -8,56 +8,66 @@ public class ThrownSmokeGrenade : MonoBehaviour
 {
     [Header("References")]
     [SerializeField] private Rigidbody grenadeBody;
-
-    [Tooltip("Visual Effect component on the child Smoke VFX object.")]
     [SerializeField] private VisualEffect smokeVFX;
 
-    [Tooltip("Optional AudioSource on the grenade. Recommended: Spatial Blend = 1.")]
+    [Tooltip("Recommended: AudioSource on the grenade root with Spatial Blend = 1.")]
     [SerializeField] private AudioSource grenadeAudioSource;
 
+    [Header("Floor Detection")]
+    [Tooltip("Only these layers can count as a floor landing.")]
+    [SerializeField] private LayerMask floorSurfaceMask = ~0;
+
+    [Tooltip("How upward-facing the contact normal must be. 0.65 accepts ramps up to roughly 49 degrees.")]
+    [Range(0f, 1f)]
+    [SerializeField] private float minimumFloorNormalY = 0.65f;
+
+    [Tooltip("Minimum collision speed needed before the landing is accepted.")]
+    [SerializeField, Min(0f)] private float minimumLandingSpeed = 0.15f;
+
+    [Header("Freeze After Landing")]
+    [Tooltip("Wait this long after the first valid floor impact before freezing the grenade.")]
+    [SerializeField, Min(0f)] private float freezeDelayAfterLanding = 1f;
+
+    [Tooltip("Freeze the grenade after the delay so the player cannot kick it around.")]
+    [SerializeField] private bool freezeAfterLanding = true;
+
+    [Tooltip("After freezing, make all grenade colliders Triggers so they do not block the player.")]
+    [SerializeField] private bool makeCollidersTriggerAfterFreeze = true;
+
     [Header("Impact")]
-    [Tooltip("Sound played on the first valid surface impact.")]
     [SerializeField] private AudioClip impactSound;
 
     [Range(0f, 1f)]
     [SerializeField] private float impactVolume = 1f;
 
-    [Tooltip("Only collisions with these layers can start the fuse. Set this to your Floor/Environment layers if possible.")]
-    [SerializeField] private LayerMask fuseSurfaceMask = ~0;
-
-    [SerializeField, Min(0f)] private float minimumImpactSpeed = 0.15f;
-
     [Header("Fuse")]
-    [Tooltip("Delay AFTER the first valid impact before smoke starts.")]
+    [Tooltip("Delay AFTER the grenade first lands on the floor.")]
     [SerializeField, Min(0f)] private float fuseDelay = 3f;
 
     [Header("Smoke Start Sound")]
-    [Tooltip("Sound played exactly when the smoke VFX starts.")]
     [SerializeField] private AudioClip smokeStartSound;
 
     [Range(0f, 1f)]
     [SerializeField] private float smokeStartVolume = 1f;
 
     [Header("Ground Alignment")]
-    [Tooltip("Layers that count as ground for placing the smoke VFX.")]
     [SerializeField] private LayerMask groundMask = ~0;
 
-    [Tooltip("Ray starts this far above the grenade.")]
     [SerializeField, Min(0f)] private float groundRayStartHeight = 1f;
 
-    [Tooltip("Maximum downward ray distance used to find the floor.")]
     [SerializeField, Min(0.1f)] private float groundRayDistance = 3f;
 
-    [Tooltip("Moves the smoke origin slightly above the floor so particles do not start under it.")]
     [SerializeField, Min(0f)] private float smokeHeightOffset = 0.08f;
 
-    [Tooltip("Detach the VFX from the grenade when smoke starts so grenade tilt/rolling cannot rotate the smoke.")]
+    [Tooltip("Detach the VFX so grenade rotation cannot tilt the smoke.")]
     [SerializeField] private bool detachVFXOnSmokeStart = true;
 
     private Coroutine fuseRoutine;
+    private Coroutine freezeRoutine;
 
     private bool armed;
-    private bool firstImpactHandled;
+    private bool landed;
+    private bool frozen;
     private bool smokeStarted;
 
     private void Awake()
@@ -76,8 +86,8 @@ public class ThrownSmokeGrenade : MonoBehaviour
     }
 
     /// <summary>
-    /// Call immediately after the grenade is spawned/thrown.
-    /// This only ARMS the grenade. The 3-second fuse begins on first valid impact.
+    /// Arms the grenade after it is spawned.
+    /// The smoke fuse begins on the first valid floor landing.
     /// </summary>
     public void StartFuse()
     {
@@ -86,25 +96,103 @@ public class ThrownSmokeGrenade : MonoBehaviour
 
     private void OnCollisionEnter(Collision collision)
     {
-        if (!armed || firstImpactHandled || smokeStarted)
+        if (!armed || landed || smokeStarted)
             return;
 
-        int collisionLayerBit = 1 << collision.gameObject.layer;
-
-        if ((fuseSurfaceMask.value & collisionLayerBit) == 0)
+        if (!IsValidFloorLanding(collision))
             return;
 
-        if (collision.relativeVelocity.magnitude < minimumImpactSpeed)
-            return;
-
-        firstImpactHandled = true;
+        landed = true;
 
         PlayImpactSound();
+
+        // Let the grenade keep a little of its throw energy for a natural roll/bounce.
+        if (freezeAfterLanding)
+        {
+            if (freezeRoutine != null)
+                StopCoroutine(freezeRoutine);
+
+            freezeRoutine = StartCoroutine(FreezeAfterDelayRoutine());
+        }
 
         if (fuseRoutine != null)
             StopCoroutine(fuseRoutine);
 
         fuseRoutine = StartCoroutine(FuseRoutine());
+    }
+
+    private bool IsValidFloorLanding(Collision collision)
+    {
+        int collisionLayerBit =
+            1 << collision.collider.gameObject.layer;
+
+        if ((floorSurfaceMask.value & collisionLayerBit) == 0)
+            return false;
+
+        if (collision.relativeVelocity.magnitude < minimumLandingSpeed)
+            return false;
+
+        // Floor: normal.y is mostly positive.
+        // Wall: normal.y is around 0.
+        // Ceiling: normal.y is negative.
+        for (int i = 0; i < collision.contactCount; i++)
+        {
+            ContactPoint contact = collision.GetContact(i);
+
+            if (contact.normal.y >= minimumFloorNormalY)
+                return true;
+        }
+
+        return false;
+    }
+
+    private IEnumerator FreezeAfterDelayRoutine()
+    {
+        yield return new WaitForSeconds(freezeDelayAfterLanding);
+
+        FreezeGrenade();
+
+        freezeRoutine = null;
+    }
+
+    private void FreezeGrenade()
+    {
+        if (grenadeBody == null || frozen)
+            return;
+
+        frozen = true;
+
+        // IMPORTANT ORDER:
+        // 1) Stop motion.
+        // 2) Disable gravity.
+        // 3) Make Rigidbody kinematic.
+        // 4) Only then turn colliders into triggers.
+        // This keeps the grenade fixed in place instead of falling through the floor.
+
+#if UNITY_6000_0_OR_NEWER
+        grenadeBody.linearVelocity = Vector3.zero;
+#else
+        grenadeBody.velocity = Vector3.zero;
+#endif
+
+        grenadeBody.angularVelocity = Vector3.zero;
+        grenadeBody.useGravity = false;
+        grenadeBody.isKinematic = true;
+
+        if (makeCollidersTriggerAfterFreeze)
+            MakeGrenadeCollidersTriggers();
+    }
+
+    private void MakeGrenadeCollidersTriggers()
+    {
+        Collider[] grenadeColliders =
+            GetComponentsInChildren<Collider>(true);
+
+        foreach (Collider col in grenadeColliders)
+        {
+            if (col != null)
+                col.isTrigger = true;
+        }
     }
 
     private IEnumerator FuseRoutine()
@@ -148,7 +236,8 @@ public class ThrownSmokeGrenade : MonoBehaviour
             vfxTransform.SetParent(null, true);
 
         Vector3 rayOrigin =
-            transform.position + Vector3.up * groundRayStartHeight;
+            transform.position +
+            Vector3.up * groundRayStartHeight;
 
         if (Physics.Raycast(
                 rayOrigin,
@@ -161,17 +250,20 @@ public class ThrownSmokeGrenade : MonoBehaviour
             vfxTransform.position =
                 hit.point + hit.normal * smokeHeightOffset;
 
-            // VFX up-axis follows the floor normal, not the grenade's tilt.
             vfxTransform.rotation =
-                Quaternion.FromToRotation(Vector3.up, hit.normal);
+                Quaternion.FromToRotation(
+                    Vector3.up,
+                    hit.normal
+                );
         }
         else
         {
-            // Safe fallback if the ground ray finds nothing.
             vfxTransform.position =
-                transform.position + Vector3.up * smokeHeightOffset;
+                transform.position +
+                Vector3.up * smokeHeightOffset;
 
-            vfxTransform.rotation = Quaternion.identity;
+            vfxTransform.rotation =
+                Quaternion.identity;
         }
     }
 
@@ -232,7 +324,12 @@ public class ThrownSmokeGrenade : MonoBehaviour
             fuseRoutine = null;
         }
 
-        // Do not stop a detached smoke VFX here after it has already started.
+        if (freezeRoutine != null)
+        {
+            StopCoroutine(freezeRoutine);
+            freezeRoutine = null;
+        }
+
         if (!smokeStarted && smokeVFX != null)
             smokeVFX.Stop();
     }

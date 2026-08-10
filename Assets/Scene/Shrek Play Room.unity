@@ -10571,6 +10571,59 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
+--- !u!1 &202049425
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 202049426}
+  - component: {fileID: 202049427}
+  m_Layer: 17
+  m_Name: SmokeSection_Left
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &202049426
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 202049425}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -9.404871, y: -0.50699997, z: 17.084808}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1851356572}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &202049427
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 202049425}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 2.2533603, y: 2.186733, z: 30.567223}
+  m_Center: {x: -0.06726241, y: -0.019852519, z: -0.90309525}
 --- !u!1001 &203315473
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -16493,7 +16546,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &416244815
 RectTransform:
   m_ObjectHideFlags: 0
@@ -16528,7 +16581,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 0.4745098}
+  m_Color: {r: 1, g: 1, b: 1, a: 0}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -23711,6 +23764,59 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 719720401350026404, guid: 90e6445919f6f0047bc9b97f79a26322, type: 3}
   m_PrefabInstance: {fileID: 644991958}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &647024066
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 647024067}
+  - component: {fileID: 647024068}
+  m_Layer: 17
+  m_Name: SmokeSection_Top
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &647024067
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 647024066}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0.22512889, y: -0.5268526, z: 31.86481}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1851356572}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &647024068
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 647024066}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 21.420294, y: 2.0837598, z: 2.1319618}
+  m_Center: {x: -0.018397331, y: 0.005261183, z: -0.09282875}
 --- !u!1 &647989367
 GameObject:
   m_ObjectHideFlags: 0
@@ -24702,6 +24808,59 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 719720401350026404, guid: 90e6445919f6f0047bc9b97f79a26322, type: 3}
   m_PrefabInstance: {fileID: 662430551}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &667878679
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 667878681}
+  - component: {fileID: 667878680}
+  m_Layer: 17
+  m_Name: SmokeSection_Middle
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!65 &667878680
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 667878679}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 18.406033, y: 2.1128366, z: 2.1346397}
+  m_Center: {x: 0.05806923, y: -0.046989083, z: 0.05775261}
+--- !u!4 &667878681
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 667878679}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0.14512873, y: -0.50699997, z: 17.27481}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1851356572}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &668876241
 GameObject:
   m_ObjectHideFlags: 0
@@ -32637,6 +32796,59 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2234000258452337704, guid: 516798924652b0e41a8c5e9746cfafb8, type: 3}
   m_PrefabInstance: {fileID: 910446335}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &916259479
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 916259481}
+  - component: {fileID: 916259480}
+  m_Layer: 17
+  m_Name: SmokeSection_Right
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!65 &916259480
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 916259479}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 2.217206, y: 2.186733, z: 30.567223}
+  m_Center: {x: -0.08788538, y: -0.019852519, z: -0.90309525}
+--- !u!4 &916259481
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 916259479}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 9.895129, y: -0.50699997, z: 17.084808}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1851356572}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &916488893
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -60820,11 +61032,14 @@ MonoBehaviour:
   pickupKey: 101
   smokeGrenadePanel: {fileID: 416244814}
   smokeGrenadeCountText: {fileID: 2071145805}
-  throwableSmokeGrenadePrefab: {fileID: 3676385681488648152, guid: 9e49b49e8f8e159498363c6b365edce7, type: 3}
   throwOrigin: {fileID: 0}
+  throwableSmokeGrenadePrefab: {fileID: 3676385681488648152, guid: 9e49b49e8f8e159498363c6b365edce7, type: 3}
   throwKey: 103
-  throwDistance: 3
-  throwFlightTime: 0.65
+  minimumThrowDistance: 1
+  maximumThrowDistance: 5
+  maximumChargeTime: 3
+  minimumFlightTime: 0.4
+  maximumFlightTime: 0.85
   targetHeightOffset: -0.55
   spinStrength: 8
   smokeGrenadeCount: 0
@@ -62966,6 +63181,59 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 7818786473050102258, guid: 6fa71175a9161324195297d95809a59e, type: 3}
   m_PrefabInstance: {fileID: 1654520866}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1655920162
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1655920164}
+  - component: {fileID: 1655920163}
+  m_Layer: 17
+  m_Name: SmokeSection_First
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!65 &1655920163
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1655920162}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 2.160124, y: 2.186733, z: 17.253866}
+  m_Center: {x: -0.11642635, y: -0.019852519, z: -2.1896353}
+--- !u!4 &1655920164
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1655920162}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0.29512882, y: -0.50699997, z: -6.1651907}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1851356572}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1659143296
 GameObject:
   m_ObjectHideFlags: 0
@@ -67620,6 +67888,59 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: ac873bccbde18f6409626b4d9047d860, type: 3}
   m_PrefabInstance: {fileID: 1848599688}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1851356571
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1851356572}
+  - component: {fileID: 1851356573}
+  m_Layer: 17
+  m_Name: SmokeSection
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!4 &1851356572
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1851356571}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 3.4048712, y: 1.737, z: 17.46519}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1655920164}
+  - {fileID: 1894898867}
+  - {fileID: 667878681}
+  - {fileID: 202049426}
+  - {fileID: 916259481}
+  - {fileID: 647024067}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1851356573
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1851356571}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 276a8208b4180f044a5e0e2f88fb878c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  leftWall: {fileID: 1655920163}
+  rightWall: {fileID: 916259480}
+  ceiling: {fileID: 647024068}
 --- !u!1001 &1851759580
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -69623,6 +69944,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   amount: 1
+  pickupMoveDuration: 0.5
+  pickupSpinDegrees: 180
   pickupSound: {fileID: 8300000, guid: 3afe017ca586c4d419718a4c467587bd, type: 3}
   pickupVolume: 1
 --- !u!1001 &1894382749
@@ -69687,6 +70010,59 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 719720401350026404, guid: 90e6445919f6f0047bc9b97f79a26322, type: 3}
   m_PrefabInstance: {fileID: 1894382749}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1894898866
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1894898867}
+  - component: {fileID: 1894898868}
+  m_Layer: 17
+  m_Name: SmokeSection_Bottom
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1894898867
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1894898866}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0.14512873, y: -0.50699997, z: 0.43480873}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1851356572}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &1894898868
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1894898866}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 21.299404, y: 2.1128366, z: 2.1134148}
+  m_Center: {x: 0.034350872, y: -0.046989083, z: 0.09129143}
 --- !u!1 &1895222362
 GameObject:
   m_ObjectHideFlags: 0
@@ -83304,6 +83680,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   amount: 1
+  pickupMoveDuration: 0.5
+  pickupSpinDegrees: 180
   pickupSound: {fileID: 8300000, guid: 3afe017ca586c4d419718a4c467587bd, type: 3}
   pickupVolume: 1
 --- !u!33 &3469287838279689840
@@ -92989,3 +93367,4 @@ SceneRoots:
   - {fileID: 1903869006}
   - {fileID: 543450652049758177}
   - {fileID: 1891489386}
+  - {fileID: 1851356572}
