@@ -19,7 +19,7 @@ public class SmokeGrenadeInventory : MonoBehaviour
     [SerializeField] private Transform throwOrigin;
     [SerializeField] private KeyCode throwKey = KeyCode.G;
 
-    [Tooltip("Horizontal landing distance in front of the player.")]
+    [Tooltip("Horizontal target distance in front of the player.")]
     [SerializeField, Min(0.5f)] private float throwDistance = 3f;
 
     [Tooltip("Approximate flight time to the target point.")]
@@ -167,7 +167,17 @@ public class SmokeGrenadeInventory : MonoBehaviour
             grenade.GetComponent<ThrownSmokeGrenade>();
 
         if (thrownSmoke != null)
+        {
+            // Arms the grenade. The fuse itself starts at first valid impact.
             thrownSmoke.StartFuse();
+        }
+        else
+        {
+            Debug.LogWarning(
+                "SmokeGrenadeInventory: ThrownSmokeGrenade is missing from the throwable prefab.",
+                grenade
+            );
+        }
 
         smokeGrenadeCount--;
         RefreshUI();

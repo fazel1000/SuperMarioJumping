@@ -60812,7 +60812,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 264a70b5bb15b7c43b37005ef1b12065, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  playerCamera: {fileID: 0}
+  playerCamera: {fileID: 398357590}
   pickupDistance: 3
   pickupMask:
     serializedVersion: 2
@@ -60820,7 +60820,7 @@ MonoBehaviour:
   pickupKey: 101
   smokeGrenadePanel: {fileID: 416244814}
   smokeGrenadeCountText: {fileID: 2071145805}
-  throwableSmokeGrenadePrefab: {fileID: 1711626076632244206, guid: 9e49b49e8f8e159498363c6b365edce7, type: 3}
+  throwableSmokeGrenadePrefab: {fileID: 3676385681488648152, guid: 9e49b49e8f8e159498363c6b365edce7, type: 3}
   throwOrigin: {fileID: 0}
   throwKey: 103
   throwDistance: 3
@@ -69623,6 +69623,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   amount: 1
+  pickupSound: {fileID: 8300000, guid: 3afe017ca586c4d419718a4c467587bd, type: 3}
+  pickupVolume: 1
 --- !u!1001 &1894382749
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -73337,7 +73339,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &2010997345
 Transform:
   m_ObjectHideFlags: 0
@@ -73347,7 +73349,7 @@ Transform:
   m_GameObject: {fileID: 2010997344}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -1036.1376, y: -747.0977, z: 845.40674}
+  m_LocalPosition: {x: -1036.1376, y: -747.0977, z: 857.62}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -83302,6 +83304,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   amount: 1
+  pickupSound: {fileID: 8300000, guid: 3afe017ca586c4d419718a4c467587bd, type: 3}
+  pickupVolume: 1
 --- !u!33 &3469287838279689840
 MeshFilter:
   m_ObjectHideFlags: 0
