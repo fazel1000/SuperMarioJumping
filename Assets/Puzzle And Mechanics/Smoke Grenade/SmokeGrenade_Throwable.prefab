@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 76315159845215135}
   - component: {fileID: 2532044471360323845}
   - component: {fileID: 9122734956788501172}
-  m_Layer: 0
+  m_Layer: 17
   m_Name: Smoke Grenade (2)
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -117,7 +117,7 @@ GameObject:
   - component: {fileID: 6406003892988265921}
   - component: {fileID: 7570997311668287265}
   - component: {fileID: 4680359795797087357}
-  m_Layer: 0
+  m_Layer: 17
   m_Name: SmokeGrenade_Throwable
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -315,7 +315,7 @@ MonoBehaviour:
     m_Bits: 4294967295
   minimumFloorNormalY: 0.65
   minimumLandingSpeed: 0.15
-  freezeDelayAfterLanding: 1
+  freezeDelayAfterLanding: 2
   freezeAfterLanding: 1
   makeCollidersTriggerAfterFreeze: 1
   impactSound: {fileID: 8300000, guid: 039b3db4ee22dcb4e96770d897d8b56d, type: 3}
@@ -341,7 +341,7 @@ GameObject:
   - component: {fileID: 3384129630825912312}
   - component: {fileID: 4538267484403980165}
   - component: {fileID: 8055681450958594767}
-  m_Layer: 0
+  m_Layer: 17
   m_Name: SmokeGrenade
   m_TagString: Untagged
   m_Icon: {fileID: 0}
