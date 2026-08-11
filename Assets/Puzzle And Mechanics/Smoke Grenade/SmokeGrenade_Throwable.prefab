@@ -372,7 +372,7 @@ VisualEffect:
   m_GameObject: {fileID: 7061393183526705699}
   m_Enabled: 1
   m_Asset: {fileID: 8926484042661614526, guid: d527db493ef9a7043a8e1d1b3ff8a8c4, type: 3}
-  m_InitialEventName: OnPlay
+  m_InitialEventName: DoNotPlay
   m_InitialEventNameOverriden: 1
   m_StartSeed: 0
   m_ResetSeedOnPlay: 1

@@ -222,8 +222,14 @@ public class ThrownSmokeGrenade : MonoBehaviour
 
         AlignSmokeVFXToGround();
 
+        // VFX START FIX:
+        // Reinit sends the Visual Effect component's Initial Event, so force
+        // that event to a harmless name and then explicitly send OnPlay.
+        // This avoids relying on the prefab's Initial Event Name setting.
+        smokeVFX.Stop();
+        smokeVFX.initialEventName = "DoNotPlay";
         smokeVFX.Reinit();
-        smokeVFX.Play();
+        smokeVFX.SendEvent("OnPlay");
 
         PlaySmokeStartSound();
     }
