@@ -232,39 +232,49 @@ public class ThrownSmokeGrenade : MonoBehaviour
     {
         Transform vfxTransform = smokeVFX.transform;
 
+        // IMPORTANT:
+        // Never use the grenade's rotation to decide the smoke direction.
+        // The grenade can roll and stop on any side, but smoke must always
+        // travel opposite gravity (normally World Up).
+        Vector3 downDirection =
+            Physics.gravity.sqrMagnitude > 0.0001f
+                ? Physics.gravity.normalized
+                : Vector3.down;
+
+        Vector3 upDirection = -downDirection;
+
         if (detachVFXOnSmokeStart)
             vfxTransform.SetParent(null, true);
 
         Vector3 rayOrigin =
             transform.position +
-            Vector3.up * groundRayStartHeight;
+            upDirection * groundRayStartHeight;
 
         if (Physics.Raycast(
                 rayOrigin,
-                Vector3.down,
+                downDirection,
                 out RaycastHit hit,
                 groundRayDistance,
                 groundMask,
                 QueryTriggerInteraction.Ignore))
         {
+            // Put the emitter slightly ABOVE the detected floor.
+            // We intentionally do not use hit.normal for direction because
+            // a slope could tilt the VFX and send part of the smoke downward.
             vfxTransform.position =
-                hit.point + hit.normal * smokeHeightOffset;
-
-            vfxTransform.rotation =
-                Quaternion.FromToRotation(
-                    Vector3.up,
-                    hit.normal
-                );
+                hit.point + upDirection * smokeHeightOffset;
         }
         else
         {
             vfxTransform.position =
                 transform.position +
-                Vector3.up * smokeHeightOffset;
-
-            vfxTransform.rotation =
-                Quaternion.identity;
+                upDirection * smokeHeightOffset;
         }
+
+        // Force the VFX local +Y axis to point opposite gravity.
+        // This completely ignores whatever rotation the grenade ended with.
+        vfxTransform.rotation =
+            Quaternion.FromToRotation(Vector3.up, upDirection);
     }
 
     private void PlayImpactSound()

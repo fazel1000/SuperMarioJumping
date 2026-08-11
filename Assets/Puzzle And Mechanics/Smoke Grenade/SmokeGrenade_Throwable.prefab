@@ -100,6 +100,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   amount: 1
+  pickupMoveDuration: 0.5
+  pickupSpinDegrees: 180
   pickupSound: {fileID: 8300000, guid: 3afe017ca586c4d419718a4c467587bd, type: 3}
   pickupVolume: 1
 --- !u!1 &3676385681488648152
@@ -308,12 +310,16 @@ MonoBehaviour:
   grenadeBody: {fileID: 6406003892988265921}
   smokeVFX: {fileID: 4538267484403980165}
   grenadeAudioSource: {fileID: 7570997311668287265}
-  impactSound: {fileID: 8300000, guid: 039b3db4ee22dcb4e96770d897d8b56d, type: 3}
-  impactVolume: 1
-  fuseSurfaceMask:
+  floorSurfaceMask:
     serializedVersion: 2
     m_Bits: 4294967295
-  minimumImpactSpeed: 0.15
+  minimumFloorNormalY: 0.65
+  minimumLandingSpeed: 0.15
+  freezeDelayAfterLanding: 1
+  freezeAfterLanding: 1
+  makeCollidersTriggerAfterFreeze: 1
+  impactSound: {fileID: 8300000, guid: 039b3db4ee22dcb4e96770d897d8b56d, type: 3}
+  impactVolume: 1
   fuseDelay: 1.5
   smokeStartSound: {fileID: 8300000, guid: f20e0f4366c6a914385377ac9033ed96, type: 3}
   smokeStartVolume: 1
@@ -366,7 +372,7 @@ VisualEffect:
   m_GameObject: {fileID: 7061393183526705699}
   m_Enabled: 1
   m_Asset: {fileID: 8926484042661614526, guid: d527db493ef9a7043a8e1d1b3ff8a8c4, type: 3}
-  m_InitialEventName: DoNotPlay
+  m_InitialEventName: OnPlay
   m_InitialEventNameOverriden: 1
   m_StartSeed: 0
   m_ResetSeedOnPlay: 1
