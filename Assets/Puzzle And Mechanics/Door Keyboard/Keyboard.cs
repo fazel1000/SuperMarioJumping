@@ -17,14 +17,6 @@ public class Keyboard : MonoBehaviour
     public AudioSource audio;
     public GameObject Object;
 
-    private Vector3 targetPosition =
-        new Vector3(4.024f, 0f, -1.651f);
-
-    // در از Y = 270 به Y = 180 می‌چرخد؛
-    // یعنی 90 درجه در جهت منفی محور Y.
-    private Quaternion targetRotation =
-        Quaternion.Euler(0f, 180f, 0f);
-
     [Header("Door Opening")]
     [Min(0.1f)]
     [Tooltip("مدت بازشدن نرم در")]
@@ -138,11 +130,12 @@ public class Keyboard : MonoBehaviour
 
         float elapsed = 0f;
 
-        Vector3 startPosition =
-            Object.transform.position;
-
         Quaternion startRotation =
             Object.transform.rotation;
+
+        // فقط 90 درجه حول محور Y می‌چرخد و هیچ تغییری در Position ایجاد نمی‌شود.
+        Quaternion targetRotation =
+            startRotation * Quaternion.Euler(0f, -90f, 0f);
 
         while (elapsed < duration)
         {
@@ -158,13 +151,6 @@ public class Keyboard : MonoBehaviour
                 progress *
                 (3f - 2f * progress);
 
-            Object.transform.position =
-                Vector3.Lerp(
-                    startPosition,
-                    targetPosition,
-                    smoothProgress
-                );
-
             Object.transform.rotation =
                 Quaternion.Slerp(
                     startRotation,
@@ -174,9 +160,6 @@ public class Keyboard : MonoBehaviour
 
             yield return null;
         }
-
-        Object.transform.position =
-            targetPosition;
 
         Object.transform.rotation =
             targetRotation;
