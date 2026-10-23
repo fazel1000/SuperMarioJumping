@@ -1,9 +1,14 @@
 fileFormatVersion: 2
-guid: 0cbf0a51284f1b747a413b76f04b725d
+guid: 4c13e403cabee974b8562b8f85dcf306
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Trapdoor Material
+    second: {fileID: 2100000, guid: 7c25ab398b1a82244ad71f963d92b0c9, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
