@@ -13,6 +13,12 @@ public class ThrownSmokeGrenade : MonoBehaviour
     [Tooltip("Recommended: AudioSource on the grenade root with Spatial Blend = 1.")]
     [SerializeField] private AudioSource grenadeAudioSource;
 
+    [Header("Smoke gameplay")]
+    [SerializeField, Min(0.1f)] private float cloudRadius = 3f;
+    // Graph emits for 10-25 seconds; particles live another 7-10 seconds.
+    // Bound stale GPU counts (e.g. when the effect is culled off camera).
+    private const float MaxCloudTime = 36f;
+
     [Header("Floor Detection")]
     [Tooltip("Only these layers can count as a floor landing.")]
     [SerializeField] private LayerMask floorSurfaceMask = ~0;
@@ -232,6 +238,34 @@ public class ThrownSmokeGrenade : MonoBehaviour
         smokeVFX.SendEvent("OnPlay");
 
         PlaySmokeStartSound();
+        StartCoroutine(CheckExposure());
+    }
+
+    private IEnumerator CheckExposure()
+    {
+        float began = Time.time;
+        float lastAlive = began;
+        bool seenParticles = false;
+        var poll = new WaitForSeconds(0.08f);
+        while (smokeVFX && smokeVFX.isActiveAndEnabled && isActiveAndEnabled)
+        {
+            float now = Time.time;
+            float age = now - began;
+            if (age >= MaxCloudTime) yield break;
+            // Allow for asynchronous particle readback and short zero-count gaps.
+            if (smokeVFX.aliveParticleCount > 0)
+            {
+                seenParticles = true;
+                lastAlive = now;
+            }
+            else if (seenParticles && now - lastAlive > 0.16f)
+            {
+                yield break;
+            }
+            if (seenParticles || age < 1f)
+                SmokeCoughResponse.CheckCloud(smokeVFX.transform.position, cloudRadius);
+            yield return poll;
+        }
     }
 
     private void AlignSmokeVFXToGround()
@@ -334,6 +368,7 @@ public class ThrownSmokeGrenade : MonoBehaviour
 
     private void OnDisable()
     {
+        StopAllCoroutines();
         if (fuseRoutine != null)
         {
             StopCoroutine(fuseRoutine);

@@ -1,0 +1,196 @@
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/SmokeCoughResponse.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/SmokeCoughResponse.cs
+index e66b2d6..7f71e5c 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/SmokeCoughResponse.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/SmokeCoughResponse.cs	
+@@ -6,7 +6,13 @@ using UnityEngine.AI;
+ [DefaultExecutionOrder(500)]
+ public sealed class SmokeCoughResponse : MonoBehaviour
+ {
+-    private const float Duration = 7f;
++    [Header("Recovery after the last cloud")]
++    [SerializeField, Min(0f)] private float minimumTail = 2f;
++    [SerializeField, Min(0f)] private float maximumTail = 4f;
++    [SerializeField, Min(.1f)] private float accelerationTime = 2.5f;
++    private float lastContact, tail, originalSpeed, resumeAt;
++    private bool ramping;
++    private float Remaining => lastContact + tail - Time.time;
+     // Peaks of the two coughing bouts in GuardCough.wav.
+     private static readonly float[] Beats = { .23f, .69f, 1.14f, 1.8f, 2.43f, 4.08f, 4.56f, 5.22f, 5.68f };
+     private static readonly HashSet<SmokeCoughResponse> Active = new HashSet<SmokeCoughResponse>();
+@@ -47,14 +53,15 @@ public sealed class SmokeCoughResponse : MonoBehaviour
+     private void OnDisable()
+     {
+         Active.Remove(this);
+-        Recover();
++        StopCough();
++        FinishRamp();
+     }
+ 
+-    internal static void CheckCloud(Vector3 origin, float radius, HashSet<SmokeCoughResponse> exposed)
++    internal static void CheckCloud(Vector3 origin, float radius)
+     {
+         foreach (var npc in Active)
+         {
+-            if (!npc || exposed.Contains(npc) || !npc.agent || !npc.agent.isActiveAndEnabled ||
++            if (!npc || !npc.agent || !npc.agent.isActiveAndEnabled ||
+                 !npc.agent.isOnNavMesh || !npc.chase || !npc.chase.IsChasing) continue;
+             Vector3 delta = npc.transform.position - origin;
+             if (Mathf.Abs(delta.y) > 2f) continue;
+@@ -63,13 +70,22 @@ public sealed class SmokeCoughResponse : MonoBehaviour
+             if (Physics.Raycast(origin + Vector3.up, delta.normalized, out var hit,
+                 delta.magnitude, npc.walls, QueryTriggerInteraction.Ignore) &&
+                 !hit.collider.transform.IsChildOf(npc.transform)) continue;
+-            exposed.Add(npc);
+-            if (!npc.IsCoughing && !npc.agent.isStopped) npc.Begin();
++            npc.Expose();
+         }
+     }
+ 
+-    private void Begin()
++    private void Expose()
+     {
++        float now = Time.time;
++        if (!IsCoughing && agent.isStopped) return;
++        // Every overlapping cloud refreshes the same contact. Roll once per exposure.
++        if (!IsCoughing || now - lastContact > .25f)
++            tail = Random.Range(minimumTail, Mathf.Max(minimumTail, maximumTail));
++        lastContact = now;
++        if (IsCoughing) return;
++
++        FinishRamp();
++        originalSpeed = agent.speed;
+         started = Time.time;
+         IsCoughing = true;
+         wasRotating = agent.updateRotation;
+@@ -81,21 +97,60 @@ public sealed class SmokeCoughResponse : MonoBehaviour
+         if (wasSolving) ik.enabled = false;
+         if (body) { savedSpeed = body.speed; body.speed = 0f; }
+         if (runAudio) { runVolume = runAudio.volume; runAudio.volume *= .1f; }
+-        if (voice.clip) voice.Play();
++        voice.volume = 1f;
++        PlayBout();
++    }
++
++    private void PlayBout()
++    {
++        if (!voice.clip) return;
++        voice.pitch = Random.Range(.91f, 1.04f);
++        voice.Play();
+     }
+ 
+     private void Update()
+     {
++        if (ramping)
++        {
++            float u = Mathf.SmoothStep(0f, 1f, (Time.time - resumeAt) / Mathf.Max(.1f, accelerationTime));
++            if (agent) agent.speed = originalSpeed * u;
++            if (body) body.speed = savedSpeed * Mathf.Lerp(.16f, 1f, u);
++            if (runAudio) runAudio.volume = runVolume * Mathf.Lerp(.1f, 1f, u);
++            if (u >= 1f) FinishRamp();
++            return;
++        }
++
+         if (!IsCoughing) return;
+         RestorePose();
+-        if (Time.time - started >= Duration) Recover();
++        if (Remaining <= 0f)
++        {
++            agent.speed = 0f;
++            StopCough();
++            ramping = true;
++            resumeAt = Time.time;
++            if (body) body.speed = savedSpeed * .16f;
++            if (runAudio) runAudio.volume = runVolume * .1f;
++            return;
++        }
++        if (Time.timeScale <= 0f) return;
++        voice.volume = Mathf.SmoothStep(0f, 1f, Remaining / .55f);
++        if (!voice.isPlaying && !AudioListener.pause && Remaining > .38f) PlayBout();
++    }
++
++    private void FinishRamp()
++    {
++        if (!ramping) return;
++        if (agent) agent.speed = originalSpeed;
++        if (body) body.speed = savedSpeed;
++        if (runAudio) runAudio.volume = runVolume;
++        ramping = false;
+     }
+ 
+     private void LateUpdate()
+     {
+         if (!IsCoughing || !spine) return;
+-        float t = Time.time - started;
+-        float weight = Mathf.SmoothStep(0f, 1f, Mathf.Min(t / .32f, (Duration - t) / .76f));
++        float t = voice.isPlaying ? voice.time : -1f;
++        float weight = Mathf.SmoothStep(0f, 1f, Mathf.Min((Time.time - started) / .32f, Remaining / .85f));
+         float pulse = 0f;
+         foreach (float at in Beats)
+         {
+@@ -103,7 +158,7 @@ public sealed class SmokeCoughResponse : MonoBehaviour
+             pulse += Mathf.Exp(-x * x);
+         }
+         var rotation = Quaternion.AngleAxis(weight * (bendDegrees + 10f * pulse +
+-            1.8f * Mathf.Sin(t * 5f)), transform.right);
++            1.8f * Mathf.Sin((Time.time - started) * 5f)), transform.right);
+         basePose = spine.localRotation;
+         // Face, shoulders and weapon are on a separate rig branch.
+         // Rotate both branches about the same lumbar pivot.
+@@ -126,7 +181,7 @@ public sealed class SmokeCoughResponse : MonoBehaviour
+         bent = false;
+     }
+ 
+-    private void Recover()
++    private void StopCough()
+     {
+         if (!IsCoughing) return;
+         RestorePose();
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/ThrownSmokeGrenade.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/ThrownSmokeGrenade.cs
+index 95f9989..74025b9 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/ThrownSmokeGrenade.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/ThrownSmokeGrenade.cs	
+@@ -15,7 +15,9 @@ public class ThrownSmokeGrenade : MonoBehaviour
+ 
+     [Header("Smoke gameplay")]
+     [SerializeField, Min(0.1f)] private float cloudRadius = 3f;
+-    [SerializeField, Min(0.1f)] private float cloudLifetime = 10f;
++    // Graph emits for 10-25 seconds; particles live another 7-10 seconds.
++    // Bound stale GPU counts (e.g. when the effect is culled off camera).
++    private const float MaxCloudTime = 36f;
+ 
+     [Header("Floor Detection")]
+     [Tooltip("Only these layers can count as a floor landing.")]
+@@ -241,12 +243,28 @@ public class ThrownSmokeGrenade : MonoBehaviour
+ 
+     private IEnumerator CheckExposure()
+     {
+-        var exposed = new System.Collections.Generic.HashSet<SmokeCoughResponse>();
+-        float end = Time.time + cloudLifetime;
+-        while (Time.time < end && smokeVFX != null && isActiveAndEnabled)
++        float began = Time.time;
++        float lastAlive = began;
++        bool seenParticles = false;
++        var poll = new WaitForSeconds(0.08f);
++        while (smokeVFX && smokeVFX.isActiveAndEnabled && isActiveAndEnabled)
+         {
+-            SmokeCoughResponse.CheckCloud(smokeVFX.transform.position, cloudRadius, exposed);
+-            yield return new WaitForSeconds(0.08f);
++            float now = Time.time;
++            float age = now - began;
++            if (age >= MaxCloudTime) yield break;
++            // Allow for asynchronous particle readback and short zero-count gaps.
++            if (smokeVFX.aliveParticleCount > 0)
++            {
++                seenParticles = true;
++                lastAlive = now;
++            }
++            else if (seenParticles && now - lastAlive > 0.16f)
++            {
++                yield break;
++            }
++            if (seenParticles || age < 1f)
++                SmokeCoughResponse.CheckCloud(smokeVFX.transform.position, cloudRadius);
++            yield return poll;
+         }
+     }
+ 

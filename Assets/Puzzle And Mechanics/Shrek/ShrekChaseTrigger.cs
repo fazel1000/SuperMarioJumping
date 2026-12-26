@@ -58,6 +58,11 @@ public class ShrekChaseTrigger : MonoBehaviour
 
     private bool hasTriggered;
     private bool isChasing;
+    internal bool Searching { get; set; }
+    public bool IsChasing => isChasing;
+    public Transform PursuitTarget => player;
+    public Transform Hammer => chaseWeapon;
+    public void EndPursuit() => isChasing = false;
     private bool weaponAttached;
     private float nextDestinationUpdateTime;
 
@@ -87,18 +92,32 @@ public class ShrekChaseTrigger : MonoBehaviour
         }
     }
 
+    internal CellarEntrance Cellar { get; private set; }
+
+    private void Start()
+    {
+        if (gameObject.scene.name != "Shrek Play Room") return;
+        var panel=GameObject.Find("Trapdoor1/Trapdoor");
+        var hero=player ? player.GetComponent<GameCreator.Runtime.Characters.Character>() : null;
+        if (!hero || !panel || !panel.GetComponent<BoxCollider>() || !shrekAgent)
+        {
+            Debug.LogError("The cellar needs Trapdoor1/Trapdoor, Player and the pursuit agent.",this);
+            return;
+        }
+        GetComponent<Collider>().enabled=false;
+        Cellar=panel.transform.parent.gameObject.AddComponent<CellarEntrance>();
+        Cellar.Bind(this,hero,shrekAgent,panel.transform);
+    }
+
     private void OnTriggerEnter(Collider other)
     {
-        if (hasTriggered || player == null)
-            return;
+        if (gameObject.scene.name == "Shrek Play Room" || !player) return;
+        if (other.transform==player || other.transform.IsChildOf(player)) AwakenFromCellar();
+    }
 
-        bool playerEntered =
-            other.transform == player ||
-            other.transform.IsChildOf(player);
-
-        if (!playerEntered)
-            return;
-
+    internal void AwakenFromCellar()
+    {
+        if (hasTriggered || !player) return;
         hasTriggered = true;
 
         DisableRandomBehaviours();
@@ -167,6 +186,8 @@ public class ShrekChaseTrigger : MonoBehaviour
             yield break;
         }
 
+        if (!shrekAgent.isOnNavMesh && NavMesh.SamplePosition(shrekAgent.transform.position,
+            out var landing,1.6f,shrekAgent.areaMask)) shrekAgent.Warp(landing.position);
         if (!shrekAgent.isOnNavMesh)
         {
             Debug.LogError(
@@ -257,7 +278,7 @@ public class ShrekChaseTrigger : MonoBehaviour
 
     private void Update()
     {
-        if (!isChasing ||
+        if (Searching || !isChasing ||
             shrekAgent == null ||
             player == null ||
             !shrekAgent.isOnNavMesh)
@@ -271,6 +292,7 @@ public class ShrekChaseTrigger : MonoBehaviour
         nextDestinationUpdateTime =
             Time.time + destinationUpdateInterval;
 
-        shrekAgent.SetDestination(player.position);
+        if (!shrekAgent.isOnOffMeshLink)
+            shrekAgent.SetDestination(Cellar ? Cellar.Goal : player.position);
     }
 }

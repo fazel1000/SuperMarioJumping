@@ -1,0 +1,368 @@
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/CellarEntrance.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/CellarEntrance.cs
+index 5ea3d33..21b7366 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/CellarEntrance.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/CellarEntrance.cs	
+@@ -30,7 +30,8 @@ public sealed class CellarEntrance : MonoBehaviour
+     {
+         if(under)previousHeight=height;
+     }
+-    internal Vector3 Goal => room.Connected && opening ? room.ChaseGoal(hero.Feet,guard.transform.position) : hero.Feet;
++    internal Vector3 Goal => (Sealed || reservingStairs) ? room.Top :
++        room.Connected && opening ? room.ChaseGoal(hero.Feet,guard.transform.position) : hero.Feet;
+     internal float Arch
+     {
+         get
+@@ -43,10 +44,16 @@ public sealed class CellarEntrance : MonoBehaviour
+     internal void Bind(ShrekChaseTrigger owner,Character player,NavMeshAgent npc,Transform panel)
+     {
+         hero=player; guard=npc;chase=owner;lid=panel;
++        combat=guard.GetComponent<HammerEncounter>();
++        latch=Resources.Load<AudioClip>("WardrobeLatch");
+         door=lid.GetComponent<BoxCollider>();
+         lid.localRotation=Quaternion.identity;
+         door.enabled=true;
+         room=new CellarRoom(lid.parent);
++        // Keep the player on the reachable side of the prompt when the hatch is shut.
++        lowerGate=room.Root.gameObject.AddComponent<BoxCollider>();
++        lowerGate.center=new Vector3(0,1.43f,3.56f);
++        lowerGate.size=new Vector3(1.82f,2.86f,.075f);
+         timber=lid.parent.gameObject.AddComponent<AudioSource>();
+         timber.playOnAwake=false;timber.spatialBlend=1;timber.minDistance=2.7f;timber.maxDistance=14;
+         timber.clip=Resources.Load<AudioClip>("CellarHatch");
+@@ -109,9 +116,178 @@ public sealed class CellarEntrance : MonoBehaviour
+         onLid=feet.z>-.22f && Mathf.Abs(feet.x)<1.18f;
+         return true;
+     }
++    // The initial possession sequence is independent of subsequent door cycles.
++    float lidAmount, lidTarget, unlockAt, pullAt=-1;
++    bool sawEntry, below, safe, crossing, ascending, savedInput, reservingStairs;
++    float releaseStairs;
++    BoxCollider lowerGate;
++    bool GuardBelow => guard.transform.position.y<room.Root.position.y+1.5f;
++    float pathTime, pathDuration, guideHeight;
++    Vector3 guideFrom;
++    CharacterController capsule;
++    HammerEncounter combat;
++    AudioClip latch;
++    WardrobeDirector Search => combat ? combat.Corridor : null;
++    bool ActiveGuard => chase.IsChasing && guard.isActiveAndEnabled && guard.isOnNavMesh;
++    bool OnLink => ActiveGuard && guard.isOnOffMeshLink &&
++        (guard.transform.position-room.Root.TransformPoint(0,1.9f,2)).sqrMagnitude<18f;
++    internal bool Concealed => below && safe && lidTarget==0;
++    internal bool Sealed => below && (lidTarget==0 || lidAmount<1);
++    bool settled => lidAmount==lidTarget;
++    string hint;
++
++    bool SeesDescent()
++    {
++        return ActiveGuard && Search!=null && Search.SeesPlayer() &&
++               guard.transform.position.y>room.Root.position.y+3f;
++    }
++
++    void SetLid(bool open,bool forced=false)
++    {
++        if(!open)
++        {
++            if(OnLink)return;
++            if(ActiveGuard && !guard.isStopped && !guard.isOnOffMeshLink)guard.ResetPath();
++            reservingStairs=false;
++            room.Disconnect();
++            safe=!sawEntry;
++            if(safe)Search?.PatrolAfterHiding();
++            else Search?.PursueWitness();
++        }
++        lidTarget=open ? 1f : 0f;
++        lidSpeed=forced ? 1.75f : 1f;
++        pullAt=-1f;focus=false;
++        timber.pitch=forced ? .8f : open ? 1 : 1.22f;
++        timber.Play();
++        if(forced && latch)timber.PlayOneShot(latch,.9f);
++    }
++    float lidSpeed=1;
++    void DoorUpdate()
++    {
++        if(!settled)
++        {
++            lidAmount=Mathf.MoveTowards(lidAmount,lidTarget,Time.deltaTime*lidSpeed/Turn);
++            lid.localRotation=Quaternion.Euler(0,0,-90f*Mathf.SmoothStep(0,1,lidAmount));
++            if(settled && lidTarget==0 && latch)timber.PlayOneShot(latch,.69f);
++        }
++        lowerGate.enabled=below && !crossing && (lidAmount<1 || lidTarget==0);
++        if(reservingStairs && !crossing && Time.time>=releaseStairs)reservingStairs=false;
++        if(!reservingStairs && lidAmount==1 && lidTarget==1 && !room.Connected && Time.time>=nextBake)
++        {
++            room.Connect(guard.agentTypeID);nextBake=Time.time+2;
++            if(!room.Connected)Debug.LogWarning("Cellar: retrying the stairs link.",this);
++        }
++        if(!below || !sawEntry || lidTarget!=0 || !settled || !ActiveGuard ||
++           guard.isStopped || OnLink || (combat && combat.Busy))
++        {
++            pullAt=-1;return;
++        }
++        Vector3 delta=room.Top-guard.transform.position;
++        delta.y=0;
++        if(delta.sqrMagnitude>3.61f || guard.transform.position.y<room.Root.position.y+3f)
++        {pullAt=-1;return;}
++        Vector3 front=guard.transform.position+Vector3.up*1.47f;
++        Vector3 target=room.Root.TransformPoint(0,3.99f,.25f);
++        if(Search==null || !Search.Clear(front,target)){pullAt=-1;return;}
++        guard.transform.rotation=Quaternion.RotateTowards(guard.transform.rotation,
++            Quaternion.LookRotation(Vector3.ProjectOnPlane(target-front,Vector3.up)),Time.deltaTime*315f);
++        if(pullAt<0)pullAt=Time.time+.53f;
++        if(Time.time>=pullAt)SetLid(true,true);
++    }
++
++    void BeginPassage(bool up,Vector3 p)
++    {
++        ascending=up;crossing=true;guideFrom=p;pathTime=0;
++        pathDuration=Mathf.Clamp(Mathf.Abs((up?-.5f:4.43f)-p.z)/2.05f,1.25f,2.52f);
++        savedInput=hero.Player.IsControllable;
++        hero.Player.IsControllable=false;
++        under=true;previousHeight=hero.Motion.Height;ceilingLimit=previousHeight;
++        capsule=hero.GetComponent<CharacterController>();
++        if(!up)
++        {
++            sawEntry=SeesDescent();safe=false;
++            // Avoid two bodies entering the narrow link simultaneously. Leave a brief
++            // opportunity to close it once the player can interact again.
++            if(room.Connected && !OnLink && !GuardBelow)
++            {
++                reservingStairs=true;
++                if(ActiveGuard && !guard.isStopped && !guard.isOnOffMeshLink && !chase.Searching)guard.ResetPath();
++                room.Disconnect();nextBake=0;
++            }
++            if(sawEntry)Search?.PursueWitness();
++        }
++    }
++
++    void Guide()
++    {
++        hero.Player.IsControllable=false;
++        pathTime+=Time.deltaTime;
++        float t=Mathf.Clamp01(pathTime/pathDuration);
++        float travel=t-Mathf.Sin(t*2*Mathf.PI)*.063f;
++        float z=Mathf.Lerp(guideFrom.z,ascending?-.5f:4.43f,travel);
++        float x=Mathf.Lerp(guideFrom.x,0,Mathf.SmoothStep(0,1,t*3.6f));
++        float floor=Mathf.Clamp(3.8f-.95f*z,0,3.8f);
++        float weight=Mathf.Min(Mathf.InverseLerp(-.1f,.88f,z),1-Mathf.InverseLerp(2.23f,3.34f,z));
++        guideHeight=Mathf.Lerp(previousHeight,Mathf.Max(.74f,hero.Motion.Radius*2f+.08f),Mathf.SmoothStep(0,1,weight));
++        ceilingLimit=guideHeight;
++        // Keep the GC centre and physical capsule in sync even between fixed steps.
++        hero.Motion.Height=guideHeight;
++        if(capsule)capsule.height=guideHeight;
++        float lift=.015f+.09f*Mathf.Clamp01(Mathf.Min(z,4-z)*5f);
++        float y=Mathf.Lerp(guideFrom.y,floor+lift,Mathf.SmoothStep(0,1,t*7));
++        hero.Driver.ResetVerticalVelocity();
++        hero.Driver.SetPosition(room.Root.TransformPoint(x,y,z));
++        if(!ascending && !sawEntry && z<=2.35f && SeesDescent())
++        {
++            sawEntry=true;Search?.PursueWitness();
++        }
++        if(t<1)return;
++        below=!ascending;
++        if(below)releaseStairs=Time.time+1.6f;
++        if(ascending){sawEntry=false;safe=false;}
++        EndPassage();
++        unlockAt=Time.time+.09f;
++    }
++    void EndPassage()
++    {
++        if(!crossing)return;
++        crossing=false;
++        if(hero && hero.Player!=null && !hero.IsDead)hero.Player.IsControllable=savedInput;
++        Restore();
++    }
++
++    void PassageInput()
++    {
++        if(crossing || hero.IsDead || !hero.Player.IsControllable || Time.time<unlockAt)return;
++        var p=room.Root.InverseTransformPoint(hero.Feet);
++        bool centered=Mathf.Abs(p.x)<.85f;
++        if(!below)
++        {
++            if(lidAmount==1 && centered && p.z<2.12f && p.y>1.68f)
++            {
++                // Support a deliberate step as well as an E press at the sill.
++                if(p.z>=-.055f)BeginPassage(false,p);
++                else if(p.z>-.94f && view && view.transform.forward.z>.2f)
++                {
++                    focus=true;hint="E   DESCEND";
++                    if(Input.GetKeyDown(KeyCode.E)){focus=false;BeginPassage(false,p);}
++                }
++            }
++            return;
++        }
++        if(!centered || p.z<3.2f || p.z>5.95f || p.y>1.2f)return;
++        if(settled && !OnLink && !GuardBelow)
++        {
++            focus=true;
++            hint=lidTarget==1?"E   CLOSE HATCH":"E   OPEN HATCH";
++            if(Input.GetKeyDown(KeyCode.E)){SetLid(lidTarget==0);return;}
++        }
++        if(p.z<=3.99f && lidAmount==1 && lidTarget==1){focus=false;BeginPassage(true,p);}
++    }
++
+     void Update()
+     {
+-        focus=false;
++        focus=false;hint="E";
+         if(room==null || !hero || !guard || Time.timeScale<=0f)return;
+         if(!view)view=Camera.main;
+         if(!opening)
+@@ -138,20 +314,12 @@ public sealed class CellarEntrance : MonoBehaviour
+                 if(u<1)return;
+                 clearing=false;hero.Player.IsControllable=true;
+             }
+-            opening=true;focus=false;openedAt=Time.time;
++            opening=true;focus=false;openedAt=Time.time;lidTarget=1;
+             timber.Play();fog.Play();
+         }
+         float t=Time.time-openedAt;
+-        if(t<Turn+.2f || !released)
+-        {
+-            float turn=Mathf.SmoothStep(0,1,t/Turn);
+-            lid.localRotation=Quaternion.Euler(0,0,-90f*turn);
+-        }
+-        if(t>Turn && !room.Connected && Time.time>=nextBake)
+-        {
+-            room.Connect(guard.agentTypeID);nextBake=Time.time+3f;
+-            if(!room.Connected) Debug.LogWarning("Cellar link unavailable. Retrying corridor connection.",this);
+-        }
++        DoorUpdate();
++        PassageInput();
+         if(t>=Delay && !released)
+         {
+             if(!windStarted){windStarted=true;wind.Play();}
+@@ -196,22 +364,22 @@ public sealed class CellarEntrance : MonoBehaviour
+     }
+     void LateUpdate()
+     {
+-        if(!opening || !hero || hero.IsDead || hero.Motion==null || Time.timeScale<=0)return;
+-        Vector3 p=room.Root.InverseTransformPoint(hero.Feet);
+-        // Short headroom beneath the rear edge. Never grow the capsule through the lintel.
+-        float weight=Mathf.Min(Mathf.InverseLerp(.31f,1.17f,p.z),1-Mathf.InverseLerp(1.93f,2.94f,p.z));
+-        if(Mathf.Abs(p.x)>1.02f || p.y>4.02f || p.y<.15f)weight=0;
+-        if(weight>0)
+-        {
+-            if(!under){previousHeight=hero.Motion.Height;under=true;}
+-            ceilingLimit=Mathf.Lerp(previousHeight,.93f,Mathf.SmoothStep(0,1,weight));
+-            hero.Motion.Height=ceilingLimit;
+-        }
+-        else Restore();
++        if(!crossing || Time.timeScale<=0)return;
++        if(!hero || hero.IsDead || hero.Motion==null){EndPassage();return;}
++        Guide();
+     }
+     internal void LowerView(ref Vector3 pos)
+     {
+-        if(under && hero) pos.y=Mathf.Min(pos.y,hero.Feet.y+ceilingLimit-.105f);
++        if(under && hero)
++        {
++            var feet=hero.Feet;
++            pos.y=Mathf.Clamp(pos.y,feet.y+.38f,feet.y+ceilingLimit-.105f);
++            if(crossing)
++            {
++                float w=Mathf.SmoothStep(0,1,Mathf.Min(pathTime,pathDuration-pathTime)/.24f);
++                pos.x=Mathf.Lerp(pos.x,feet.x,w);pos.z=Mathf.Lerp(pos.z,feet.z,w);
++            }
++        }
+     }
+     void Restore()
+     {
+@@ -224,13 +392,13 @@ public sealed class CellarEntrance : MonoBehaviour
+         if(prompt==null)prompt=new GUIStyle(GUI.skin.box){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
+         int px=Mathf.Clamp(Screen.height/35,18,40);prompt.fontSize=px;
+         prompt.normal.textColor=new Color(1,.91f,.74f);
+-        float w=px*1.8f;
+-        GUI.Box(new Rect((Screen.width-w)/2,Screen.height*.55f,w,px*1.7f),"E",prompt);
++        float w=px*(hint=="E"?1.8f:10.8f);
++        GUI.Box(new Rect((Screen.width-w)/2,Screen.height*.55f,w,px*1.7f),hint,prompt);
+     }
+     void OnDisable()
+     {
+         if(clearing && hero && hero.Player!=null)hero.Player.IsControllable=true;
+-        clearing=false;Restore();
++        clearing=false;EndPassage();Restore();
+     }
+     void OnDestroy()
+     {
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/CellarRoom.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/CellarRoom.cs
+index 75c8252..d57ed6c 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/CellarRoom.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/CellarRoom.cs	
+@@ -14,6 +14,12 @@ internal sealed class CellarRoom
+     NavMeshLinkInstance link;
+     NavMeshData nav;
+     Vector3 upper,lower;
++    internal Vector3 Top => upper;
++    internal void Disconnect()
++    {
++        if(link.valid)link.Remove();
++        link=default;
++    }
+     public bool Connected => link.valid;
+     public Transform Root => root;
+ 
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/HammerEncounter.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/HammerEncounter.cs
+index 4c382d5..eef58e0 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/HammerEncounter.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/HammerEncounter.cs	
+@@ -9,6 +9,7 @@ using GameCreator.Runtime.Characters;
+ public sealed class HammerEncounter : MonoBehaviour
+ {
+     private WardrobeDirector hiding;
++    internal WardrobeDirector Corridor => hiding;
+     private bool execution;
+     private enum Phase { Hunt, Rage, Attack, Down }
+     public const float RageLength = 2.34f;
+@@ -175,6 +176,7 @@ public sealed class HammerEncounter : MonoBehaviour
+ 
+     private bool InReach(float range, float facing)
+     {
++        if(chase.Cellar && chase.Cellar.Sealed)return false;
+         Vector3 origin = transform.position + Vector3.up * 1.12f;
+         Vector3 delta = target.position - origin;
+         if (Mathf.Abs(delta.y) > 1.18f) return false;
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeDirector.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeDirector.cs
+index 97f61a7..b0696fc 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeDirector.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeDirector.cs	
+@@ -63,7 +63,7 @@ internal sealed class WardrobeDirector
+             floor.y=h.point.y;
+         return new WardrobeModel(kit,container,floor,yaw,index);
+     }
+-    bool Clear(Vector3 a,Vector3 b)
++    internal bool Clear(Vector3 a,Vector3 b)
+     {
+         Vector3 delta=b-a;
+         int n=Physics.RaycastNonAlloc(a,delta.normalized,hits,delta.magnitude,~0,QueryTriggerInteraction.Ignore);
+@@ -74,9 +74,9 @@ internal sealed class WardrobeDirector
+         }
+         return n<hits.Length;
+     }
+-    bool SeesPlayer()
++    internal bool SeesPlayer()
+     {
+-        if(!Navigable || Blind) return false;
++        if(!Navigable || Blind || (chase.Cellar && chase.Cellar.Concealed)) return false;
+         Vector3 eyes=guard.position+Vector3.up*1.68f;
+         Vector3 chest=player.transform.position+Vector3.up*.16f;
+         Vector3 flat=Vector3.ProjectOnPlane(chest-eyes,Vector3.up);
+@@ -126,6 +126,17 @@ internal sealed class WardrobeDirector
+         current.Play(kit.hinge,.78f,1.13f);
+         StartSearch(); heading=false; pass=true;
+     }
++    internal void PatrolAfterHiding()
++    {
++        if(Occupied)return;
++        StartSearch();
++        heading=pass=witnessed=false;
++        past=Vector3.zero;
++    }
++    internal void PursueWitness()
++    {
++        if(!Occupied)StopSearch();
++    }
+     void StartSearch()
+     {
+         if(!patrolActive)

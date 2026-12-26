@@ -1,0 +1,57 @@
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/EquipmentRoomDoor.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/EquipmentRoomDoor.cs
+index e7c3b15..e3311f6 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/EquipmentRoomDoor.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/EquipmentRoomDoor.cs	
+@@ -20,6 +20,37 @@ public class EquipmentRoomDoor : MonoBehaviour
+     private Quaternion closedRotation;
+     private Quaternion openRotation;
+ 
++    [Header("Handle interaction")]
++    [SerializeField] private bool allowInteraction = false;
++    [SerializeField, Min(0.1f)] private float interactionDistance = 3f;
++    [SerializeField] private KeyCode interactionKey = KeyCode.E;
++
++    private void Update()
++    {
++        if (!allowInteraction || moving || Time.timeScale <= 0f ||
++            !Input.GetKeyDown(interactionKey))
++            return;
++
++        Camera cam = Camera.main;
++        if (cam == null || !TryGetComponent(out BoxCollider handle) || !handle.enabled)
++            return;
++
++        Ray ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
++        if (!handle.Raycast(ray, out RaycastHit handleHit, interactionDistance))
++            return;
++
++        // The handle overlaps the door leaf. Only other solid objects block use.
++        int mask = Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Player");
++        foreach (RaycastHit hit in Physics.RaycastAll(
++            ray, handleHit.distance, mask, QueryTriggerInteraction.Ignore))
++        {
++            if (!hit.collider.transform.IsChildOf(doorTransform))
++                return;
++        }
++
++        Interact();
++    }
++
+     void Start()
+     {
+         if (doorTransform == null)
+diff --git a/Assets/Scene/Shrek Play Room.unity b/Assets/Scene/Shrek Play Room.unity
+index 87ea6be..eda6663 100644
+--- a/Assets/Scene/Shrek Play Room.unity	
++++ b/Assets/Scene/Shrek Play Room.unity	
+@@ -47338,6 +47338,10 @@ PrefabInstance:
+       propertyPath: m_Name
+       value: Door Enter (3)
+       objectReference: {fileID: 0}
++    - target: {fileID: 5413071363626151445, guid: f54d974c8bfd3204cb40faf9262c9e73, type: 3}
++      propertyPath: allowInteraction
++      value: 1
++      objectReference: {fileID: 0}
+     - target: {fileID: 5413071363626151445, guid: f54d974c8bfd3204cb40faf9262c9e73, type: 3}
+       propertyPath: audioSource
+       value: 

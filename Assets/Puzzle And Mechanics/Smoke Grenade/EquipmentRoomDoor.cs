@@ -20,6 +20,37 @@ public class EquipmentRoomDoor : MonoBehaviour
     private Quaternion closedRotation;
     private Quaternion openRotation;
 
+    [Header("Handle interaction")]
+    [SerializeField] private bool allowInteraction = false;
+    [SerializeField, Min(0.1f)] private float interactionDistance = 3f;
+    [SerializeField] private KeyCode interactionKey = KeyCode.E;
+
+    private void Update()
+    {
+        if (!allowInteraction || moving || Time.timeScale <= 0f ||
+            !Input.GetKeyDown(interactionKey))
+            return;
+
+        Camera cam = Camera.main;
+        if (cam == null || !TryGetComponent(out BoxCollider handle) || !handle.enabled)
+            return;
+
+        Ray ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+        if (!handle.Raycast(ray, out RaycastHit handleHit, interactionDistance))
+            return;
+
+        // The handle overlaps the door leaf. Only other solid objects block use.
+        int mask = Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Player");
+        foreach (RaycastHit hit in Physics.RaycastAll(
+            ray, handleHit.distance, mask, QueryTriggerInteraction.Ignore))
+        {
+            if (!hit.collider.transform.IsChildOf(doorTransform))
+                return;
+        }
+
+        Interact();
+    }
+
     void Start()
     {
         if (doorTransform == null)
