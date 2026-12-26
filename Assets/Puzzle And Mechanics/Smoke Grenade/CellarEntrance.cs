@@ -13,7 +13,6 @@ public sealed class CellarEntrance : MonoBehaviour
     CellarRoom room;
     AudioSource timber,wind;
     ParticleSystem fog;
-    Light glow;
     Texture2D cloud;
     Material mist;
     GUIStyle prompt;
@@ -49,7 +48,7 @@ public sealed class CellarEntrance : MonoBehaviour
         door=lid.GetComponent<BoxCollider>();
         lid.localRotation=Quaternion.identity;
         door.enabled=true;
-        room=new CellarRoom(lid.parent);
+        room=new CellarRoom(lid.parent.GetComponentInChildren<CellarSceneLayout>(true));
         // Keep the player on the reachable side of the prompt when the hatch is shut.
         lowerGate=room.Root.gameObject.AddComponent<BoxCollider>();
         lowerGate.center=new Vector3(0,1.43f,3.56f);
@@ -67,8 +66,6 @@ public sealed class CellarEntrance : MonoBehaviour
         wind=o.AddComponent<AudioSource>();wind.playOnAwake=false;wind.spatialBlend=.74f;
         wind.rolloffMode=AudioRolloffMode.Linear;wind.minDistance=3;wind.maxDistance=29;wind.dopplerLevel=0;
         wind.clip=Resources.Load<AudioClip>("CellarWraith");
-        glow=o.AddComponent<Light>();glow.type=LightType.Point;glow.range=3.75f;
-        glow.color=new Color(.54f,.84f,.37f);glow.intensity=0;
         fog=o.AddComponent<ParticleSystem>();
         fog.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
         var main=fog.main;main.playOnAwake=false;main.loop=false;main.duration=9;
@@ -325,8 +322,6 @@ public sealed class CellarEntrance : MonoBehaviour
             if(!windStarted){windStarted=true;wind.Play();}
             Smoke(t-Delay);
         }
-        if(released)glow.intensity=Mathf.MoveTowards(glow.intensity,0,Time.deltaTime*6);
-        room.Flicker(t);
     }
     bool windStarted;
     void Smoke(float t)
@@ -342,7 +337,6 @@ public sealed class CellarEntrance : MonoBehaviour
         float wave=Mathf.Sin(Mathf.PI*u);
         pos+=new Vector3(.21f*Mathf.Sin(t*8),.17f*Mathf.Cos(t*6),0)*wave;
         fog.transform.position=pos;
-        glow.intensity=1.32f+.31f*Mathf.Sin(22*t);
         count+=Mathf.Min(Time.deltaTime,.1f)*155;
         while(count>=1)
         {
@@ -358,7 +352,7 @@ public sealed class CellarEntrance : MonoBehaviour
         }
         if(u>=1)
         {
-            released=true;glow.intensity=3.8f;
+            released=true;
             chase.AwakenFromCellar();
         }
     }

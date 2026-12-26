@@ -10,7 +10,7 @@ internal sealed class WardrobeDirector
     Quaternion shoulderStart, elbowStart;
     bool reaching;
     readonly Character player;
-    readonly Transform guard, container;
+    readonly Transform guard;
     readonly ShrekChaseTrigger chase;
     readonly NavMeshAgent agent;
     readonly SmokeCoughResponse smoke;
@@ -18,20 +18,30 @@ internal sealed class WardrobeDirector
     readonly WardrobeModel[] cabinets;
     readonly NavMeshPath path = new NavMeshPath();
     readonly RaycastHit[] hits = new RaycastHit[40];
-    readonly Vector3[] patrol = {
-        new Vector3(3.6f,0,3),new Vector3(3.6f,0,18),new Vector3(-6,0,18),
-        new Vector3(-6,0,34.8f),new Vector3(-6,0,49.2f),new Vector3(13.2f,0,49.2f),
-        new Vector3(13.2f,0,34.8f),new Vector3(13.2f,0,18),new Vector3(3.6f,0,18),
-        new Vector3(-6,0,18),new Vector3(-6,0,34.8f),new Vector3(13.2f,0,34.8f),
-        new Vector3(13.2f,0,18),new Vector3(3.6f,0,18)
+    // One anchor per corridor sector, not a repeated sequence of nearby junctions.
+    // These are centres of the main floor grid in Shrek Play Room. NavMesh sampling
+    // and a complete path check below handle doors, obstacles and absent sectors.
+    static readonly Vector3[] patrol = {
+        new Vector3(3.6f,0,7.2f),        // entrance stem
+        new Vector3(-2.4f,0,18),         // near cross-corridor, west
+        new Vector3(9.6f,0,18),          // near cross-corridor, east
+        new Vector3(-6,0,26.4f),         // west side, near half
+        new Vector3(13.2f,0,26.4f),      // east side, near half
+        new Vector3(3.6f,0,34.8f),       // middle cross-corridor
+        new Vector3(-6,0,42),            // west side, far half
+        new Vector3(13.2f,0,42),         // east side, far half
+        new Vector3(3.6f,0,49.2f),       // far cross-corridor
+        new Vector3(3.6f,0,53.8f)        // exit stem (only if reachable)
     };
+    readonly int[] patrolOrder = new int[patrol.Length];
+    int patrolCursor = patrol.Length, lastPatrol = -1;
+    bool departCellar;
     WardrobeModel current, focus;
     Vector3 feet, cameraStart, waypoint, past;
     Quaternion initial;
     Behaviour inventory;
     bool witnessed, locked, priorControl, heading, pass, patrolActive, latched, exitClear;
     float since, timer, originalStop, lean, nextUse, blockedFor, lastDistance;
-    int route;
     GUIStyle label;
     internal bool Occupied => step!=Step.Free && step!=Step.Dead;
     internal bool BlocksCombat => Occupied || patrolActive;
@@ -51,17 +61,15 @@ internal sealed class WardrobeDirector
             if(bone.name=="DEF-forearm.L") elbow=bone;
             if(bone.name=="DEF-hand.L") wrist=bone;
         }
-        container=new GameObject("Hall wardrobes").transform;
-        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(container.gameObject,guard.gameObject.scene);
         kit=new WardrobeModel.Kit();
-        cabinets=new[]{Place(8.52f,18.69f,180,1),Place(-6.69f,26.1f,90,2),Place(13.89f,29.4f,-90,3)};
-    }
-    WardrobeModel Place(float x,float z,int yaw,int index)
-    {
-        Vector3 floor=new Vector3(x,.055f,z);
-        if(Physics.Raycast(floor+Vector3.up*.75f,Vector3.down,out var h,1.1f,~0,QueryTriggerInteraction.Ignore))
-            floor.y=h.point.y;
-        return new WardrobeModel(kit,container,floor,yaw,index);
+        var saved=new System.Collections.Generic.List<WardrobeModel>();
+        foreach(var sceneRoot in guard.gameObject.scene.GetRootGameObjects())
+            foreach(var item in sceneRoot.GetComponentsInChildren<WardrobeSceneLayout>(true))
+                if(item.left && item.right && item.front && item.source)
+                    saved.Add(new WardrobeModel(item));
+        cabinets=saved.ToArray();
+        if(cabinets.Length==0)
+            Debug.LogError("No saved wardrobe layout. Open Shrek Play Room in the Unity Editor to prepare the scene.",guard);
     }
     internal bool Clear(Vector3 a,Vector3 b)
     {
@@ -125,6 +133,7 @@ internal sealed class WardrobeDirector
         blockedFor=0;lastDistance=float.MaxValue;witnessed=SeesPlayer(); Lock(); State(Step.Enter);
         current.Play(kit.hinge,.78f,1.13f);
         StartSearch(); heading=false; pass=true;
+        departCellar=false;
     }
     internal void PatrolAfterHiding()
     {
@@ -132,6 +141,10 @@ internal sealed class WardrobeDirector
         StartSearch();
         heading=pass=witnessed=false;
         past=Vector3.zero;
+        // Start the unseen-cellar search by leaving this area, if a distant
+        // corridor is reachable; then continue the ordinary shuffled circuit.
+        patrolCursor=patrolOrder.Length;
+        departCellar=true;
     }
     internal void PursueWitness()
     {
@@ -143,13 +156,15 @@ internal sealed class WardrobeDirector
         {
             originalStop=agent.stoppingDistance;
             patrolActive=true; chase.Searching=true;
+            patrolCursor=patrolOrder.Length;
+            departCellar=false;
         }
         timer=0;
     }
     void StopSearch()
     {
         if(!patrolActive)return;
-        patrolActive=false; heading=false; pass=false;
+        patrolActive=false; heading=false; pass=false; departCellar=false;
         if(chase) chase.Searching=false;
         if(agent)agent.stoppingDistance=originalStop;
     }
@@ -234,9 +249,12 @@ internal sealed class WardrobeDirector
         }
     }
 
-    bool Plan(Vector3 goal)
+    bool Plan(Vector3 goal,bool patrolGoal=false)
     {
-        if(!NavMesh.SamplePosition(goal,out var sample,1.15f,agent.areaMask)) return false;
+        var filter=new NavMeshQueryFilter{agentTypeID=agent.agentTypeID,areaMask=agent.areaMask};
+        if(!NavMesh.SamplePosition(goal,out var sample,1.15f,filter)) return false;
+        if(patrolGoal && (Mathf.Abs(sample.position.y-goal.y)>.8f ||
+                          Range(sample.position,guard.position)<2f))return false;
         if(!agent.CalculatePath(sample.position,path) || path.status!=NavMeshPathStatus.PathComplete)return false;
         if(!agent.SetPath(path))return false;
         waypoint=sample.position; heading=true;
@@ -244,8 +262,66 @@ internal sealed class WardrobeDirector
         return true;
     }
     static float Range(Vector3 a,Vector3 b)=>Vector3.ProjectOnPlane(a-b,Vector3.up).magnitude;
+
+    void SwapPatrol(int first,int second)
+    {
+        int value=patrolOrder[first];patrolOrder[first]=patrolOrder[second];patrolOrder[second]=value;
+    }
+    void ShufflePatrol()
+    {
+        for(int i=0;i<patrolOrder.Length;i++)patrolOrder[i]=i;
+        // Fisher-Yates: every sector appears once per circuit; never favour a
+        // waypoint merely because it lies close to the player's hiding spot.
+        for(int i=patrolOrder.Length-1;i>0;i--)
+            SwapPatrol(i,Random.Range(0,i+1));
+
+        int departureCount=0;
+        if(departCellar && chase.Cellar)
+        {
+            // Prefer a destination well clear of the hatch on the first leg.
+            // Distant entries remain randomly ordered, and nearer ones are
+            // retained as fallbacks if every distant path is blocked.
+            Vector3 hatch=chase.Cellar.transform.position;
+            for(int i=0;i<patrolOrder.Length;i++)
+                if(Range(patrol[patrolOrder[i]],hatch)>=14f)
+                    SwapPatrol(departureCount++,i);
+        }
+        // Avoid an immediate repeat at a circuit boundary where possible,
+        // without sacrificing the first leg away from the cellar.
+        int alternatives=departureCount>0 ? departureCount : patrolOrder.Length;
+        // Put the previous destination last in this priority group. Even if
+        // the first few alternatives are blocked, try the other sectors first.
+        for(int i=0;i<alternatives-1;i++)
+            if(patrolOrder[i]==lastPatrol){SwapPatrol(i,alternatives-1);break;}
+        patrolCursor=0;
+    }
+    bool NextPatrol()
+    {
+        if(patrolCursor>=patrolOrder.Length)ShufflePatrol();
+        // Try the remaining sectors of this circuit at most once. A blocked
+        // door or temporarily unavailable NavMesh is retried on the next
+        // circuit, not by constantly issuing destinations near the hatch.
+        while(patrolCursor<patrolOrder.Length)
+        {
+            int index=patrolOrder[patrolCursor++];
+            if(Range(patrol[index],guard.position)<=2f || !Plan(patrol[index],true))continue;
+            lastPatrol=index;
+            if(departCellar)
+            {
+                // Only the departure leg is biased away from concealment.
+                // Randomize the unused sectors for the rest of this circuit.
+                for(int i=patrolOrder.Length-1;i>patrolCursor;i--)
+                    SwapPatrol(i,Random.Range(patrolCursor,i+1));
+                departCellar=false;
+            }
+            return true;
+        }
+        return false;
+    }
     void Navigate()
     {
+        // Replanning an active OffMeshLink can strand the agent on stairs.
+        if(agent.isOnOffMeshLink)return;
         agent.stoppingDistance=.08f;
         if(witnessed && Occupied && step!=Step.Leave)
         {
@@ -286,7 +362,11 @@ internal sealed class WardrobeDirector
             float distance=agent.remainingDistance;
             blockedFor=distance<lastDistance-.035f ? 0:blockedFor+.2f;
             lastDistance=distance;
-            if(agent.hasPath && !agent.isPathStale && Range(guard.position,waypoint)>.43f && blockedFor<3f)return;
+            if(agent.hasPath && !agent.isPathStale && agent.pathStatus==NavMeshPathStatus.PathComplete &&
+               Range(guard.position,waypoint)>.43f && blockedFor<3f)return;
+            // A finished, stale or blocked route is discarded before another
+            // destination is planned; no residual path back to concealment.
+            agent.ResetPath();
             heading=false;
             if(pass && past!=Vector3.zero)
             {
@@ -305,11 +385,7 @@ internal sealed class WardrobeDirector
             if(Plan(past)){past=Vector3.zero;return;}
             pass=false;
         }
-        for(int j=0;j<patrol.Length;j++)
-        {
-            Vector3 p=patrol[route];route=(route+1)%patrol.Length;
-            if(Range(p,guard.position)>2 && Plan(p))return;
-        }
+        if(!NextPatrol())timer=Time.time+1f;
     }
 
     void Relax()
@@ -388,7 +464,7 @@ internal sealed class WardrobeDirector
     }
     internal void Dispose()
     {
-        if(container)Object.Destroy(container.gameObject);
-        kit.Dispose();
+        // Wardrobes, their materials and meshes belong to the scene.
+        // Do not destroy scene-authored objects or move the player at teardown.
     }
 }

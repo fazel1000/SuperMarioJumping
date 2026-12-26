@@ -1,0 +1,215 @@
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/CellarRoom.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/CellarRoom.cs
+index 351984f2db60f0ff64bb1c38907c42499e5e5b80..56e7e5fce9e06fccddd74f1980b727209f6aa559 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/CellarRoom.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/CellarRoom.cs	
+@@ -25,7 +25,11 @@ internal sealed class CellarRoom
+         layout = saved;
+         root = saved.transform;
+         upper = root.TransformPoint(0,3.8f,-.45f);
+-        if(saved.ambience && !saved.ambience.isPlaying) saved.ambience.Play();
++        if(saved.ambience)
++        {
++            if(!saved.ambience.clip)saved.ambience.clip=Resources.Load<AudioClip>("CellarRoom");
++            if(saved.ambience.clip && !saved.ambience.isPlaying)saved.ambience.Play();
++        }
+     }
+ 
+     void CollectSources()
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/Editor/HidingEnvironmentBaker.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/Editor/HidingEnvironmentBaker.cs
+index 3946cbb8d50bcc27cb5c77d15b291b22b9651514..aa693ae7db1090722b5eadd1b4175741c16c0ae5 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/Editor/HidingEnvironmentBaker.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/Editor/HidingEnvironmentBaker.cs	
+@@ -41,11 +41,20 @@ public static class HidingEnvironmentBaker
+             if(scene.path==ScenePath) EditorApplication.delayCall += PrepareLoaded;
+         };
+         EditorApplication.playModeStateChanged += state => {
++            if(state==PlayModeStateChange.EnteredEditMode)
++            {
++                EditorApplication.delayCall += PrepareLoaded;
++                return;
++            }
+             if(state!=PlayModeStateChange.ExitingEditMode)return;
+             var scene=SceneManager.GetSceneByPath(ScenePath);
+             if(scene.IsValid() && scene.isLoaded && !Ready(scene))
+             {
+-                if(!Prepare(scene))EditorApplication.isPlaying=false;
++                // Do not import or save assets while Unity is switching modes.
++                // Complete the one-time preparation back in stable Edit Mode.
++                EditorApplication.isPlaying=false;
++                EditorApplication.delayCall += PrepareLoaded;
++                Debug.Log("Preparing Shrek's hiding environment in Edit Mode. Press Play again after preparation completes.");
+             }
+         };
+     }
+@@ -180,21 +189,29 @@ public static class HidingEnvironmentBaker
+         foreach(string path in new[]{original,backup})
+         {
+             if(!File.Exists(path))continue;
+-            var texture=new Texture2D(2,2,TextureFormat.RGBA32,true,false);
+-            if(!ImageConversion.LoadImage(texture,File.ReadAllBytes(path),false))
++            Texture2D texture=null;
++            try
+             {
+-                Object.DestroyImmediate(texture);
+-                continue;
++                texture=new Texture2D(2,2,TextureFormat.RGBA32,true,false);
++                if(ImageConversion.LoadImage(texture,File.ReadAllBytes(path),false))
++                {
++                    texture.wrapMode=TextureWrapMode.Repeat;
++                    texture.filterMode=FilterMode.Trilinear;
++                    texture.anisoLevel=4;
++                    texture.Apply(true,false);
++                    Debug.Log("Shrek: recovered "+name+" directly from image data.");
++                    return SaveAsset(texture,assetName,".asset");
++                }
++            }
++            catch(Exception e)
++            {
++                Debug.LogWarning("Shrek: color texture "+name+" could not be decoded: "+e.Message);
+             }
+-            texture.wrapMode=TextureWrapMode.Repeat;
+-            texture.filterMode=FilterMode.Trilinear;
+-            texture.anisoLevel=4;
+-            texture.Apply(true,false);
+-            Debug.Log("Shrek: recovered "+name+" directly from image data.");
+-            return SaveAsset(texture,assetName,".asset");
++            if(texture)Object.DestroyImmediate(texture);
+         }
+-        throw new InvalidOperationException("Missing or unreadable color texture: "+original+
+-            ". Reapply the Shrek cellar resource hotfix.");
++        Debug.LogWarning("Shrek: missing or unreadable color texture "+original+
++            ". The environment will use its material color instead.");
++        return null;
+     }
+ 
+     static T SaveAsset<T>(T candidate,string name,string extension) where T:Object
+@@ -214,24 +231,58 @@ public static class HidingEnvironmentBaker
+ 
+     static Texture2D WallNormal()
+     {
++        // Decode the original NormalGL JPG directly into a persisted linear
++        // RGBA texture. The URP normal decoder accepts RG with alpha=1,
++        // as well as the original RGB normal on non-DXT5 platforms.
++        // Avoid TextureImporter.SaveAndReimport entirely: it can return a null
++        // texture while the editor is importing or switching Play Mode.
++        const string name="Cellar wood linear normal";
++        var cached=AssetDatabase.LoadAssetAtPath<Texture2D>(AssetFolder+"/"+name+".asset");
++        if(cached)return cached;
+         string path=ResourceFolder+"/CellarWoodSiding_Normal.jpg";
+-        var importer=AssetImporter.GetAtPath(path) as TextureImporter;
+-        if(importer==null && File.Exists(path))
++        Texture2D texture=null;
++        try
++        {
++            if(File.Exists(path))
++            {
++                texture=new Texture2D(2,2,TextureFormat.RGBA32,true,true);
++                if(ImageConversion.LoadImage(texture,File.ReadAllBytes(path),false))
++                {
++                    texture.wrapMode=TextureWrapMode.Repeat;
++                    texture.filterMode=FilterMode.Trilinear;
++                    texture.anisoLevel=4;
++                    texture.Apply(true,false);
++                    return SaveAsset(texture,name,".asset");
++                }
++            }
++        }
++        catch(Exception e)
+         {
+-            AssetDatabase.ImportAsset(path,ImportAssetOptions.ForceSynchronousImport);
+-            importer=AssetImporter.GetAtPath(path) as TextureImporter;
++            Debug.LogWarning("Shrek: wall normal data could not be decoded: "+e.Message);
+         }
+-        if(importer==null)throw new InvalidOperationException("Missing wall normal map: "+path);
+-        if(importer.textureType!=TextureImporterType.NormalMap || importer.sRGBTexture)
++        if(texture)Object.DestroyImmediate(texture);
++        // The normal map is cosmetic; never abort scene construction for it.
++        Debug.LogWarning("Shrek: wall normal map unavailable. Wood color and geometry are still prepared.");
++        return null;
++    }
++
++    static byte[] PlanBytes(string name)
++    {
++        // Binary geometry is required, but importing it as a TextAsset is not.
++        string path=ResourceFolder+"/"+name+".bytes";
++        if(File.Exists(path))
+         {
+-            importer.textureType=TextureImporterType.NormalMap;
+-            importer.sRGBTexture=false;
+-            importer.wrapMode=TextureWrapMode.Repeat;
+-            importer.SaveAndReimport();
++            var bytes=File.ReadAllBytes(path);
++            if(bytes.Length>0)return bytes;
+         }
+-        var normal=AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+-        if(!normal)throw new InvalidOperationException("Could not import wall normal map: "+path);
+-        return normal;
++        return Resource<TextAsset>(name).bytes;
++    }
++
++    static AudioClip OptionalAmbience()
++    {
++        var clip=FindEditorResource<AudioClip>("CellarRoom",".wav");
++        if(!clip)Debug.LogWarning("Shrek: cellar ambience is not imported yet; it will be retried during gameplay.");
++        return clip;
+     }
+ 
+     static Material[] CellarFinishes()
+@@ -246,14 +297,26 @@ public static class HidingEnvironmentBaker
+         {
+             var m=new Material(source);
+             m.SetColor("_BaseColor",CellarColors[i]);
+-            if(i<4)m.SetTexture("_BaseMap",i==0?wood:i==1?stone:timber);
++            if(i<4)
++            {
++                var color=i==0?(wood?wood:timber):i==1?stone:timber;
++                m.SetTexture("_BaseMap",color);
++            }
+             m.SetFloat("_Smoothness",i==1?.52f:i==7?.72f:.23f);
+             if(i==0)
+             {
+                 m.SetFloat("_Smoothness",.12f);
+-                m.SetTexture("_BumpMap",normal);
+-                m.SetFloat("_BumpScale",.9f);
+-                m.EnableKeyword("_NORMALMAP");
++                if(normal)
++                {
++                    m.SetTexture("_BumpMap",normal);
++                    m.SetFloat("_BumpScale",.9f);
++                    m.EnableKeyword("_NORMALMAP");
++                }
++                else
++                {
++                    m.SetTexture("_BumpMap",null);
++                    m.DisableKeyword("_NORMALMAP");
++                }
+             }
+             if(i>=4 && i<=6)m.SetFloat("_Metallic",.55f);
+             if(i>=8){m.EnableKeyword("_EMISSION");m.SetColor("_EmissionColor",CellarColors[i]*3f);}
+@@ -331,7 +394,7 @@ public static class HidingEnvironmentBaker
+         var parts=new Vertex[10][];
+         CollisionBox[] boxes;
+         var lamps=new List<Light>();
+-        using(var b=new BinaryReader(new MemoryStream(Resource<TextAsset>("CellarPlan").bytes)))
++        using(var b=new BinaryReader(new MemoryStream(PlanBytes("CellarPlan"))))
+         {
+             for(int j=0;j<parts.Length;j++)parts[j]=ReadVertices(b);
+             boxes=new CollisionBox[b.ReadInt32()];
+@@ -409,7 +472,7 @@ public static class HidingEnvironmentBaker
+         Box(ramp,Vector3.zero,new Vector3(1.78f,.11f,Mathf.Sqrt(16f+3.8f*3.8f)));
+         var loop=root.gameObject.AddComponent<AudioSource>();
+         loop.playOnAwake=false;loop.spatialBlend=1;loop.minDistance=3;loop.maxDistance=14;
+-        loop.rolloffMode=AudioRolloffMode.Linear;loop.clip=Resource<AudioClip>("CellarRoom");
++        loop.rolloffMode=AudioRolloffMode.Linear;loop.clip=OptionalAmbience();
+         loop.loop=true;loop.volume=.29f;
+         var binding=root.gameObject.AddComponent<CellarSceneLayout>();
+         binding.walkableFloor=savedBoxes[0];
+@@ -537,7 +600,7 @@ public static class HidingEnvironmentBaker
+     {
+         var finishes=WardrobeFinishes();
+         var pieces=new Mesh[3];
+-        using(var b=new BinaryReader(new MemoryStream(Resource<TextAsset>("WardrobeJoinery").bytes)))
++        using(var b=new BinaryReader(new MemoryStream(PlanBytes("WardrobeJoinery"))))
+         {
+             for(int i=0;i<3;i++)
+             {

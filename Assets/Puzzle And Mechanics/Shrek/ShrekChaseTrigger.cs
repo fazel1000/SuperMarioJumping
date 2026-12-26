@@ -99,9 +99,10 @@ public class ShrekChaseTrigger : MonoBehaviour
         if (gameObject.scene.name != "Shrek Play Room") return;
         var panel=GameObject.Find("Trapdoor1/Trapdoor");
         var hero=player ? player.GetComponent<GameCreator.Runtime.Characters.Character>() : null;
-        if (!hero || !panel || !panel.GetComponent<BoxCollider>() || !shrekAgent)
+        if (!hero || !panel || !panel.GetComponent<BoxCollider>() || !shrekAgent ||
+            !panel.transform.parent.GetComponentInChildren<CellarSceneLayout>(true))
         {
-            Debug.LogError("The cellar needs Trapdoor1/Trapdoor, Player and the pursuit agent.",this);
+            Debug.LogError("The cellar needs its saved scene layout, Trapdoor1/Trapdoor, Player and the pursuit agent. Open Shrek Play Room in the Unity Editor to prepare the layout.",this);
             return;
         }
         GetComponent<Collider>().enabled=false;
