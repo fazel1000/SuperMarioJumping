@@ -1,7 +1,7 @@
-Cellar wood wall textures: Wood Siding 001, ambientCG.
+Cellar wood wall base color: Wood Siding 001, ambientCG.
 Source: https://ambientcg.com/view?id=WoodSiding001
 License: Creative Commons Zero (CC0 1.0 Universal).
 https://creativecommons.org/publicdomain/zero/1.0/
 Original archive: WoodSiding001_1K-JPG.zip.
-Included maps: Color, NormalGL (renamed CellarWoodSiding_Color.jpg, CellarWoodSiding_Normal.jpg).
+Included map: Color (renamed CellarWoodSiding_Color.jpg).
 The textures can be used and redistributed, including commercial games.

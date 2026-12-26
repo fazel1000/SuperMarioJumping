@@ -10,7 +10,7 @@ public sealed class HammerEncounter : MonoBehaviour
 {
     private WardrobeDirector hiding;
     internal WardrobeDirector Corridor => hiding;
-    private bool execution;
+    private bool execution, finalRoomExecution;
     private enum Phase { Hunt, Rage, Attack, Down }
     public const float RageLength = 2.34f;
     private const float SlamAt = 1.52f, HitAt = .83f, SwingLength = 1.59f;
@@ -170,13 +170,15 @@ public sealed class HammerEncounter : MonoBehaviour
         if (run) run.volume = runLevel;
         if (look) look.enabled = looking;
         if (ik) ik.enabled = solving;
-        execution=false;
+        execution=finalRoomExecution=false;
         phase = Phase.Hunt;
     }
 
     private bool InReach(float range, float facing)
     {
-        if(chase.Cellar && chase.Cellar.Sealed)return false;
+        if(CardboardEscapeController.EndingInProgress ||
+           (hiding!=null && hiding.FinalRoomBlocksCombat) ||
+           (chase.Cellar && chase.Cellar.Sealed))return false;
         Vector3 origin = transform.position + Vector3.up * 1.12f;
         Vector3 delta = target.position - origin;
         if (Mathf.Abs(delta.y) > 1.18f) return false;
@@ -196,9 +198,14 @@ public sealed class HammerEncounter : MonoBehaviour
     public void Tick()
     {
         RestoreBones();
-        if (Time.timeScale <= 0 || phase == Phase.Down) return;
+        if (Time.timeScale <= 0 || phase == Phase.Down || CardboardEscapeController.EndingInProgress) return;
         if (boosted && Time.time >= boostUntil) ClearBoost();
         if (wounds != 2 && (!chase || !chase.IsChasing || !target || !agent.isActiveAndEnabled || !agent.isOnNavMesh))
+        {
+            Interrupt();
+            return;
+        }
+        if (phase==Phase.Attack && !execution && hiding!=null && hiding.FinalRoomBlocksCombat)
         {
             Interrupt();
             return;
@@ -216,7 +223,11 @@ public sealed class HammerEncounter : MonoBehaviour
                 }
                 return;
             }
-            if (!agent.isOnOffMeshLink && Time.time >= nextAttack && InReach(Reach, .42f)) Begin(Phase.Attack);
+            if (!agent.isOnOffMeshLink && Time.time >= nextAttack && InReach(Reach, .42f))
+            {
+                finalRoomExecution=hiding!=null && hiding.FinalRoomExecution;
+                Begin(Phase.Attack);
+            }
             return;
         }
         float t = Time.time - start;
@@ -230,7 +241,8 @@ public sealed class HammerEncounter : MonoBehaviour
                 Vector3 lead = Vector3.ClampMagnitude(velocity * Mathf.Min(.23f, HitAt-t), .46f);
                 Vector3 aim = Vector3.ProjectOnPlane(target.position + lead - transform.position, Vector3.up);
                 if (aim.sqrMagnitude > .001f) attackForward = aim.normalized;
-                agent.SetDestination(target.position);
+                if(hiding==null || !hiding.FinalRoomBlocksCombat)
+                    agent.SetDestination(target.position);
                 transform.rotation = Quaternion.RotateTowards(transform.rotation,
                     Quaternion.LookRotation(attackForward), 480f * Time.deltaTime);
             }
@@ -265,7 +277,18 @@ public sealed class HammerEncounter : MonoBehaviour
                 floorRot=angle;
                 if (player) player.IsDead=true;
             }
-            else if (InReach(Reach + .23f, .55f)) Wound();
+            else if (InReach(Reach + .23f, .55f))
+            {
+                if(finalRoomExecution && hiding!=null && hiding.FinalRoomExecution)
+                {
+                    // One lethal strike after physically breaching the
+                    // witnessed room. Keep the existing camera, fall, audio,
+                    // blood overlay and GameCreator death handling.
+                    wounds=1;Wound();
+                    if(player)player.IsDead=true;
+                }
+                else Wound();
+            }
             else Play(world, slam, .44f);
         }
         if (t < (rage ? RageLength : SwingLength)) return;

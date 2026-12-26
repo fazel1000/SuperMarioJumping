@@ -118,8 +118,8 @@ internal static class CellarLightingOptimization
                         var tint=BrighterTint[i];tint.a=mat.GetColor("_BaseColor").a;
                         mat.SetColor("_BaseColor",tint);
                     }
-                OptimizeMap(mat,"_BaseMap",false,textures);
-                OptimizeMap(mat,"_BumpMap",true,textures);
+                KeepBaseColorOnly(mat);
+                OptimizeMap(mat,"_BaseMap",textures);
                 EditorUtility.SetDirty(mat);
             }
         }
@@ -145,6 +145,21 @@ internal static class CellarLightingOptimization
         EditorUtility.SetDirty(probe);
     }
 
+    // Keep scalar URP/Lit lighting and emissive colors, but eliminate every
+    // optional surface texture and the corresponding shader variants.
+    internal static void KeepBaseColorOnly(Material mat)
+    {
+        foreach (string property in new[] { "_BumpMap", "_DetailAlbedoMap", "_DetailMask",
+            "_DetailNormalMap", "_MetallicGlossMap", "_SpecGlossMap", "_OcclusionMap",
+            "_ParallaxMap", "_EmissionMap", "_ClearCoatMap" })
+            if (mat.HasProperty(property)) mat.SetTexture(property, null);
+        foreach (string keyword in new[] { "_NORMALMAP", "_DETAIL_MULX2", "_DETAIL_SCALED",
+            "_METALLICSPECGLOSSMAP", "_OCCLUSIONMAP", "_PARALLAXMAP", "_CLEARCOATMAP",
+            "_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A" })
+            mat.DisableKeyword(keyword);
+        if (mat.HasProperty("_SmoothnessTextureChannel")) mat.SetFloat("_SmoothnessTextureChannel", 0f);
+    }
+
     static bool Compressed(Texture2D t)
     {
         switch(t.format)
@@ -156,7 +171,7 @@ internal static class CellarLightingOptimization
         }
     }
 
-    static void OptimizeMap(Material mat,string property,bool normal,Dictionary<Texture2D,Texture2D> cache)
+    static void OptimizeMap(Material mat,string property,Dictionary<Texture2D,Texture2D> cache)
     {
         if(!mat.HasProperty(property))return;
         var input=mat.GetTexture(property) as Texture2D;
@@ -167,7 +182,7 @@ internal static class CellarLightingOptimization
         {cache[input]=input;return;}
         try
         {
-            var chosen=OptimizeTexture(input,normal);
+            var chosen=OptimizeTexture(input);
             cache[input]=chosen;
             if(chosen)mat.SetTexture(property,chosen);
         }
@@ -178,9 +193,9 @@ internal static class CellarLightingOptimization
         }
     }
 
-    static Texture2D OptimizeTexture(Texture2D input,bool normal)
+    static Texture2D OptimizeTexture(Texture2D input)
     {
-        var format=normal?TextureFormat.BC5:TextureFormat.DXT1;
+        const TextureFormat format=TextureFormat.DXT1;
         string sourcePath=AssetDatabase.GetAssetPath(input);
         // Recompress a generated readable asset in place, preserving its GUID
         // and reducing the saved project size rather than duplicating it.
@@ -200,15 +215,15 @@ internal static class CellarLightingOptimization
         int height=Mathf.Max(4,Mathf.RoundToInt(input.height*scale/4f)*4);
         string stem=Path.GetFileNameWithoutExtension(sourcePath);
         if(string.IsNullOrEmpty(stem))stem=input.name;
-        string path=AssetFolder+"/"+stem+(normal?" normal 1024 BC5":" color 1024 BC1")+".asset";
+        string path=AssetFolder+"/"+stem+" color 1024 BC1"+".asset";
         var old=AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         if(old && old.width<=MaxTextureSize && old.height<=MaxTextureSize && Compressed(old))return old;
         // Use a unique file if an artist already created something at this path.
         if(old)path=AssetDatabase.GenerateUniqueAssetPath(path);
-        var target=new Texture2D(width,height,TextureFormat.RGBA32,true,normal);
+        var target=new Texture2D(width,height,TextureFormat.RGBA32,true,false);
         var previous=RenderTexture.active;
         var rt=RenderTexture.GetTemporary(width,height,0,RenderTextureFormat.ARGB32,
-            normal?RenderTextureReadWrite.Linear:RenderTextureReadWrite.sRGB);
+            RenderTextureReadWrite.sRGB);
         try
         {
             Graphics.Blit(input,rt);

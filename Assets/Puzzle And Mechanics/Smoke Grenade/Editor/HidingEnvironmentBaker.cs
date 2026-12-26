@@ -234,43 +234,6 @@ public static class HidingEnvironmentBaker
         return candidate;
     }
 
-    static Texture2D WallNormal()
-    {
-        // Decode the original NormalGL JPG directly into a persisted linear
-        // RGBA texture. The URP normal decoder accepts RG with alpha=1,
-        // as well as the original RGB normal on non-DXT5 platforms.
-        // Avoid TextureImporter.SaveAndReimport entirely: it can return a null
-        // texture while the editor is importing or switching Play Mode.
-        const string name="Cellar wood linear normal";
-        var cached=AssetDatabase.LoadAssetAtPath<Texture2D>(AssetFolder+"/"+name+".asset");
-        if(cached)return cached;
-        string path=ResourceFolder+"/CellarWoodSiding_Normal.jpg";
-        Texture2D texture=null;
-        try
-        {
-            if(File.Exists(path))
-            {
-                texture=new Texture2D(2,2,TextureFormat.RGBA32,true,true);
-                if(ImageConversion.LoadImage(texture,File.ReadAllBytes(path),false))
-                {
-                    texture.wrapMode=TextureWrapMode.Repeat;
-                    texture.filterMode=FilterMode.Trilinear;
-                    texture.anisoLevel=4;
-                    texture.Apply(true,false);
-                    return SaveAsset(texture,name,".asset");
-                }
-            }
-        }
-        catch(Exception e)
-        {
-            Debug.LogWarning("Shrek: wall normal data could not be decoded: "+e.Message);
-        }
-        if(texture)Object.DestroyImmediate(texture);
-        // The normal map is cosmetic; never abort scene construction for it.
-        Debug.LogWarning("Shrek: wall normal map unavailable. Wood color and geometry are still prepared.");
-        return null;
-    }
-
     static byte[] PlanBytes(string name)
     {
         // Binary geometry is required, but importing it as a TextAsset is not.
@@ -296,7 +259,6 @@ public static class HidingEnvironmentBaker
         var stone=ColorTexture("CellarMasonry");
         var timber=ColorTexture("WardrobeWalnut");
         var wood=ColorTexture("CellarWoodSiding_Color");
-        var normal=WallNormal();
         var finishes=new Material[10];
         for(int i=0;i<10;i++)
         {
@@ -307,22 +269,10 @@ public static class HidingEnvironmentBaker
                 var color=i==0?(wood?wood:timber):i==1?stone:timber;
                 m.SetTexture("_BaseMap",color);
             }
+            else m.SetTexture("_BaseMap",null);
             m.SetFloat("_Smoothness",i==1?.52f:i==7?.72f:.23f);
-            if(i==0)
-            {
-                m.SetFloat("_Smoothness",.12f);
-                if(normal)
-                {
-                    m.SetTexture("_BumpMap",normal);
-                    m.SetFloat("_BumpScale",.9f);
-                    m.EnableKeyword("_NORMALMAP");
-                }
-                else
-                {
-                    m.SetTexture("_BumpMap",null);
-                    m.DisableKeyword("_NORMALMAP");
-                }
-            }
+            if(i==0)m.SetFloat("_Smoothness",.12f);
+            CellarLightingOptimization.KeepBaseColorOnly(m);
             if(i>=4 && i<=6)m.SetFloat("_Metallic",.55f);
             if(i>=8){m.EnableKeyword("_EMISSION");m.SetColor("_EmissionColor",CellarColors[i]*3f);}
             finishes[i]=SaveAsset(m,"Cellar Material "+i+" "+CellarMaterials[i],".mat");
@@ -585,32 +535,36 @@ public static class HidingEnvironmentBaker
 
     static Material[] WardrobeFinishes()
     {
-        var texture=ColorTexture("WardrobeWalnut");
-        var oak=Resource<Material>("WardrobeWood");
-        Color[] tint={new Color(.94f,.91f,.86f),new Color(.54f,.49f,.45f),
-            new Color(.16f,.13f,.10f),new Color(.64f,.45f,.24f)};
-        var finishes=new Material[4];
-        for(int i=0;i<4;i++)
-        {
-            var mat=new Material(oak);
-            mat.SetColor("_BaseColor",tint[i]);
-            if(i<2) mat.SetTexture("_BaseMap", texture);
-            mat.SetFloat("_Metallic", i<2 ? 0f : .54f);
-            mat.SetFloat("_Smoothness",i<2 ? .16f : .42f);
-            finishes[i]=SaveAsset(mat,"Wardrobe Material "+i,".mat");
-        }
-        return finishes;
+        // Authored atlas stores both tinted walnut shades and the metal finish
+        // colors in one 1024 x 1024 BC1 texture. UVs in WardrobeJoinery are already
+        // mapped to its regions, including all former wrap seams.
+        var texture=WardrobeAtlasRepair.LoadAtlas();
+        if(!texture)throw new InvalidOperationException("Missing wardrobe 1024 base color atlas.");
+        var mat=new Material(Resource<Material>("WardrobeWood"));
+        mat.SetColor("_BaseColor",Color.white);
+        mat.SetTexture("_BaseMap",texture);
+        if(mat.HasProperty("_MainTex"))mat.SetTexture("_MainTex",texture);
+        mat.SetFloat("_Metallic",0f);
+        mat.SetFloat("_Smoothness",.16f);
+        foreach(var property in new[]{"_BumpMap","_DetailAlbedoMap","_DetailMask","_DetailNormalMap",
+            "_EmissionMap","_MetallicGlossMap","_OcclusionMap","_ParallaxMap","_SpecGlossMap"})
+            if(mat.HasProperty(property))mat.SetTexture(property,null);
+        foreach(var keyword in new[]{"_NORMALMAP","_PARALLAXMAP","_METALLICSPECGLOSSMAP",
+            "_OCCLUSIONMAP","_DETAIL_MULX2","_DETAIL_SCALED","_EMISSION"})
+            mat.DisableKeyword(keyword);
+        return new[]{SaveAsset(mat,"Wardrobe Material 0",".mat")};
     }
     static void BuildWardrobes(Transform container,Scene scene)
     {
         var finishes=WardrobeFinishes();
         var pieces=new Mesh[3];
-        using(var b=new BinaryReader(new MemoryStream(PlanBytes("WardrobeJoinery"))))
+        // This source geometry is editor-only; it need not be packed into the player.
+        const string joineryPath="Assets/Puzzle And Mechanics/Smoke Grenade/Editor/WardrobeJoinery.bytes";
+        using(var b=new BinaryReader(new MemoryStream(File.ReadAllBytes(joineryPath))))
         {
             for(int i=0;i<3;i++)
             {
-                var parts=new Vertex[4][];
-                for(int j=0;j<4;j++)parts[j]=ReadVertices(b);
+                var parts=new[]{ReadVertices(b)};
                 pieces[i]=MeshAsset("Wardrobe mesh "+i,parts,Vector3.zero);
             }
             if(b.BaseStream.Position!=b.BaseStream.Length)

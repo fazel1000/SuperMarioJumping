@@ -1,0 +1,600 @@
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/EquipmentRoomDoor.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/EquipmentRoomDoor.cs
+index 76a3cb22f33fd90d2d8c652cd0a3c2263628e3b9..de2658bdc8939db844fb16efc2d0e0eee2fdcb61 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/EquipmentRoomDoor.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/EquipmentRoomDoor.cs	
+@@ -29,6 +29,32 @@ public class EquipmentRoomDoor : MonoBehaviour
+     [SerializeField] private bool closeOnly = false;
+     [SerializeField] private float closeAngleY = 90f;
+     public bool IsCloseOnly => closeOnly;
++    private Quaternion initialOpenRotation;
++    private bool closeRequested, openedByGuard;
++    internal bool ClosingOrClosed => closeOnly && closeRequested;
++    internal bool FullyOpen => closeOnly && !moving && !closeRequested &&
++        doorTransform && Quaternion.Angle(doorTransform.localRotation, initialOpenRotation) < .1f;
++    internal bool FullyClosed => closeOnly && !moving && closeRequested &&
++        doorTransform && Quaternion.Angle(doorTransform.localRotation, CloseTarget()) < .1f;
++
++    // Use the original open leaf axes, not the moving door's current rotation.
++    // At the authored lower exit sill, +X across the closed leaf, +Z into the room.
++    private Quaternion RoomRotation => doorTransform.parent ?
++        doorTransform.parent.rotation * initialOpenRotation : initialOpenRotation;
++    internal Vector3 RoomPoint(Vector3 p) => doorTransform.position + RoomRotation * p;
++    internal Vector3 RoomLocal(Vector3 point) =>
++        Quaternion.Inverse(RoomRotation) * (point - doorTransform.position);
++
++    internal bool OpenForWitness()
++    {
++        if (!FullyClosed || openedByGuard || CardboardEscapeController.EndingInProgress) return false;
++        closeRequested = false;
++        openedByGuard = true;
++        PlayAndRotate(initialOpenRotation);
++        return true;
++    }
++
++    internal void EndRoomVisit() => openedByGuard = false;
+ 
+     private void Update()
+     {
+@@ -44,7 +70,7 @@ public class EquipmentRoomDoor : MonoBehaviour
+ 
+     public bool CanClose(Camera cam)
+     {
+-        return closeOnly && allowInteraction && isActiveAndEnabled && !moving &&
++        return closeOnly && allowInteraction && isActiveAndEnabled && !moving && !openedByGuard &&
+             doorTransform != null && Quaternion.Angle(doorTransform.localRotation, CloseTarget()) > 0.1f &&
+             IsHandleFocused(cam);
+     }
+@@ -81,6 +107,7 @@ public class EquipmentRoomDoor : MonoBehaviour
+         if (doorTransform == null)
+             doorTransform = transform;
+ 
++        initialOpenRotation = doorTransform.localRotation;
+         closedRotation = doorTransform.localRotation;
+         openRotation = closedRotation * Quaternion.Euler(0, openAngle, 0);
+     }
+@@ -92,9 +119,11 @@ public class EquipmentRoomDoor : MonoBehaviour
+         Quaternion targetRotation;
+         if (closeOnly)
+         {
++            if (openedByGuard) return;
+             targetRotation = CloseTarget();
+             if (Quaternion.Angle(doorTransform.localRotation, targetRotation) <= 0.1f)
+                 return;
++            closeRequested = true;
+         }
+         else
+         {
+@@ -102,10 +131,14 @@ public class EquipmentRoomDoor : MonoBehaviour
+             targetRotation = isOpen ? openRotation : closedRotation;
+         }
+ 
++        PlayAndRotate(targetRotation);
++    }
++
++    private void PlayAndRotate(Quaternion rotation)
++    {
+         if (audioSource != null && doorSound != null)
+             audioSource.PlayOneShot(doorSound);
+-
+-        StartCoroutine(RotateDoor(targetRotation));
++        StartCoroutine(RotateDoor(rotation));
+     }
+ 
+     IEnumerator RotateDoor(Quaternion targetRotation)
+@@ -117,6 +150,11 @@ public class EquipmentRoomDoor : MonoBehaviour
+ 
+         while (time < duration)
+         {
++            if(closeOnly && CardboardEscapeController.EndingInProgress)
++            {
++                moving=false;
++                yield break;
++            }
+             time += Time.deltaTime;
+ 
+             float t = time / duration;
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/HammerEncounter.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/HammerEncounter.cs
+index eef58e07e5885aa6f0a27289b7361e51c7c63edb..e5bea4031d0a4bd0af2cd4a1d8ac498f5698211d 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/HammerEncounter.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/HammerEncounter.cs	
+@@ -10,7 +10,7 @@ public sealed class HammerEncounter : MonoBehaviour
+ {
+     private WardrobeDirector hiding;
+     internal WardrobeDirector Corridor => hiding;
+-    private bool execution;
++    private bool execution, finalRoomExecution;
+     private enum Phase { Hunt, Rage, Attack, Down }
+     public const float RageLength = 2.34f;
+     private const float SlamAt = 1.52f, HitAt = .83f, SwingLength = 1.59f;
+@@ -170,13 +170,15 @@ public sealed class HammerEncounter : MonoBehaviour
+         if (run) run.volume = runLevel;
+         if (look) look.enabled = looking;
+         if (ik) ik.enabled = solving;
+-        execution=false;
++        execution=finalRoomExecution=false;
+         phase = Phase.Hunt;
+     }
+ 
+     private bool InReach(float range, float facing)
+     {
+-        if(chase.Cellar && chase.Cellar.Sealed)return false;
++        if(CardboardEscapeController.EndingInProgress ||
++           (hiding!=null && hiding.FinalRoomBlocksCombat) ||
++           (chase.Cellar && chase.Cellar.Sealed))return false;
+         Vector3 origin = transform.position + Vector3.up * 1.12f;
+         Vector3 delta = target.position - origin;
+         if (Mathf.Abs(delta.y) > 1.18f) return false;
+@@ -196,13 +198,18 @@ public sealed class HammerEncounter : MonoBehaviour
+     public void Tick()
+     {
+         RestoreBones();
+-        if (Time.timeScale <= 0 || phase == Phase.Down) return;
++        if (Time.timeScale <= 0 || phase == Phase.Down || CardboardEscapeController.EndingInProgress) return;
+         if (boosted && Time.time >= boostUntil) ClearBoost();
+         if (wounds != 2 && (!chase || !chase.IsChasing || !target || !agent.isActiveAndEnabled || !agent.isOnNavMesh))
+         {
+             Interrupt();
+             return;
+         }
++        if (phase==Phase.Attack && !execution && hiding!=null && hiding.FinalRoomBlocksCombat)
++        {
++            Interrupt();
++            return;
++        }
+         if (!Busy)
+         {
+             if (hiding != null && hiding.BlocksCombat)
+@@ -216,7 +223,11 @@ public sealed class HammerEncounter : MonoBehaviour
+                 }
+                 return;
+             }
+-            if (!agent.isOnOffMeshLink && Time.time >= nextAttack && InReach(Reach, .42f)) Begin(Phase.Attack);
++            if (!agent.isOnOffMeshLink && Time.time >= nextAttack && InReach(Reach, .42f))
++            {
++                finalRoomExecution=hiding!=null && hiding.FinalRoomExecution;
++                Begin(Phase.Attack);
++            }
+             return;
+         }
+         float t = Time.time - start;
+@@ -230,7 +241,8 @@ public sealed class HammerEncounter : MonoBehaviour
+                 Vector3 lead = Vector3.ClampMagnitude(velocity * Mathf.Min(.23f, HitAt-t), .46f);
+                 Vector3 aim = Vector3.ProjectOnPlane(target.position + lead - transform.position, Vector3.up);
+                 if (aim.sqrMagnitude > .001f) attackForward = aim.normalized;
+-                agent.SetDestination(target.position);
++                if(hiding==null || !hiding.FinalRoomBlocksCombat)
++                    agent.SetDestination(target.position);
+                 transform.rotation = Quaternion.RotateTowards(transform.rotation,
+                     Quaternion.LookRotation(attackForward), 480f * Time.deltaTime);
+             }
+@@ -265,7 +277,18 @@ public sealed class HammerEncounter : MonoBehaviour
+                 floorRot=angle;
+                 if (player) player.IsDead=true;
+             }
+-            else if (InReach(Reach + .23f, .55f)) Wound();
++            else if (InReach(Reach + .23f, .55f))
++            {
++                if(finalRoomExecution && hiding!=null && hiding.FinalRoomExecution)
++                {
++                    // One lethal strike after physically breaching the
++                    // witnessed room. Keep the existing camera, fall, audio,
++                    // blood overlay and GameCreator death handling.
++                    wounds=1;Wound();
++                    if(player)player.IsDead=true;
++                }
++                else Wound();
++            }
+             else Play(world, slam, .44f);
+         }
+         if (t < (rage ? RageLength : SwingLength)) return;
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeDirector.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeDirector.cs
+index a0c9ea11183971390b4918d2067261f3fe74e383..4bf8ab822b11fea4723adb04a1caa340b7f2cad1 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeDirector.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeDirector.cs	
+@@ -16,6 +16,12 @@ internal sealed class WardrobeDirector
+     readonly SmokeCoughResponse smoke;
+     readonly WardrobeModel.Kit kit;
+     readonly WardrobeModel[] cabinets;
++    readonly EquipmentRoomDoor exitDoor;
++    Vector3 priorRoomFeet;
++    bool haveRoomFeet, finalVisit, finalWitness;
++    float entranceSeenAt=-100f, nextDoorLinkCheck;
++    NavMeshLinkInstance finalDoorLink;
++    readonly NavMeshPath finalDoorPath=new NavMeshPath();
+     readonly NavMeshPath path = new NavMeshPath();
+     readonly RaycastHit[] hits = new RaycastHit[40];
+     // One anchor per corridor sector, not a repeated sequence of nearby junctions.
+@@ -31,11 +37,11 @@ internal sealed class WardrobeDirector
+         new Vector3(-6,0,42),            // west side, far half
+         new Vector3(13.2f,0,42),         // east side, far half
+         new Vector3(3.6f,0,49.2f),       // far cross-corridor
+-        new Vector3(3.6f,0,53.8f)        // exit stem (only if reachable)
++        new Vector3(8.4f,0,49.2f)       // far cross-corridor, east; never inside final room
+     };
+     readonly int[] patrolOrder = new int[patrol.Length];
+     int patrolCursor = patrol.Length, lastPatrol = -1;
+-    bool departCellar;
++    bool departCellar, departFinalRoom;
+     WardrobeModel current, focus;
+     Vector3 feet, cameraStart, waypoint, past;
+     Quaternion initial;
+@@ -44,7 +50,11 @@ internal sealed class WardrobeDirector
+     float since, timer, originalStop, lean, nextUse, blockedFor, lastDistance;
+     GUIStyle label;
+     internal bool Occupied => step!=Step.Free && step!=Step.Dead;
+-    internal bool BlocksCombat => Occupied || patrolActive;
++    bool GuardInFinalRoom => finalVisit && InsideFinalRoom(guard.position);
++    internal bool FinalRoomBlocksCombat => finalVisit && (!finalWitness || (!exitDoor.FullyOpen && !GuardInFinalRoom));
++    internal bool FinalRoomExecution => finalVisit && finalWitness && (exitDoor.FullyOpen || GuardInFinalRoom) &&
++        !CardboardEscapeController.EndingInProgress;
++    internal bool BlocksCombat => Occupied || patrolActive || FinalRoomBlocksCombat;
+     internal bool Executing => step==Step.Execute;
+     internal bool Searching => patrolActive;
+     float Age => Time.time-since;
+@@ -64,9 +74,16 @@ internal sealed class WardrobeDirector
+         kit=new WardrobeModel.Kit();
+         var saved=new System.Collections.Generic.List<WardrobeModel>();
+         foreach(var sceneRoot in guard.gameObject.scene.GetRootGameObjects())
++        {
+             foreach(var item in sceneRoot.GetComponentsInChildren<WardrobeSceneLayout>(true))
+                 if(item.left && item.right && item.front && item.source)
+                     saved.Add(new WardrobeModel(item));
++            foreach(var item in sceneRoot.GetComponentsInChildren<EquipmentRoomDoor>(true))
++                if(item.IsCloseOnly && item.transform.parent && item.transform.parent.name=="Door Enter (3)" &&
++                   item.transform.parent.parent && item.transform.parent.parent.name=="Exit Stairs" &&
++                   item.transform.name=="Enter Door Handle")
++                    exitDoor=item;
++        }
+         cabinets=saved.ToArray();
+         if(cabinets.Length==0)
+             Debug.LogError("No saved wardrobe layout. Open Shrek Play Room in the Unity Editor to prepare the scene.",guard);
+@@ -84,13 +101,219 @@ internal sealed class WardrobeDirector
+     }
+     internal bool SeesPlayer()
+     {
+-        if(!Navigable || Blind || (chase.Cellar && chase.Cellar.Concealed)) return false;
++        if(!Navigable || Blind || (chase.Cellar && chase.Cellar.Concealed) ||
++           (finalVisit && !finalWitness && exitDoor.ClosingOrClosed)) return false;
++        return PlayerInSight();
++    }
++    bool PlayerInSight()
++    {
+         Vector3 eyes=guard.position+Vector3.up*1.68f;
+         Vector3 chest=player.transform.position+Vector3.up*.16f;
+         Vector3 flat=Vector3.ProjectOnPlane(chest-eyes,Vector3.up);
+         if(flat.sqrMagnitude>18*18 || Vector3.Dot(guard.forward,flat.normalized)<.5736f) return false;
+         return Clear(eyes,chest) || Clear(eyes,player.transform.position+Vector3.up*.47f);
+     }
++    // Final room is a separate visit, not a wardrobe. Anchor the actual
++    // scene's footprint to the lower hinge: x=[-3.10,1.70], z=[0,4.83].
++    // The upstairs doorway is deliberately not an entry into this visit.
++    static bool RoomInterior(Vector3 p,float margin=0)
++        => p.x>=-3.10f-margin && p.x<=1.70f+margin &&
++           p.z>.06f-margin && p.z<=4.83f+margin &&
++           p.y>=-.35f-margin && p.y<=5.15f+margin;
++    bool InsideFinalRoom(Vector3 world,float margin=0)
++        => exitDoor && RoomInterior(exitDoor.RoomLocal(world),margin);
++    static bool EntranceBand(Vector3 p)
++        => p.x>-.22f && p.x<1.12f && p.y>-.30f && p.y<1.20f &&
++           p.z>-.80f && p.z<.70f;
++    static bool CrossedEntrance(Vector3 from,Vector3 to)
++    {
++        if(from.z>.06f || to.z<=.06f || to.z-from.z<.0001f ||
++           (to-from).sqrMagnitude>4f)return false;
++        Vector3 crossing=Vector3.Lerp(from,to,(.06f-from.z)/(to.z-from.z));
++        return EntranceBand(crossing) && RoomInterior(to,.12f);
++    }
++    bool CanWitnessRoom()
++        => Navigable && (!smoke || !smoke.IsCoughing) &&
++           (!chase.Cellar || !chase.Cellar.Concealed) && PlayerInSight();
++
++    void BeginFinalSearch()
++    {
++        if(patrolActive)return;
++        StartSearch();
++        heading=pass=witnessed=false;
++        past=Vector3.zero;
++        departCellar=false;
++        departFinalRoom=!finalWitness && exitDoor &&
++            Range(guard.position,exitDoor.RoomPoint(Vector3.zero))<4.5f;
++        if(Navigable && !agent.isOnOffMeshLink)agent.ResetPath();
++    }
++    void ResetFinalRoute()
++    {
++        heading=pass=false;
++        past=Vector3.zero;
++        timer=0;
++        if(Navigable && !agent.isOnOffMeshLink)agent.ResetPath();
++    }
++    void EndFinalVisit()
++    {
++        if(!finalVisit)return;
++        finalVisit=finalWitness=false;
++        departFinalRoom=false;
++        entranceSeenAt=-100f;
++        if(exitDoor)exitDoor.EndRoomVisit();
++        ResetFinalRoute();
++        // If Shrek did not see the player leave, keep the corridor patrol.
++        // The ordinary sight check below will reacquire when actually visible.
++    }
++    void FinalRoomFrame()
++    {
++        if(!exitDoor || !exitDoor.doorTransform)return;
++        CheckFinalDoorLink();
++        Vector3 local=exitDoor.RoomLocal(player.Feet);
++        if(!finalVisit)
++        {
++            if(!exitDoor.ClosingOrClosed && EntranceBand(local) && CanWitnessRoom())
++                entranceSeenAt=Time.time;
++            if(haveRoomFeet && CrossedEntrance(priorRoomFeet,local))
++            {
++                finalVisit=true;
++                witnessed=false;
++                // Previous visible threshold sample covers a last-frame turn
++                // or occlusion as the player crosses the door.
++                finalWitness=Time.time-entranceSeenAt<=.35f ||
++                    (!exitDoor.ClosingOrClosed && CanWitnessRoom());
++                ResetFinalRoute();
++                if(!finalWitness && patrolActive)
++                {
++                    departCellar=false;
++                    departFinalRoom=Range(guard.position,exitDoor.RoomPoint(Vector3.zero))<4.5f;
++                    patrolCursor=patrolOrder.Length;
++                }
++            }
++        }
++        priorRoomFeet=local;
++        haveRoomFeet=true;
++        if(!finalVisit)return;
++        if(!RoomInterior(local,.24f))
++        {
++            bool wasWitness=finalWitness;
++            EndFinalVisit();
++            if(wasWitness)StopSearch();
++            return;
++        }
++        // Only genuine line of sight while the entry is still open can
++        // turn an unseen visit into a witnessed one. Once closure begins,
++        // the decision is latched until exit; no x-ray pursuit in the room.
++        if(!finalWitness && !exitDoor.ClosingOrClosed && CanWitnessRoom())
++        {
++            finalWitness=true;
++            ResetFinalRoute();
++        }
++        if(finalWitness && (exitDoor.FullyOpen || GuardInFinalRoom))
++        {
++            CheckFinalDoorLink();
++            if(patrolActive)StopSearch();
++            return;
++        }
++        // Unseen: patrol outside, even while the door is open. If Shrek later
++        // actually sees through the open doorway, normal chase resumes.
++        // Witnessed and closing: this route is owned until opening finishes.
++        BeginFinalSearch();
++    }
++
++    void RemoveFinalDoorLink()
++    {
++        if(finalDoorLink.valid)finalDoorLink.Remove();
++    }
++
++    // A 0.90m authored doorway can be narrower than the baked Humanoid's
++    // diameter (1m), even though this Shrek's live agent diameter is .60m.
++    // Bridge only a genuinely clear opened doorway, and only when the baked
++    // polygons on the two sides otherwise have no complete path.
++    void CheckFinalDoorLink()
++    {
++        if(!exitDoor.FullyOpen)
++        {
++            if(finalDoorLink.valid && (!Navigable || !agent.isOnOffMeshLink))
++                RemoveFinalDoorLink();
++            return;
++        }
++        if(!finalVisit || !finalWitness || !Navigable || finalDoorLink.valid ||
++           Time.time<nextDoorLinkCheck)return;
++        nextDoorLinkCheck=Time.time+1f;
++        var filter=new NavMeshQueryFilter{agentTypeID=agent.agentTypeID,areaMask=agent.areaMask};
++        if(!SampleDoorLanding(false,filter,out var outside) ||
++           !SampleDoorLanding(true,filter,out var inside))return;
++        // Do not let an artificial link bypass an actual wall, closed leaf
++        // or obstacle. The sampled landings must lie on the lower floor.
++        for(int side=-1;side<=1;side++)
++        {
++            float x=.45f+side*.27f;
++            if(!Clear(exitDoor.RoomPoint(new Vector3(x,1.0f,-.85f)),
++                      exitDoor.RoomPoint(new Vector3(x,1.0f,.85f))))return;
++        }
++        if(NavMesh.CalculatePath(outside,inside,filter,finalDoorPath) &&
++           finalDoorPath.status==NavMeshPathStatus.PathComplete)return;
++        finalDoorLink=NavMesh.AddLink(new NavMeshLinkData{
++            startPosition=outside,endPosition=inside,width=.12f,
++            costModifier=-1,bidirectional=true,area=0,agentTypeID=agent.agentTypeID});
++    }
++
++    bool SampleDoorLanding(bool inside,NavMeshQueryFilter filter,out Vector3 position)
++    {
++        for(int i=0;i<3;i++)
++        {
++            float z=(inside?1:-1)*(.85f+i*.35f);
++            if(!NavMesh.SamplePosition(exitDoor.RoomPoint(new Vector3(.45f,0,z)),
++                                       out var sample,.60f,filter))continue;
++            Vector3 p=exitDoor.RoomLocal(sample.position);
++            if(Mathf.Abs(p.x-.45f)>.28f || Mathf.Abs(p.y)>.5f ||
++               (inside ? p.z<.35f : p.z>-.35f))continue;
++            position=sample.position;
++            return true;
++        }
++        position=Vector3.zero;
++        return false;
++    }
++
++    void NavigateFinalDoor()
++    {
++        if(agent.isOnOffMeshLink || !finalWitness || !exitDoor)return;
++        Vector3 spot=exitDoor.RoomPoint(new Vector3(.45f,0,-.85f));
++        Vector3 front=exitDoor.RoomPoint(new Vector3(.45f,1.40f,-.12f));
++        agent.stoppingDistance=.08f;
++        if(Range(guard.position,spot)<.55f && Mathf.Abs(guard.position.y-spot.y)<.65f &&
++           Clear(guard.position+Vector3.up*1.42f,front))
++        {
++            agent.ResetPath();
++            heading=false;
++            Vector3 aim=Vector3.ProjectOnPlane(front-guard.position,Vector3.up);
++            if(aim.sqrMagnitude>.01f)
++                guard.rotation=Quaternion.RotateTowards(guard.rotation,Quaternion.LookRotation(aim),90f);
++            // Existing SFX and animated opening. Never open for an unseen visit.
++            if(exitDoor.FullyClosed)exitDoor.OpenForWitness();
++            return;
++        }
++        if(agent.pathPending)return;
++        if(heading && agent.hasPath && !agent.isPathStale &&
++           agent.pathStatus==NavMeshPathStatus.PathComplete &&
++           Range(guard.position,waypoint)>.23f)
++        {
++            float distance=agent.remainingDistance;
++            blockedFor=distance<lastDistance-.035f?0:blockedFor+.2f;
++            lastDistance=distance;
++            if(blockedFor<3f)return;
++        }
++        heading=false;
++        blockedFor=0;lastDistance=float.MaxValue;
++        agent.ResetPath();
++        // Retry the actual exterior frontage; never trigger a breach remotely.
++        if(!Plan(spot,false,true) &&
++           !Plan(exitDoor.RoomPoint(new Vector3(.28f,0,-.92f)),false,true) &&
++           !Plan(exitDoor.RoomPoint(new Vector3(.62f,0,-.92f)),false,true))
++            timer=Time.time+1f;
++    }
++
+     WardrobeModel Looking(Camera cam)
+     {
+         if(!cam || Time.time<nextUse || !player.Player.IsControllable) return null;
+@@ -157,14 +380,14 @@ internal sealed class WardrobeDirector
+             originalStop=agent.stoppingDistance;
+             patrolActive=true; chase.Searching=true;
+             patrolCursor=patrolOrder.Length;
+-            departCellar=false;
++            departCellar=false;departFinalRoom=false;
+         }
+         timer=0;
+     }
+     void StopSearch()
+     {
+         if(!patrolActive)return;
+-        patrolActive=false; heading=false; pass=false; departCellar=false;
++        patrolActive=false; heading=false; pass=false; departCellar=departFinalRoom=false;
+         if(chase) chase.Searching=false;
+         if(agent)agent.stoppingDistance=originalStop;
+     }
+@@ -179,10 +402,19 @@ internal sealed class WardrobeDirector
+     {
+         Relax();
+         focus=null;
+-        if(down || !player || player.IsDead || player.Player==null || player.Driver==null || Time.timeScale<=0f)return;
++        if(down || !player || player.IsDead || CardboardEscapeController.EndingInProgress)
++        {
++            if(finalVisit){EndFinalVisit();StopSearch();}
++            if(finalDoorLink.valid && (!agent || !agent.isActiveAndEnabled || !agent.isOnNavMesh || !agent.isOnOffMeshLink))
++                RemoveFinalDoorLink();
++            haveRoomFeet=false;
++            return;
++        }
++        if(player.Player==null || player.Driver==null || Time.timeScale<=0f)return;
+         if(step==Step.Free)
+         {
+-            if(!busy) focus=Looking(cam);
++            FinalRoomFrame();
++            if(!busy && !finalVisit) focus=Looking(cam);
+             if(focus!=null && !CardboardEscapeController.InteractConsumed && Input.GetKeyDown(KeyCode.E)) Enter(cam);
+         }
+         if(Occupied)
+@@ -232,12 +464,12 @@ internal sealed class WardrobeDirector
+         }
+         if(step==Step.Hide && witnessed && !Navigable && Age>5f)witnessed=false;
+         if(!patrolActive || !Navigable || busy || smoke.IsCoughing || agent.isStopped)return;
+-        if((step==Step.Free || step==Step.Leave && Age>.74f) && SeesPlayer())
++        if(!finalVisit && (step==Step.Free || step==Step.Leave && Age>.74f) && SeesPlayer())
+         {
+             if(step==Step.Leave) { witnessed=true; return; }
+             StopSearch();agent.SetDestination(player.transform.position);return;
+         }
+-        if(step==Step.Free && witnessed)
++        if(!finalVisit && step==Step.Free && witnessed)
+         {
+             StopSearch();agent.SetDestination(player.transform.position);return;
+         }
+@@ -249,13 +481,17 @@ internal sealed class WardrobeDirector
+         }
+     }
+ 
+-    bool Plan(Vector3 goal,bool patrolGoal=false)
++    bool Plan(Vector3 goal,bool patrolGoal=false,bool outsideFinal=false)
+     {
+         var filter=new NavMeshQueryFilter{agentTypeID=agent.agentTypeID,areaMask=agent.areaMask};
+         if(!NavMesh.SamplePosition(goal,out var sample,1.15f,filter)) return false;
+         if(patrolGoal && (Mathf.Abs(sample.position.y-goal.y)>.8f ||
+                           Range(sample.position,guard.position)<2f))return false;
++        if((patrolGoal || outsideFinal) && InsideFinalRoom(sample.position))return false;
+         if(!agent.CalculatePath(sample.position,path) || path.status!=NavMeshPathStatus.PathComplete)return false;
++        if((patrolGoal || outsideFinal) && !InsideFinalRoom(guard.position))
++            foreach(var corner in path.corners)
++                if(InsideFinalRoom(corner))return false;
+         if(!agent.SetPath(path))return false;
+         waypoint=sample.position; heading=true;
+         if(!witnessed){lastDistance=float.MaxValue;blockedFor=0;}
+@@ -286,6 +522,15 @@ internal sealed class WardrobeDirector
+                 if(Range(patrol[patrolOrder[i]],hatch)>=14f)
+                     SwapPatrol(departureCount++,i);
+         }
++        if(departFinalRoom && finalVisit && exitDoor)
++        {
++            // A nearby unseen Shrek should leave the doorway behind,
++            // not try a succession of equally close patrol destinations.
++            Vector3 sill=exitDoor.RoomPoint(Vector3.zero);
++            for(int i=0;i<patrolOrder.Length;i++)
++                if(Range(patrol[patrolOrder[i]],sill)>=6f)
++                    SwapPatrol(departureCount++,i);
++        }
+         // Avoid an immediate repeat at a circuit boundary where possible,
+         // without sacrificing the first leg away from the cellar.
+         int alternatives=departureCount>0 ? departureCount : patrolOrder.Length;
+@@ -306,13 +551,13 @@ internal sealed class WardrobeDirector
+             int index=patrolOrder[patrolCursor++];
+             if(Range(patrol[index],guard.position)<=2f || !Plan(patrol[index],true))continue;
+             lastPatrol=index;
+-            if(departCellar)
++            if(departCellar || departFinalRoom)
+             {
+                 // Only the departure leg is biased away from concealment.
+                 // Randomize the unused sectors for the rest of this circuit.
+                 for(int i=patrolOrder.Length-1;i>patrolCursor;i--)
+                     SwapPatrol(i,Random.Range(patrolCursor,i+1));
+-                departCellar=false;
++                departCellar=departFinalRoom=false;
+             }
+             return true;
+         }
+@@ -322,6 +567,7 @@ internal sealed class WardrobeDirector
+     {
+         // Replanning an active OffMeshLink can strand the agent on stairs.
+         if(agent.isOnOffMeshLink)return;
++        if(finalVisit && finalWitness){NavigateFinalDoor();return;}
+         agent.stoppingDistance=.08f;
+         if(witnessed && Occupied && step!=Step.Leave)
+         {
+@@ -460,10 +706,14 @@ internal sealed class WardrobeDirector
+         Relax();
+         if(Occupied && player && player.Driver!=null)player.Driver.SetPosition(Outside);
+         if(current!=null)current.Open(0);
+-        Unlock();StopSearch();State(Step.Free);focus=null;witnessed=false;
++        Unlock();EndFinalVisit();StopSearch();State(Step.Free);focus=null;witnessed=false;
++        haveRoomFeet=false;entranceSeenAt=-100f;
++        if(!agent || !agent.isActiveAndEnabled || !agent.isOnNavMesh || !agent.isOnOffMeshLink)
++            RemoveFinalDoorLink();
+     }
+     internal void Dispose()
+     {
++        RemoveFinalDoorLink();
+         // Wardrobes, their materials and meshes belong to the scene.
+         // Do not destroy scene-authored objects or move the player at teardown.
+     }

@@ -105,6 +105,15 @@ public class GazeInteraction : MonoBehaviour
         GameObject hitObject =
             hit.collider.gameObject;
 
+        // The close-only exit door uses the escape controller's CLOSE DOOR
+        // hint, never the shared locked-door OPEN hint.
+        if (hitObject.TryGetComponent<EquipmentRoomDoor>(out var door) && door.IsCloseOnly)
+        {
+            ClearCurrentTarget();
+            HideTapAwayTexts();
+            return;
+        }
+
         string hitLayerName =
             LayerMask.LayerToName(
                 hitObject.layer

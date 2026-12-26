@@ -34,6 +34,7 @@ public sealed class CardboardEscapeController : MonoBehaviour
     readonly List<Crate> crates=new List<Crate>(2);
     Character hero;
     Camera view;
+    EquipmentRoomDoor exitDoor;
     Crate held;
     BoxCollider hatchCollider;
     Transform hatchPanel;
@@ -113,6 +114,8 @@ public sealed class CardboardEscapeController : MonoBehaviour
                 if(!nested)found.Add(t);
             }
             if(!finalHatch && HatchName(t))finalHatch=t;
+            if(!exitDoor && t.TryGetComponent<EquipmentRoomDoor>(out var door) && door.IsCloseOnly)
+                exitDoor=door;
         }
         // Prefer the actual named pair, never copy or reposition the boxes.
         found.Sort((a,b)=>string.CompareOrdinal(Normalized(a.name),Normalized(b.name)));
@@ -301,6 +304,12 @@ public sealed class CardboardEscapeController : MonoBehaviour
                 prompt=surface==null?"E   PUT DOWN":"E   STACK BOX";
                 if(pressed){Consume();Drop(position,rotation);}
             }
+            return;
+        }
+        if(exitDoor && exitDoor.CanClose(view))
+        {
+            prompt="E   CLOSE DOOR";
+            if(pressed){Consume();exitDoor.Interact();}
             return;
         }
         if(!Look(pickupDistance,out var look))return;
