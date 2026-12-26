@@ -253,6 +253,17 @@ public sealed class CellarEntrance : MonoBehaviour
         Restore();
     }
 
+    // Cargo E is reserved for opening the lower hatch when the player
+    // is deliberately facing the staircase, not when aiming down to drop a box.
+    internal bool WantsCarryInteract(Camera camera)
+    {
+        if(!camera || room==null || !below || crossing || !settled || OnLink || GuardBelow)return false;
+        Vector3 feet=room.Root.InverseTransformPoint(hero.Feet);
+        if(Mathf.Abs(feet.x)>=.85f || feet.z<3.2f || feet.z>5.95f || feet.y>1.2f)return false;
+        Vector3 aim=room.Root.InverseTransformDirection(camera.transform.forward);
+        return aim.z<-.15f && camera.transform.forward.y>-.35f;
+    }
+
     void PassageInput()
     {
         if(crossing || hero.IsDead || !hero.Player.IsControllable || Time.time<unlockAt)return;
@@ -267,7 +278,7 @@ public sealed class CellarEntrance : MonoBehaviour
                 else if(p.z>-.94f && view && view.transform.forward.z>.2f)
                 {
                     focus=true;hint="E   DESCEND";
-                    if(Input.GetKeyDown(KeyCode.E)){focus=false;BeginPassage(false,p);}
+                    if(!CardboardEscapeController.InteractConsumed && Input.GetKeyDown(KeyCode.E)){focus=false;BeginPassage(false,p);}
                 }
             }
             return;
@@ -277,7 +288,7 @@ public sealed class CellarEntrance : MonoBehaviour
         {
             focus=true;
             hint=lidTarget==1?"E   CLOSE HATCH":"E   OPEN HATCH";
-            if(Input.GetKeyDown(KeyCode.E)){SetLid(lidTarget==0);return;}
+            if(!CardboardEscapeController.InteractConsumed && Input.GetKeyDown(KeyCode.E)){SetLid(lidTarget==0);return;}
         }
         if(p.z<=3.99f && lidAmount==1 && lidTarget==1){focus=false;BeginPassage(true,p);}
     }
@@ -292,7 +303,7 @@ public sealed class CellarEntrance : MonoBehaviour
             if(!clearing)
             {
                 focus=Aimed();
-                if(!focus || !Input.GetKeyDown(KeyCode.E))return;
+                if(!focus || (!Input.GetKeyDown(KeyCode.E) || CardboardEscapeController.InteractConsumed))return;
                 focus=false;
                 if(onLid)
                 {
@@ -382,7 +393,7 @@ public sealed class CellarEntrance : MonoBehaviour
     }
     void OnGUI()
     {
-        if(!focus || Time.timeScale<=0 || Event.current.type!=EventType.Repaint)return;
+        if(!focus || CardboardEscapeController.HasInteractPrompt || Time.timeScale<=0 || Event.current.type!=EventType.Repaint)return;
         if(prompt==null)prompt=new GUIStyle(GUI.skin.box){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
         int px=Mathf.Clamp(Screen.height/35,18,40);prompt.fontSize=px;
         prompt.normal.textColor=new Color(1,.91f,.74f);

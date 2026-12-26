@@ -67,6 +67,12 @@ public class GazeInteraction : MonoBehaviour
 
     private void Update()
     {
+        if(CardboardEscapeController.EndingInProgress)
+        {
+            ClearCurrentTarget();
+            HideTapAwayTexts();
+            return;
+        }
         float maximumDistance =
             GetMaximumInteractionDistance();
 
@@ -154,7 +160,7 @@ public class GazeInteraction : MonoBehaviour
         }
 
         if (isLookingAtShrek &&
-            Input.GetKeyDown(KeyCode.E))
+            !CardboardEscapeController.InteractConsumed && Input.GetKeyDown(KeyCode.E))
         {
             InteractWithShrek();
         }

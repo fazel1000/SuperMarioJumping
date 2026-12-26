@@ -50,7 +50,7 @@ public class SmokeGrenadeInventory : MonoBehaviour
 
     private void Update()
     {
-        if (Input.GetKeyDown(pickupKey))
+        if (!CardboardEscapeController.InteractConsumed && Input.GetKeyDown(pickupKey))
             TryPickupLookedAtGrenade();
 
         HandleChargedThrow();

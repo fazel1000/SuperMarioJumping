@@ -183,7 +183,7 @@ internal sealed class WardrobeDirector
         if(step==Step.Free)
         {
             if(!busy) focus=Looking(cam);
-            if(focus!=null && Input.GetKeyDown(KeyCode.E)) Enter(cam);
+            if(focus!=null && !CardboardEscapeController.InteractConsumed && Input.GetKeyDown(KeyCode.E)) Enter(cam);
         }
         if(Occupied)
         {
@@ -216,7 +216,7 @@ internal sealed class WardrobeDirector
                 {
                     lean=Mathf.MoveTowards(lean,Input.GetKey(KeyCode.A)?-1:Input.GetKey(KeyCode.D)?1:0,Time.deltaTime*4);
                     exitClear=!witnessed && (!Navigable || (guard.position-Outside).sqrMagnitude>.86f);
-                    if(exitClear && Input.GetKeyDown(KeyCode.E))
+                    if(exitClear && !CardboardEscapeController.InteractConsumed && Input.GetKeyDown(KeyCode.E))
                     {
                         State(Step.Leave);current.Play(kit.hinge,.72f,1.19f);
                     }
@@ -443,7 +443,7 @@ internal sealed class WardrobeDirector
     }
     internal void Prompt()
     {
-        if(Time.timeScale<=0 || Event.current.type!=EventType.Repaint)return;
+        if(CardboardEscapeController.HasInteractPrompt || Time.timeScale<=0 || Event.current.type!=EventType.Repaint)return;
         if(focus==null && (step!=Step.Hide || !exitClear))return;
         int size=Mathf.Clamp(Screen.height/34,18,42);
         if(label==null)label=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};

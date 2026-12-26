@@ -235,6 +235,7 @@ public class MainMenuController : MonoBehaviour
 
     private void Update()
     {
+        if(CardboardEscapeController.EndingInProgress)return;
         HandleLockedDoorInteraction();
 
         if (!isGameStarted || !Input.GetKeyDown(KeyCode.Escape))
@@ -1130,7 +1131,7 @@ public class MainMenuController : MonoBehaviour
             return;
         }
 
-        if (!Input.GetKeyDown(KeyCode.E))
+        if (CardboardEscapeController.InteractConsumed || !Input.GetKeyDown(KeyCode.E))
         {
             return;
         }
