@@ -297,6 +297,18 @@ public sealed class CardboardEscapeController : MonoBehaviour
             foreach(var c in crates)
                 if(Vector3.Distance(c.Bounds.center,hero.Feet)<3.25f){hero.Motion.Jump();break;}
         }
+        // The focused handle takes priority over putting down a carried box.
+        if(exitDoor && exitDoor.ExitHandleFocused(view))
+        {
+            if(exitDoor.FullyClosed)prompt="E   OPEN DOOR";
+            else if(exitDoor.FullyOpen)prompt="E   CLOSE DOOR";
+            if(pressed)
+            {
+                Consume();
+                if(prompt!=null)exitDoor.Interact();
+            }
+            return;
+        }
         if(held!=null)
         {
             if(TryPlacement(out var position,out var rotation,out var surface))
@@ -304,12 +316,6 @@ public sealed class CardboardEscapeController : MonoBehaviour
                 prompt=surface==null?"E   PUT DOWN":"E   STACK BOX";
                 if(pressed){Consume();Drop(position,rotation);}
             }
-            return;
-        }
-        if(exitDoor && exitDoor.CanClose(view))
-        {
-            prompt="E   CLOSE DOOR";
-            if(pressed){Consume();exitDoor.Interact();}
             return;
         }
         if(!Look(pickupDistance,out var look))return;

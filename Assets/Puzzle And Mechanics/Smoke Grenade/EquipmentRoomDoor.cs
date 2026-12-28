@@ -25,7 +25,7 @@ public class EquipmentRoomDoor : MonoBehaviour
     [SerializeField, Min(0.1f)] private float interactionDistance = 3f;
     [SerializeField] private KeyCode interactionKey = KeyCode.E;
 
-    // A scene instance can start open and be closed exactly once.
+    // Keep the serialized exit-door marker used by the scene, gaze and pursuit systems.
     [SerializeField] private bool closeOnly = false;
     [SerializeField] private float closeAngleY = 90f;
     public bool IsCloseOnly => closeOnly;
@@ -68,11 +68,9 @@ public class EquipmentRoomDoor : MonoBehaviour
             Interact();
     }
 
-    public bool CanClose(Camera cam)
+    internal bool ExitHandleFocused(Camera cam)
     {
-        return closeOnly && allowInteraction && isActiveAndEnabled && !moving && !openedByGuard &&
-            doorTransform != null && Quaternion.Angle(doorTransform.localRotation, CloseTarget()) > 0.1f &&
-            IsHandleFocused(cam);
+        return closeOnly && allowInteraction && isActiveAndEnabled && IsHandleFocused(cam);
     }
 
     private Quaternion CloseTarget()
@@ -119,11 +117,11 @@ public class EquipmentRoomDoor : MonoBehaviour
         Quaternion targetRotation;
         if (closeOnly)
         {
-            if (openedByGuard) return;
-            targetRotation = CloseTarget();
-            if (Quaternion.Angle(doorTransform.localRotation, targetRotation) <= 0.1f)
-                return;
-            closeRequested = true;
+            if (CardboardEscapeController.EndingInProgress) return;
+            // Each new close is a fresh opportunity for a pursuing guard to reopen it.
+            closeRequested = !closeRequested;
+            openedByGuard = false;
+            targetRotation = closeRequested ? CloseTarget() : initialOpenRotation;
         }
         else
         {

@@ -1,0 +1,80 @@
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/CardboardEscapeController.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/CardboardEscapeController.cs
+index f2f28a3f974236c4b57c0de0e7883a9745debe0f..5f3e924673ae5a3c6d3cc204b4f50b11d1a5624d 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/CardboardEscapeController.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/CardboardEscapeController.cs	
+@@ -297,6 +297,18 @@ public sealed class CardboardEscapeController : MonoBehaviour
+             foreach(var c in crates)
+                 if(Vector3.Distance(c.Bounds.center,hero.Feet)<3.25f){hero.Motion.Jump();break;}
+         }
++        // The focused handle takes priority over putting down a carried box.
++        if(exitDoor && exitDoor.ExitHandleFocused(view))
++        {
++            if(exitDoor.FullyClosed)prompt="E   OPEN DOOR";
++            else if(exitDoor.FullyOpen)prompt="E   CLOSE DOOR";
++            if(pressed)
++            {
++                Consume();
++                if(prompt!=null)exitDoor.Interact();
++            }
++            return;
++        }
+         if(held!=null)
+         {
+             if(TryPlacement(out var position,out var rotation,out var surface))
+@@ -306,12 +318,6 @@ public sealed class CardboardEscapeController : MonoBehaviour
+             }
+             return;
+         }
+-        if(exitDoor && exitDoor.CanClose(view))
+-        {
+-            prompt="E   CLOSE DOOR";
+-            if(pressed){Consume();exitDoor.Interact();}
+-            return;
+-        }
+         if(!Look(pickupDistance,out var look))return;
+         var box=LookedCrate(look);
+         if(box==null || OnCrate(box) || UpperOn(box))return;
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/EquipmentRoomDoor.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/EquipmentRoomDoor.cs
+index de2658bdc8939db844fb16efc2d0e0eee2fdcb61..88fea74809e2da1f456b8bbc6f2d7249b357d834 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/EquipmentRoomDoor.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/EquipmentRoomDoor.cs	
+@@ -25,7 +25,7 @@ public class EquipmentRoomDoor : MonoBehaviour
+     [SerializeField, Min(0.1f)] private float interactionDistance = 3f;
+     [SerializeField] private KeyCode interactionKey = KeyCode.E;
+ 
+-    // A scene instance can start open and be closed exactly once.
++    // Keep the serialized exit-door marker used by the scene, gaze and pursuit systems.
+     [SerializeField] private bool closeOnly = false;
+     [SerializeField] private float closeAngleY = 90f;
+     public bool IsCloseOnly => closeOnly;
+@@ -68,11 +68,9 @@ public class EquipmentRoomDoor : MonoBehaviour
+             Interact();
+     }
+ 
+-    public bool CanClose(Camera cam)
++    internal bool ExitHandleFocused(Camera cam)
+     {
+-        return closeOnly && allowInteraction && isActiveAndEnabled && !moving && !openedByGuard &&
+-            doorTransform != null && Quaternion.Angle(doorTransform.localRotation, CloseTarget()) > 0.1f &&
+-            IsHandleFocused(cam);
++        return closeOnly && allowInteraction && isActiveAndEnabled && IsHandleFocused(cam);
+     }
+ 
+     private Quaternion CloseTarget()
+@@ -119,11 +117,11 @@ public class EquipmentRoomDoor : MonoBehaviour
+         Quaternion targetRotation;
+         if (closeOnly)
+         {
+-            if (openedByGuard) return;
+-            targetRotation = CloseTarget();
+-            if (Quaternion.Angle(doorTransform.localRotation, targetRotation) <= 0.1f)
+-                return;
+-            closeRequested = true;
++            if (CardboardEscapeController.EndingInProgress) return;
++            // Each new close is a fresh opportunity for a pursuing guard to reopen it.
++            closeRequested = !closeRequested;
++            openedByGuard = false;
++            targetRotation = closeRequested ? CloseTarget() : initialOpenRotation;
+         }
+         else
+         {

@@ -1,0 +1,613 @@
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/CellarEntrance.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/CellarEntrance.cs
+index 2410ed4e73093495e5f3a6cf2b0d1e094b2b80a7..e3bc830dac224b5e021d771d2fea3464cb4d7718 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/CellarEntrance.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/CellarEntrance.cs	
+@@ -8,6 +8,7 @@ public sealed class CellarEntrance : MonoBehaviour
+     Character hero;
+     Transform lid;
+     CellarSeal seal;
++    SawKneel kneel;
+     BoxCollider door;
+     NavMeshAgent guard;
+     ShrekChaseTrigger chase;
+@@ -50,6 +51,7 @@ public sealed class CellarEntrance : MonoBehaviour
+         lid.localRotation=Quaternion.identity;
+         door.enabled=true;
+         seal=new CellarSeal(lid);
++        kneel=new SawKneel(hero,seal);
+         if(!GetComponent<CorridorVeil>())gameObject.AddComponent<CorridorVeil>();
+         room=new CellarRoom(lid.parent.GetComponentInChildren<CellarSceneLayout>(true));
+         // Keep the player on the reachable side of the prompt when the hatch is shut.
+@@ -305,10 +307,12 @@ public sealed class CellarEntrance : MonoBehaviour
+         {
+             if(!clearing)
+             {
+-                focus=Aimed();
+-                bool ready=!hero.IsDead && hero.Player!=null && hero.Player.IsControllable;
++                // Moving the viewpoint to knee height must not break the original raycast.
++                if(kneel.Active && !seal.Cutting && !seal.Severed)return;
++                focus=seal.Cutting || Aimed();
++                bool ready=!hero.IsDead && hero.Player!=null && (hero.Player.IsControllable || kneel.Active) && view;
+                 if(seal.Block(view,hero.transform,ready,ref focus,ref hint))return;
+-                if(!focus || (!Input.GetKeyDown(KeyCode.E) || CardboardEscapeController.InteractConsumed))return;
++                if(kneel.Active || !focus || (!Input.GetKeyDown(KeyCode.E) || CardboardEscapeController.InteractConsumed))return;
+                 focus=false;
+                 if(onLid)
+                 {
+@@ -374,6 +378,7 @@ public sealed class CellarEntrance : MonoBehaviour
+     }
+     void LateUpdate()
+     {
++        if(Time.timeScale>0 && kneel!=null && (seal.Cutting || kneel.Active))kneel.Tick(view);
+         if(!crossing || Time.timeScale<=0)return;
+         if(!hero || hero.IsDead || hero.Motion==null){EndPassage();return;}
+         Guide();
+@@ -407,6 +412,7 @@ public sealed class CellarEntrance : MonoBehaviour
+     }
+     void OnDisable()
+     {
++        kneel?.Stop();
+         seal?.Stop();
+         if(clearing && hero && hero.Player!=null)hero.Player.IsControllable=true;
+         clearing=false;EndPassage();Restore();
+@@ -418,3 +424,127 @@ public sealed class CellarEntrance : MonoBehaviour
+         if(mist)Destroy(mist);if(cloud)Destroy(cloud);
+     }
+ }
++
++
++// Temporary pose for the first-person saw interaction. Sample the animated rig
++// on each render and restore it afterwards so the offsets cannot accumulate.
++internal sealed class SawKneel
++{
++    readonly Character hero;
++    readonly CellarSeal seal;
++    readonly CharacterController capsule;
++    readonly Transform[] bones=new Transform[15];
++    readonly Quaternion[] rotations=new Quaternion[15];
++    float weight,height,phase;
++    bool savedInput,rendering;
++    Vector3 feet,oldEye,oldHips;
++    Quaternion oldLook;
++    Camera view;
++    public bool Active=>weight>0;
++    public SawKneel(Character actor,CellarSeal tool)
++    {
++        hero=actor;seal=tool;capsule=actor.GetComponent<CharacterController>();
++        string[] names={"Hips","Spine","Spine2","LeftUpLeg","LeftLeg","LeftFoot",
++            "RightUpLeg","RightLeg","RightFoot","LeftArm","LeftForeArm","LeftHand",
++            "RightArm","RightForeArm","RightHand"};
++        foreach(var bone in hero.GetComponentsInChildren<Transform>(true))
++        {
++            int index=System.Array.IndexOf(names,bone.name);
++            if(index>=0 && !bones[index])bones[index]=bone;
++        }
++    }
++    void Resize(float value)
++    {
++        hero.Motion.Height=value;
++        if(capsule)capsule.height=value;
++        hero.Driver.ResetVerticalVelocity();
++        hero.Driver.SetPosition(feet);
++    }
++    public void Tick(Camera camera)
++    {
++        if(!hero || hero.IsDead || !camera || CardboardEscapeController.EndingInProgress)
++        {Stop();return;}
++        if(!Active)
++        {
++            if(!seal.Cutting || Time.deltaTime<=0)return;
++            height=hero.Motion.Height;feet=hero.Feet;view=camera;
++            savedInput=hero.Player.IsControllable;
++            hero.Player.IsControllable=false;
++            UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering+=Begin;
++            UnityEngine.Rendering.RenderPipelineManager.endCameraRendering+=End;
++        }
++        if(seal.Cutting)phase=seal.Stroke;
++        float next=Mathf.MoveTowards(weight,seal.Cutting?1:0,Time.deltaTime/(seal.Cutting ? .54f : .52f));
++        if(next<=0){Stop();return;}
++        weight=next;
++        float crouch=Mathf.Min(height,Mathf.Max(1.08f,hero.Motion.Radius*2+.12f));
++        Resize(Mathf.SmoothStep(height,crouch,weight));
++    }
++    public void Stop()
++    {
++        if(!Active)return;
++        End(default,view);
++        UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering-=Begin;
++        UnityEngine.Rendering.RenderPipelineManager.endCameraRendering-=End;
++        weight=0;
++        if(!hero || hero.Motion==null || hero.Driver==null)return;
++        Resize(height);
++        if(hero.Player!=null && !hero.IsDead && !CardboardEscapeController.EndingInProgress)
++            hero.Player.IsControllable=savedInput;
++    }
++    void Aim(int i,Vector3 toward,float w)
++    {
++        var a=bones[i];var b=bones[i+1];
++        if(!a || !b || toward.sqrMagnitude<.00001f)return;
++        var delta=Quaternion.FromToRotation(b.position-a.position,toward);
++        a.rotation=Quaternion.Slerp(Quaternion.identity,delta,w)*a.rotation;
++    }
++    void Begin(UnityEngine.Rendering.ScriptableRenderContext context,Camera camera)
++    {
++        if(rendering || camera!=view || !view || !Active)return;
++        rendering=true;
++        oldEye=view.transform.position;oldLook=view.transform.rotation;
++        float w=Mathf.SmoothStep(0,1,weight);
++        float work=w*Mathf.Sin(phase);
++        Vector3 target=seal.CutPoint;
++        Vector3 f=Vector3.ProjectOnPlane(target-feet,Vector3.up);
++        if(f.sqrMagnitude<.01f)f=hero.transform.forward;
++        f.Normalize();
++        Vector3 side=Vector3.Cross(Vector3.up,f);
++        Vector3 eye=feet+Vector3.up*(.91f-.021f*work)+f*(.16f+.035f*work);
++        if(Physics.Linecast(feet+Vector3.up*.87f,eye,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
++            eye-=f*.16f;
++        Vector3 pos=Vector3.Lerp(oldEye,eye,w);
++        Vector3 look=target+Vector3.up*.09f-eye;
++        Quaternion q=Quaternion.LookRotation(look,Vector3.ProjectOnPlane(look,Vector3.up).sqrMagnitude<.002f?f:Vector3.up);
++        view.transform.SetPositionAndRotation(pos,Quaternion.Slerp(oldLook,q*Quaternion.Euler(1.1f*work,0,.85f*work),w));
++        if(!bones[0])return;
++        oldHips=bones[0].localPosition;
++        for(int i=0;i<bones.Length;i++)if(bones[i])rotations[i]=bones[i].localRotation;
++        bones[0].position=Vector3.Lerp(bones[0].position,feet+Vector3.up*(.51f-.014f*work)-f*.10f,w);
++        for(int i=3;i<=6;i+=3)
++        {
++            Aim(i,f*.285f-Vector3.up*.40f+side*(i==3?-.065f:.065f),w);
++            Aim(i+1,-f+Vector3.up*.08f,w);
++        }
++        if(bones[1])bones[1].rotation=Quaternion.AngleAxis((34+3*work)*w,side)*bones[1].rotation;
++        if(bones[2])bones[2].rotation=Quaternion.AngleAxis(13*w,side)*bones[2].rotation;
++        if(!seal.Cutting)return;
++        for(int i=9;i<=12;i+=3)
++        {
++            if(!bones[i] || !bones[i+1])continue;
++            Vector3 grip=seal.Grip(i==12);
++            Aim(i,grip-bones[i].position-Vector3.up*.24f+side*(i==9?-.16f:.16f),w);
++            Aim(i+1,grip-bones[i+1].position,w);
++        }
++    }
++    void End(UnityEngine.Rendering.ScriptableRenderContext context,Camera camera)
++    {
++        if(!rendering || camera!=view)return;
++        rendering=false;
++        if(view)view.transform.SetPositionAndRotation(oldEye,oldLook);
++        if(!bones[0])return;
++        bones[0].localPosition=oldHips;
++        for(int i=0;i<bones.Length;i++)if(bones[i])bones[i].localRotation=rotations[i];
++    }
++}
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/CellarSeal.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/CellarSeal.cs
+index ac7eb171b0b30cb8b3efdc3683268d95e0cac351..d06d50252d1da71f70fc7ece40660a7bbacd00e1 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/CellarSeal.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/CellarSeal.cs	
+@@ -6,6 +6,39 @@ public static class CellarSealArt
+ {
+     public const string RootName="Cellar seal";
+     public static readonly string[] Parts={"Notice","Saw","Link","Anchor","Hooks"};
++    public static bool BindColor(Material m,Texture2D color)
++    {
++        bool changed=false;
++        foreach(string key in new[]{"_BaseMap","_MainTex"})
++        {
++            if(!m.HasProperty(key))continue;
++            if(m.GetTexture(key)!=color){m.SetTexture(key,color);changed=true;}
++            if(m.GetTextureScale(key)!=Vector2.one){m.SetTextureScale(key,Vector2.one);changed=true;}
++            if(m.GetTextureOffset(key)!=Vector2.zero){m.SetTextureOffset(key,Vector2.zero);changed=true;}
++        }
++        if(m.HasProperty("_BaseColor") && m.GetColor("_BaseColor")!=Color.white)
++        {m.SetColor("_BaseColor",Color.white);changed=true;}
++        return changed;
++    }
++    // The saved scene and the runtime fallback both need live texture references.
++    public static void EnsureColors(Transform root)
++    {
++        void Check(string part,string texture)
++        {
++            var renderer=root.Find(part).GetComponent<MeshRenderer>();
++            var mat=renderer.sharedMaterial;
++            if(!mat || !mat.HasProperty("_BaseMap"))
++            {Debug.LogError("Cellar: incompatible material on "+part,renderer);return;}
++            var map=mat.GetTexture("_BaseMap") as Texture2D;
++            if(!map || map.width!=1024 || (!map.name.StartsWith(texture)))
++                map=Resources.Load<Texture2D>("Seal/"+texture);
++            if(!map){Debug.LogError("Cellar: missing texture "+texture,renderer);return;}
++            BindColor(mat,map);
++        }
++        Check("Warning","Patina");Check("Hacksaw","SawOak");
++        Check("Floor staple","ChainIron");Check("Tool rack","ChainIron");
++        for(int i=0;i<8;i++)Check("Link "+i,"ChainIron");
++    }
+     public static Mesh ReadMesh(string part)
+     {
+         var raw=Resources.Load<TextAsset>("Seal/"+part);
+@@ -119,6 +152,13 @@ internal sealed class CellarSeal
+     bool owned,cut;
+     float pull,progress,noticeUntil,fall;
+     const float Duration=2.4f;
++    const float Settle=.54f;
++    public bool Severed=>cut;
++    public bool Cutting=>progress>0;
++    public float Stroke=>Mathf.Max(0,progress-Settle)*2*Mathf.PI/.48f;
++    public Vector3 CutPoint=>root.TransformPoint(Vector3.Lerp(StartPoint,EndPoint,.43f));
++    public Vector3 Grip(bool right)=>saw.TransformPoint(right ?
++        new Vector3(.263f,-.005f,-.01f):new Vector3(-.11f,0,.098f));
+     // Separate channels keep the pitch and stop commands off the player's saw and latch.
+     readonly AudioSource[] knocks=new AudioSource[2];
+     readonly AudioClip[] wood=new AudioClip[3];
+@@ -224,6 +264,7 @@ internal sealed class CellarSeal
+     {
+         lid=panel;
+         root=CellarSealArt.Install(panel.parent,CellarSealArt.ReadMesh);
++        CellarSealArt.EnsureColors(root);
+         saw=root.Find("Hacksaw");anchor=root.Find("Floor staple");
+         pickup=saw.GetComponent<BoxCollider>();
+         for(int i=0;i<links.Length;i++)links[i]=root.Find("Link "+i);
+@@ -326,16 +367,19 @@ internal sealed class CellarSeal
+         if(progress<=0)
+         {
+             if(!pressed)return true;
+-            metal.clip=file;metal.loop=true;if(file)metal.Play();
++            metal.clip=file;metal.loop=true;
+             saw.gameObject.SetActive(true);
+         }
+         progress+=Time.deltaTime;
+-        float phase=progress*2*Mathf.PI/.48f;
++        float elapsed=Mathf.Max(0,progress-Settle);
++        if(elapsed>0 && file && !metal.isPlaying)metal.Play();
++        float phase=Stroke;
++        float bladeLift=.16f*(1-Mathf.SmoothStep(0,1,progress/Settle));
+         saw.localRotation=Quaternion.Euler(0,90,0);
+         saw.localPosition=Vector3.Lerp(StartPoint,EndPoint,.43f)+
+-            new Vector3(.018f,.159f-.022f*progress/Duration,.063f+.148f*Mathf.Sin(phase));
+-        hint="CUTTING CHAIN   "+Mathf.Min(100,Mathf.FloorToInt(100*progress/Duration))+"%";
+-        if(progress>=Duration)
++            new Vector3(.018f,.159f+bladeLift-.022f*elapsed/Duration,.063f+.148f*Mathf.Sin(phase));
++        hint="CUTTING CHAIN   "+Mathf.Min(100,Mathf.FloorToInt(100*elapsed/Duration))+"%";
++        if(elapsed>=Duration)
+         {
+             CancelCut();cut=true;focus=false;
+             if(snap)metal.PlayOneShot(snap,.95f);
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/CorridorVeil.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/CorridorVeil.cs
+index 3aab12ecab2a37105930f5f6a3b79832186c36af..607c5442886eb4706c0059d945b2e3ce2f9fdeeb 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/CorridorVeil.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/CorridorVeil.cs	
+@@ -2,110 +2,176 @@ using System.Collections.Generic;
+ using UnityEngine;
+ using UnityEngine.Rendering;
+ 
+-// Decorative only. No colliders, smoke grenade contacts or navigation obstacles.
++// Camera-facing translucent layers. No grenade contacts, colliders or NavMesh obstacles.
+ internal sealed class CorridorVeil : MonoBehaviour
+ {
+-    const int Budget=18;
+-    readonly List<Vector3> tiles=new List<Vector3>();
+-    readonly List<Vector3> close=new List<Vector3>();
+-    readonly Renderer[] pool=new Renderer[Budget];
+-    readonly float[] expiry=new float[Budget];
++    const int Groups=12, Layers=4;
++    struct Drift
++    {
++        public Vector3 origin,direction;
++        public float age,life,seed,width;
++        public bool pale;
++    }
++    readonly Drift[] wisps=new Drift[Groups];
++    readonly ParticleSystem.Particle[] particles=new ParticleSystem.Particle[Groups*Layers];
++    readonly List<Vector3> tiles=new List<Vector3>(72);
++    readonly List<Vector3> visible=new List<Vector3>(32);
+     readonly System.Random dice=new System.Random();
+-    readonly MaterialPropertyBlock props=new MaterialPropertyBlock();
+-    Material mat;
+-    Texture2D noise;
+-    Mesh quad;
+-    Transform viewer;
+-    float refresh;
+     float Pick(float a,float b)=>Mathf.Lerp(a,b,(float)dice.NextDouble());
++    ParticleSystem mist;
++    Material material;
++    Texture2D cloud;
++    Camera eye;
++    float nextScan;
++    bool warmed;
+ 
+     void Start()
+     {
+-        var shader=Resources.Load<Shader>("Seal/CorridorVeil");
+-        if(!shader || !shader.isSupported){enabled=false;return;}
++        var shader=Resources.Load<Shader>("CellarMist");
++        if(!shader || !shader.isSupported)
++        {
++            Debug.LogError("Corridor haze needs the cellar's CellarMist shader.",this);
++            enabled=false;return;
++        }
+         foreach(var obj in gameObject.scene.GetRootGameObjects())
+         foreach(var tr in obj.GetComponentsInChildren<Transform>(true))
+         {
+             if(!tr.name.StartsWith("Floor Corridor",System.StringComparison.Ordinal))continue;
+-            bool hall=false;
+-            for(var t=tr.parent;t;t=t.parent)
+-                if(t.name=="Exit Corridor" || t.name=="Enter Corridor"){hall=true;break;}
+-            if(!hall || !tr.gameObject.activeInHierarchy)continue;
+-            var floor=tr.GetComponentInChildren<MeshRenderer>();
+-            if(!floor)continue;
+-            var b=floor.bounds;
+-            tiles.Add(new Vector3(b.center.x,b.max.y,b.center.z));
++            for(var parent=tr.parent;parent;parent=parent.parent)
++            {
++                if(parent.name!="Enter Corridor" && parent.name!="Exit Corridor")continue;
++                // Floor pivots are on the corner of a 2.4 m square, including rotated tiles.
++                Vector3 center=tr.position+tr.rotation*new Vector3(-1.2f,.05f,-1.2f);
++                var mesh=tr.GetComponentInChildren<MeshRenderer>(true);
++                if(mesh && mesh.bounds.size.x>1.9f && mesh.bounds.size.x<2.9f &&
++                   mesh.bounds.size.z>1.9f && mesh.bounds.size.z<2.9f)
++                {
++                    center=mesh.bounds.center;center.y=mesh.bounds.max.y;
++                }
++                if(center.y<2)tiles.Add(center);
++                break;
++            }
+         }
+-        if(tiles.Count==0){enabled=false;return;}
+-        // Tileable turbulence, sampled twice by the shader with independent flow.
++        // Always cover the long halls, even after static batching or a prefab rename.
++        void Add(float x,float z)
++        {
++            var p=new Vector3(x,.05f,z);
++            foreach(var old in tiles)if((old-p).sqrMagnitude<.4f)return;
++            tiles.Add(p);
++        }
++        for(int k=0;k<8;k++)Add(3.6f,1.2f+2.4f*k);
++        for(int k=0;k<12;k++){Add(-6,20.4f+2.4f*k);Add(13.2f,20.4f+2.4f*k);}
++        for(int k=0;k<9;k++)
++        {
++            float x=-6+2.4f*k;
++            Add(x,18);Add(x,34.8f);Add(x,49.2f);
++        }
++        Add(3.6f,-10.8f);Add(3.6f,-8.4f);
++        var emitter=new GameObject("Hallway haze - near camera");
++        emitter.transform.SetParent(transform,false);
++        mist=emitter.AddComponent<ParticleSystem>();
++        mist.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
++        var main=mist.main;main.playOnAwake=false;main.loop=true;
++        main.simulationSpace=ParticleSystemSimulationSpace.World;
++        main.maxParticles=particles.Length;main.startSize3D=true;
++        main.cullingMode=ParticleSystemCullingMode.AlwaysSimulate;
++        var emission=mist.emission;emission.enabled=false;
++        var shape=mist.shape;shape.enabled=false;
+         const int n=128;
+-        noise=new Texture2D(n,n,TextureFormat.RGBA32,true,true);
+-        noise.wrapMode=TextureWrapMode.Repeat;noise.filterMode=FilterMode.Trilinear;
++        cloud=new Texture2D(n,n,TextureFormat.RGBA32,true,true);
++        cloud.wrapMode=TextureWrapMode.Clamp;
+         var pixels=new Color32[n*n];
+-        for(int y=0;y<n;y++)for(int x=0;x<n;x++)
++        for(int j=0;j<n;j++)for(int i=0;i<n;i++)
+         {
+-            float u=x/(float)n,v=y/(float)n;
+-            float f=0,g=0;
+-            for(int i=0;i<4;i++)
+-            {
+-                float scale=5<<i;
+-                float Layer(float a,float b)=>Mathf.PerlinNoise(47+a*scale,68+b*scale);
+-                float sample=Mathf.Lerp(Mathf.Lerp(Layer(u,v),Layer(u-1,v),u),
+-                    Mathf.Lerp(Layer(u,v-1),Layer(u-1,v-1),u),v);
+-                f+=sample/(1<<i);g+=1f/(1<<i);
+-            }
+-            byte value=(byte)(255*Mathf.Clamp01(.5f+(f/g-.5f)*2.8f));
+-            pixels[y*n+x]=new Color32(value,value,value,255);
++            float x=(i+.5f)/n,y=(j+.5f)/n;
++            float curve=Mathf.PerlinNoise(x*3.2f,4+y*2.1f)-.5f;
++            float v=y+curve*.33f;
++            float a=.52f*Mathf.PerlinNoise(3*x,5*v)+.31f*Mathf.PerlinNoise(9*x,11*v)
++                   +.17f*Mathf.PerlinNoise(22*x,27*v);
++            float radius=4*((x-.5f)*(x-.5f)+(y-.5f)*(y-.5f));
++            float edge=Mathf.Clamp01(1-radius);
++            float alpha=Mathf.SmoothStep(0,1,(a-.23f)*1.95f)*edge*edge;
++            pixels[j*n+i]=new Color(a,a,a,alpha);
+         }
+-        noise.SetPixels32(pixels);noise.Apply(true,true);
+-        mat=new Material(shader){mainTexture=noise};
+-        quad=new Mesh{name="Drifting haze"};
+-        quad.vertices=new[]{new Vector3(-1,-1,0),new Vector3(1,-1,0),new Vector3(1,1,0),new Vector3(-1,1,0)};
+-        quad.triangles=new[]{0,2,1,0,3,2};quad.bounds=new Bounds(Vector3.zero,Vector3.one*4);
+-        for(int i=0;i<Budget;i++)
++        cloud.SetPixels32(pixels);cloud.Apply(true,true);
++        material=new Material(shader){mainTexture=cloud};
++        var renderer=emitter.GetComponent<ParticleSystemRenderer>();
++        renderer.sharedMaterial=material;renderer.renderMode=ParticleSystemRenderMode.Billboard;
++        renderer.sortMode=ParticleSystemSortMode.Distance;renderer.maxParticleSize=1;
++        renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;
++        mist.Play();
++        Debug.Log("Corridor haze ready. Floor positions: "+tiles.Count,this);
++    }
++
++    void Scan(Vector3 pos)
++    {
++        visible.Clear();
++        foreach(var tile in tiles)
+         {
+-            var go=new GameObject("Corridor wisp");
+-            go.transform.SetParent(transform,false);
+-            go.AddComponent<MeshFilter>().sharedMesh=quad;
+-            var r=go.AddComponent<MeshRenderer>();pool[i]=r;
+-            r.sharedMaterial=mat;r.shadowCastingMode=ShadowCastingMode.Off;
+-            r.receiveShadows=false;r.lightProbeUsage=LightProbeUsage.Off;r.enabled=false;
+-            expiry[i]=Time.time+i*.18f;
++            Vector3 delta=tile-pos;
++            if(delta.sqrMagnitude>225 || Mathf.Abs(delta.y)>2.55f)continue;
++            Vector3 p=tile+Vector3.up*.83f;
++            var screen=eye.WorldToViewportPoint(p);
++            if(screen.z<1.15f || screen.x<-.18f || screen.x>1.18f)continue;
++            if(!Physics.Linecast(pos,p,Physics.DefaultRaycastLayers&~LayerMask.GetMask("Player"),
++                QueryTriggerInteraction.Ignore))visible.Add(p);
+         }
+     }
+-    void Update()
++
++    void LateUpdate()
+     {
+-        if(Time.timeScale<=0 || Time.time<refresh)return;
+-        refresh=Time.time+.22f;
+-        if(!viewer && Camera.main)viewer=Camera.main.transform;
+-        close.Clear();
+-        if(viewer && !CardboardEscapeController.EndingInProgress)
+-        foreach(var tile in tiles)
++        if(!mist || Time.timeScale<=0)return;
++        var main=Camera.main;
++        if(eye!=main){eye=main;nextScan=0;}
++        if(!eye || CardboardEscapeController.EndingInProgress)
++        {mist.Clear();return;}
++        Vector3 pos=eye.transform.position;
++        if(Time.time>=nextScan){Scan(pos);nextScan=Time.time+.37f;}
++        int count=0;
++        for(int i=0;i<Groups;i++)
+         {
+-            var delta=tile-viewer.position;
+-            if(delta.sqrMagnitude<324 && Mathf.Abs(delta.y)<2.7f)close.Add(tile);
++            var d=wisps[i];
++            d.age+=Time.deltaTime;
++            if(d.age>=d.life || (d.origin-pos).sqrMagnitude>256)
++            {
++                if(i>=visible.Count*2)continue;
++                Vector3 p=visible[(i/2+dice.Next(visible.Count))%visible.Count];
++                p+=new Vector3(Pick(-.43f,.43f),Pick(-.46f,.53f),Pick(-.43f,.43f));
++                d=new Drift{origin=p,life=Pick(5.4f,10f),age=warmed?0:Pick(1f,3.2f),
++                    width=Pick(1.55f,2.48f),seed=Pick(0,15),pale=i%2==0,
++                    direction=Quaternion.Euler(0,Pick(0,360),0)*Vector3.forward};
++            }
++            wisps[i]=d;
++            float u=d.age/d.life;
++            float dist=(d.origin-pos).magnitude;
++            float fade=Mathf.SmoothStep(0,1,u*4)*Mathf.SmoothStep(0,1,(1-u)*4)*
++                Mathf.InverseLerp(.7f,2.3f,dist)*Mathf.InverseLerp(16,11,dist);
++            if(fade<.002f)continue;
++            for(int j=0;j<Layers;j++)
++            {
++                float phase=d.seed+j*1.65f+d.age*.64f;
++                Vector3 offset=d.direction*((u-.5f)*1.02f+.22f*Mathf.Sin(phase));
++                offset.y=.115f*Mathf.Cos(phase)+.18f*u;
++                float alpha=fade*(d.pale ? .178f : .255f);
++                particles[count++]=new ParticleSystem.Particle{
++                    position=d.origin+offset,rotation=11*Mathf.Sin(phase),
++                    startSize3D=new Vector3(d.width*(1+.16f*Mathf.Sin(phase)),.74f+.38f*u,1),
++                    startColor=d.pale?new Color(.79f,.84f,.91f,alpha):new Color(.024f,.018f,.032f,alpha),
++                    startLifetime=2,remainingLifetime=2,randomSeed=(uint)(1+i*Layers+j)};
++            }
+         }
+-        for(int i=0;i<Budget;i++)
++        if(count>0 && !warmed)
+         {
+-            var r=pool[i];
+-            if(close.Count==0){r.enabled=false;expiry[i]=Time.time+Pick(0,2);continue;}
+-            if(Time.time<expiry[i])continue;
+-            r.enabled=false;
+-            int cap=Mathf.Min(Budget,close.Count*2);
+-            if(i>=cap)continue;
+-            var p=close[dice.Next(close.Count)];
+-            p+=new Vector3(Pick(-.38f,.38f),Pick(.32f,1.47f),Pick(-.38f,.38f));
+-            if(Physics.CheckSphere(p,.18f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))continue;
+-            r.transform.position=p;
+-            float life=Pick(6.5f,13f);
+-            props.SetVector("_Drift",new Vector4(Time.time,1/life,Pick(0,30),Pick(.67f,1.12f)));
+-            props.SetColor("_Tint",dice.Next(2)==0?new Color(.77f,.815f,.86f,.105f):new Color(.012f,.014f,.018f,.23f));
+-            r.SetPropertyBlock(props);r.enabled=true;expiry[i]=Time.time+life+Pick(.4f,3.8f);
++            warmed=true;
++            Debug.Log("Corridor haze active. Particles: "+count,this);
+         }
++        mist.SetParticles(particles,count);
+     }
++    void OnDisable(){if(mist)mist.Clear();}
+     void OnDestroy()
+     {
+-        foreach(var r in pool)if(r)Destroy(r.gameObject);
+-        if(noise)Destroy(noise);if(mat)Destroy(mat);if(quad)Destroy(quad);
++        if(mist)Destroy(mist.gameObject);
++        if(cloud)Destroy(cloud);
++        if(material)Destroy(material);
+     }
+ }
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/Editor/CellarSealBake.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/Editor/CellarSealBake.cs
+index f9d1dc18facb3055455de362d7b178b021b4c790..967af6279f907b76569a617b9e225ca264368273 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/Editor/CellarSealBake.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/Editor/CellarSealBake.cs	
+@@ -23,6 +23,64 @@ static class CellarSealBake
+         return mesh;
+     }
+ 
++    const string Source="Assets/Puzzle And Mechanics/Smoke Grenade/Resources/Seal/";
++    static Texture2D LoadColor(string label)
++    {
++        string file=Source+label+".png";
++        var tex=AssetDatabase.LoadAssetAtPath<Texture2D>(file);
++        if(tex && tex.width==1024 && tex.height==1024)return tex;
++        string recovered=Folder+"/"+label+"Recovered.asset";
++        tex=AssetDatabase.LoadAssetAtPath<Texture2D>(recovered);
++        if(tex && tex.width==1024 && tex.height==1024)return tex;
++        var copy=new Texture2D(2,2,TextureFormat.RGBA32,true,false);
++        if(!ImageConversion.LoadImage(copy,System.IO.File.ReadAllBytes(file),false) ||
++            copy.width!=1024 || copy.height!=1024)
++            throw new System.IO.InvalidDataException("Invalid cellar base color: "+file);
++        copy.name=label+"Recovered";
++        AssetDatabase.CreateAsset(copy,recovered);
++        return copy;
++    }
++
++    static bool Repair(Transform root)
++    {
++        bool touched=false;
++        var dirty=false;
++        void Bind(string texture,string surface,params string[] names)
++        {
++            var map=LoadColor(texture);
++            var material=AssetDatabase.LoadAssetAtPath<Material>(Source+surface+".mat");
++            if(!material || !material.HasProperty("_BaseMap"))
++            {
++                var lit=Shader.Find("Universal Render Pipeline/Lit");
++                if(!lit)throw new System.InvalidOperationException("URP/Lit is unavailable.");
++                var path=Folder+"/"+surface+"Lit.mat";
++                material=AssetDatabase.LoadAssetAtPath<Material>(path);
++                if(!material)
++                {
++                    material=new Material(lit){name=surface+"Lit"};
++                    AssetDatabase.CreateAsset(material,path);
++                }
++            }
++            if(CellarSealArt.BindColor(material,map))
++            {EditorUtility.SetDirty(material);dirty=true;}
++            foreach(string name in names)
++            {
++                var part=root.Find(name);
++                if(!part || !part.TryGetComponent<MeshRenderer>(out var renderer))
++                {Debug.LogError("Missing cellar part: "+name,root);continue;}
++                if(renderer.sharedMaterial==material && renderer.sharedMaterials.Length==1)continue;
++                renderer.sharedMaterials=new[]{material};
++                EditorUtility.SetDirty(renderer);touched=true;
++            }
++        }
++        Bind("Patina","SealMetal","Warning");
++        Bind("SawOak","SawOak","Hacksaw");
++        Bind("ChainIron","ChainIron","Floor staple","Tool rack","Link 0","Link 1","Link 2","Link 3","Link 4","Link 5","Link 6","Link 7");
++        if(dirty)AssetDatabase.SaveAssets();
++        Debug.Log("Cellar seal: checked Patina, SawOak and ChainIron on 12 renderers.",root);
++        return touched;
++    }
++
+     [MenuItem("Tools/Shrek/Prepare cellar seal")]
+     static void Prepare()
+     {
+@@ -33,10 +91,11 @@ static class CellarSealBake
+         {
+             if(obj.name!="Trapdoor1" || !obj.transform.Find("Trapdoor"))continue;
+             var existing=obj.transform.Find(CellarSealArt.RootName);
+-            if(existing && !CellarSealArt.NeedsUpgrade(existing))return;
++            bool rebuild=!existing || CellarSealArt.NeedsUpgrade(existing);
+             bool dirty=scene.isDirty;
+             if(!AssetDatabase.IsValidFolder(Folder))AssetDatabase.CreateFolder("Assets","CellarSealMeshes");
+-            CellarSealArt.Install(obj.transform,Persist);
++            var root=CellarSealArt.Install(obj.transform,Persist);
++            if(!Repair(root) && !rebuild)return;
+             EditorSceneManager.MarkSceneDirty(scene);
+             if(!dirty)EditorSceneManager.SaveScene(scene);
+             return;

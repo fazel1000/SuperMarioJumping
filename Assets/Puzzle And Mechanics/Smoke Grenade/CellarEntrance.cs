@@ -7,6 +7,8 @@ public sealed class CellarEntrance : MonoBehaviour
 {
     Character hero;
     Transform lid;
+    CellarSeal seal;
+    SawKneel kneel;
     BoxCollider door;
     NavMeshAgent guard;
     ShrekChaseTrigger chase;
@@ -48,6 +50,9 @@ public sealed class CellarEntrance : MonoBehaviour
         door=lid.GetComponent<BoxCollider>();
         lid.localRotation=Quaternion.identity;
         door.enabled=true;
+        seal=new CellarSeal(lid);
+        kneel=new SawKneel(hero,seal);
+        if(!GetComponent<CorridorVeil>())gameObject.AddComponent<CorridorVeil>();
         room=new CellarRoom(lid.parent.GetComponentInChildren<CellarSceneLayout>(true));
         // Keep the player on the reachable side of the prompt when the hatch is shut.
         lowerGate=room.Root.gameObject.AddComponent<BoxCollider>();
@@ -302,8 +307,12 @@ public sealed class CellarEntrance : MonoBehaviour
         {
             if(!clearing)
             {
-                focus=Aimed();
-                if(!focus || (!Input.GetKeyDown(KeyCode.E) || CardboardEscapeController.InteractConsumed))return;
+                // Moving the viewpoint to knee height must not break the original raycast.
+                if(kneel.Active && !seal.Cutting && !seal.Severed)return;
+                focus=seal.Cutting || Aimed();
+                bool ready=!hero.IsDead && hero.Player!=null && (hero.Player.IsControllable || kneel.Active) && view;
+                if(seal.Block(view,hero.transform,ready,ref focus,ref hint))return;
+                if(kneel.Active || !focus || (!Input.GetKeyDown(KeyCode.E) || CardboardEscapeController.InteractConsumed))return;
                 focus=false;
                 if(onLid)
                 {
@@ -369,6 +378,7 @@ public sealed class CellarEntrance : MonoBehaviour
     }
     void LateUpdate()
     {
+        if(Time.timeScale>0 && kneel!=null && (seal.Cutting || kneel.Active))kneel.Tick(view);
         if(!crossing || Time.timeScale<=0)return;
         if(!hero || hero.IsDead || hero.Motion==null){EndPassage();return;}
         Guide();
@@ -397,11 +407,13 @@ public sealed class CellarEntrance : MonoBehaviour
         if(prompt==null)prompt=new GUIStyle(GUI.skin.box){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
         int px=Mathf.Clamp(Screen.height/35,18,40);prompt.fontSize=px;
         prompt.normal.textColor=new Color(1,.91f,.74f);
-        float w=px*(hint=="E"?1.8f:10.8f);
+        float w=Mathf.Min(Screen.width*.96f,Mathf.Max(px*1.8f,prompt.CalcSize(new GUIContent(hint)).x+px));
         GUI.Box(new Rect((Screen.width-w)/2,Screen.height*.55f,w,px*1.7f),hint,prompt);
     }
     void OnDisable()
     {
+        kneel?.Stop();
+        seal?.Stop();
         if(clearing && hero && hero.Player!=null)hero.Player.IsControllable=true;
         clearing=false;EndPassage();Restore();
     }
@@ -410,5 +422,129 @@ public sealed class CellarEntrance : MonoBehaviour
         Restore();room?.Dispose();
         if(fog)Destroy(fog.gameObject);
         if(mist)Destroy(mist);if(cloud)Destroy(cloud);
+    }
+}
+
+
+// Temporary pose for the first-person saw interaction. Sample the animated rig
+// on each render and restore it afterwards so the offsets cannot accumulate.
+internal sealed class SawKneel
+{
+    readonly Character hero;
+    readonly CellarSeal seal;
+    readonly CharacterController capsule;
+    readonly Transform[] bones=new Transform[15];
+    readonly Quaternion[] rotations=new Quaternion[15];
+    float weight,height,phase;
+    bool savedInput,rendering;
+    Vector3 feet,oldEye,oldHips;
+    Quaternion oldLook;
+    Camera view;
+    public bool Active=>weight>0;
+    public SawKneel(Character actor,CellarSeal tool)
+    {
+        hero=actor;seal=tool;capsule=actor.GetComponent<CharacterController>();
+        string[] names={"Hips","Spine","Spine2","LeftUpLeg","LeftLeg","LeftFoot",
+            "RightUpLeg","RightLeg","RightFoot","LeftArm","LeftForeArm","LeftHand",
+            "RightArm","RightForeArm","RightHand"};
+        foreach(var bone in hero.GetComponentsInChildren<Transform>(true))
+        {
+            int index=System.Array.IndexOf(names,bone.name);
+            if(index>=0 && !bones[index])bones[index]=bone;
+        }
+    }
+    void Resize(float value)
+    {
+        hero.Motion.Height=value;
+        if(capsule)capsule.height=value;
+        hero.Driver.ResetVerticalVelocity();
+        hero.Driver.SetPosition(feet);
+    }
+    public void Tick(Camera camera)
+    {
+        if(!hero || hero.IsDead || !camera || CardboardEscapeController.EndingInProgress)
+        {Stop();return;}
+        if(!Active)
+        {
+            if(!seal.Cutting || Time.deltaTime<=0)return;
+            height=hero.Motion.Height;feet=hero.Feet;view=camera;
+            savedInput=hero.Player.IsControllable;
+            hero.Player.IsControllable=false;
+            UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering+=Begin;
+            UnityEngine.Rendering.RenderPipelineManager.endCameraRendering+=End;
+        }
+        if(seal.Cutting)phase=seal.Stroke;
+        float next=Mathf.MoveTowards(weight,seal.Cutting?1:0,Time.deltaTime/(seal.Cutting ? .54f : .52f));
+        if(next<=0){Stop();return;}
+        weight=next;
+        float crouch=Mathf.Min(height,Mathf.Max(1.08f,hero.Motion.Radius*2+.12f));
+        Resize(Mathf.SmoothStep(height,crouch,weight));
+    }
+    public void Stop()
+    {
+        if(!Active)return;
+        End(default,view);
+        UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering-=Begin;
+        UnityEngine.Rendering.RenderPipelineManager.endCameraRendering-=End;
+        weight=0;
+        if(!hero || hero.Motion==null || hero.Driver==null)return;
+        Resize(height);
+        if(hero.Player!=null && !hero.IsDead && !CardboardEscapeController.EndingInProgress)
+            hero.Player.IsControllable=savedInput;
+    }
+    void Aim(int i,Vector3 toward,float w)
+    {
+        var a=bones[i];var b=bones[i+1];
+        if(!a || !b || toward.sqrMagnitude<.00001f)return;
+        var delta=Quaternion.FromToRotation(b.position-a.position,toward);
+        a.rotation=Quaternion.Slerp(Quaternion.identity,delta,w)*a.rotation;
+    }
+    void Begin(UnityEngine.Rendering.ScriptableRenderContext context,Camera camera)
+    {
+        if(rendering || camera!=view || !view || !Active)return;
+        rendering=true;
+        oldEye=view.transform.position;oldLook=view.transform.rotation;
+        float w=Mathf.SmoothStep(0,1,weight);
+        float work=w*Mathf.Sin(phase);
+        Vector3 target=seal.CutPoint;
+        Vector3 f=Vector3.ProjectOnPlane(target-feet,Vector3.up);
+        if(f.sqrMagnitude<.01f)f=hero.transform.forward;
+        f.Normalize();
+        Vector3 side=Vector3.Cross(Vector3.up,f);
+        Vector3 eye=feet+Vector3.up*(.91f-.021f*work)+f*(.16f+.035f*work);
+        if(Physics.Linecast(feet+Vector3.up*.87f,eye,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+            eye-=f*.16f;
+        Vector3 pos=Vector3.Lerp(oldEye,eye,w);
+        Vector3 look=target+Vector3.up*.09f-eye;
+        Quaternion q=Quaternion.LookRotation(look,Vector3.ProjectOnPlane(look,Vector3.up).sqrMagnitude<.002f?f:Vector3.up);
+        view.transform.SetPositionAndRotation(pos,Quaternion.Slerp(oldLook,q*Quaternion.Euler(1.1f*work,0,.85f*work),w));
+        if(!bones[0])return;
+        oldHips=bones[0].localPosition;
+        for(int i=0;i<bones.Length;i++)if(bones[i])rotations[i]=bones[i].localRotation;
+        bones[0].position=Vector3.Lerp(bones[0].position,feet+Vector3.up*(.51f-.014f*work)-f*.10f,w);
+        for(int i=3;i<=6;i+=3)
+        {
+            Aim(i,f*.285f-Vector3.up*.40f+side*(i==3?-.065f:.065f),w);
+            Aim(i+1,-f+Vector3.up*.08f,w);
+        }
+        if(bones[1])bones[1].rotation=Quaternion.AngleAxis((34+3*work)*w,side)*bones[1].rotation;
+        if(bones[2])bones[2].rotation=Quaternion.AngleAxis(13*w,side)*bones[2].rotation;
+        if(!seal.Cutting)return;
+        for(int i=9;i<=12;i+=3)
+        {
+            if(!bones[i] || !bones[i+1])continue;
+            Vector3 grip=seal.Grip(i==12);
+            Aim(i,grip-bones[i].position-Vector3.up*.24f+side*(i==9?-.16f:.16f),w);
+            Aim(i+1,grip-bones[i+1].position,w);
+        }
+    }
+    void End(UnityEngine.Rendering.ScriptableRenderContext context,Camera camera)
+    {
+        if(!rendering || camera!=view)return;
+        rendering=false;
+        if(view)view.transform.SetPositionAndRotation(oldEye,oldLook);
+        if(!bones[0])return;
+        bones[0].localPosition=oldHips;
+        for(int i=0;i<bones.Length;i++)if(bones[i])bones[i].localRotation=rotations[i];
     }
 }
