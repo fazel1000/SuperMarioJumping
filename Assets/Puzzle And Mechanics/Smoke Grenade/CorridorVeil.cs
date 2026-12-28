@@ -5,10 +5,10 @@ using UnityEngine.Rendering;
 // Camera-facing translucent layers. No grenade contacts, colliders or NavMesh obstacles.
 internal sealed class CorridorVeil : MonoBehaviour
 {
-    const int Groups=12, Layers=4;
+    const int Groups=16, Layers=5;
     struct Drift
     {
-        public Vector3 origin,direction;
+        public Vector3 origin,direction,tile;
         public float age,life,seed,width;
         public bool pale;
     }
@@ -77,7 +77,7 @@ internal sealed class CorridorVeil : MonoBehaviour
         main.cullingMode=ParticleSystemCullingMode.AlwaysSimulate;
         var emission=mist.emission;emission.enabled=false;
         var shape=mist.shape;shape.enabled=false;
-        const int n=128;
+        const int n=256;
         cloud=new Texture2D(n,n,TextureFormat.RGBA32,true,true);
         cloud.wrapMode=TextureWrapMode.Clamp;
         var pixels=new Color32[n*n];
@@ -85,12 +85,12 @@ internal sealed class CorridorVeil : MonoBehaviour
         {
             float x=(i+.5f)/n,y=(j+.5f)/n;
             float curve=Mathf.PerlinNoise(x*3.2f,4+y*2.1f)-.5f;
-            float v=y+curve*.33f;
+            float v=y+curve*.42f;
             float a=.52f*Mathf.PerlinNoise(3*x,5*v)+.31f*Mathf.PerlinNoise(9*x,11*v)
                    +.17f*Mathf.PerlinNoise(22*x,27*v);
             float radius=4*((x-.5f)*(x-.5f)+(y-.5f)*(y-.5f));
             float edge=Mathf.Clamp01(1-radius);
-            float alpha=Mathf.SmoothStep(0,1,(a-.23f)*1.95f)*edge*edge;
+            float alpha=Mathf.SmoothStep(0,1,(a-.19f)*1.96f)*edge*(.45f+.55f*edge);
             pixels[j*n+i]=new Color(a,a,a,alpha);
         }
         cloud.SetPixels32(pixels);cloud.Apply(true,true);
@@ -118,6 +118,22 @@ internal sealed class CorridorVeil : MonoBehaviour
         }
     }
 
+    // Prefer uncovered tiles so a long stretch has depth instead of one opaque clump.
+    Vector3 ChooseTile(bool pale)
+    {
+        int start=dice.Next(visible.Count);
+        for(int k=0;k<visible.Count;k++)
+        {
+            Vector3 candidate=visible[(start+k)%visible.Count];
+            bool occupied=false;
+            foreach(var w in wisps)
+                if(w.age<w.life && w.pale==pale && w.tile==candidate)
+                {occupied=true;break;}
+            if(!occupied)return candidate;
+        }
+        return visible[start];
+    }
+
     void LateUpdate()
     {
         if(!mist || Time.timeScale<=0)return;
@@ -132,30 +148,40 @@ internal sealed class CorridorVeil : MonoBehaviour
         {
             var d=wisps[i];
             d.age+=Time.deltaTime;
-            if(d.age>=d.life || (d.origin-pos).sqrMagnitude>256)
+            if(d.age>=d.life || (d.origin-pos).sqrMagnitude>256 ||
+               Vector3.Dot(d.origin-pos,eye.transform.forward)<-.9f)
             {
-                if(i>=visible.Count*2)continue;
-                Vector3 p=visible[(i/2+dice.Next(visible.Count))%visible.Count];
-                p+=new Vector3(Pick(-.43f,.43f),Pick(-.46f,.53f),Pick(-.43f,.43f));
-                d=new Drift{origin=p,life=Pick(5.4f,10f),age=warmed?0:Pick(1f,3.2f),
-                    width=Pick(1.55f,2.48f),seed=Pick(0,15),pale=i%2==0,
+                if(i>=visible.Count*2){wisps[i]=default;continue;}
+                bool pale=i%2==0;
+                Vector3 tile=ChooseTile(pale);
+                float level=pale?Pick(-.5f,-.18f):Pick(-.08f,.45f);
+                Vector3 p=tile+new Vector3(Pick(-.32f,.32f),level,Pick(-.32f,.32f));
+                d=new Drift{tile=tile,origin=p,life=Pick(6f,10f),age=warmed?0:Pick(1f,3.2f),
+                    width=Pick(2.8f,4.1f),seed=Pick(0,15),pale=pale,
                     direction=Quaternion.Euler(0,Pick(0,360),0)*Vector3.forward};
             }
             wisps[i]=d;
             float u=d.age/d.life;
-            float dist=(d.origin-pos).magnitude;
-            float fade=Mathf.SmoothStep(0,1,u*4)*Mathf.SmoothStep(0,1,(1-u)*4)*
-                Mathf.InverseLerp(.7f,2.3f,dist)*Mathf.InverseLerp(16,11,dist);
+            float fade=Mathf.SmoothStep(0,1,u*4)*Mathf.SmoothStep(0,1,(1-u)*4);
             if(fade<.002f)continue;
             for(int j=0;j<Layers;j++)
             {
-                float phase=d.seed+j*1.65f+d.age*.64f;
-                Vector3 offset=d.direction*((u-.5f)*1.02f+.22f*Mathf.Sin(phase));
-                offset.y=.115f*Mathf.Cos(phase)+.18f*u;
-                float alpha=fade*(d.pale ? .178f : .255f);
+                float phase=d.seed+j*1.65f+d.age*(.46f+.055f*j);
+                float curl=Mathf.Sin(phase);
+                Vector3 offset=d.direction*((u-.5f)*1.25f+.32f*curl);
+                offset+=Vector3.Cross(Vector3.up,d.direction)*(.42f*Mathf.Cos(phase));
+                offset.y=.16f*Mathf.Cos(phase)+.21f*u+.11f*j;
+                Vector3 center=d.origin+offset;
+                // Fade by camera depth even when the player walks through a wide billboard.
+                float depth=Vector3.Dot(center-pos,eye.transform.forward);
+                float visibility=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.9f,3.1f,depth))
+                    *Mathf.InverseLerp(16,11,depth);
+                if(visibility<.002f)continue;
+                float alpha=fade*visibility*(d.pale ? .235f : .315f);
+                float height=(j==0 ? .83f : 1.24f)+.52f*u+.16f*curl;
                 particles[count++]=new ParticleSystem.Particle{
-                    position=d.origin+offset,rotation=11*Mathf.Sin(phase),
-                    startSize3D=new Vector3(d.width*(1+.16f*Mathf.Sin(phase)),.74f+.38f*u,1),
+                    position=center,rotation=14*curl,
+                    startSize3D=new Vector3(d.width*(1+.15f*curl),height,1),
                     startColor=d.pale?new Color(.79f,.84f,.91f,alpha):new Color(.024f,.018f,.032f,alpha),
                     startLifetime=2,remainingLifetime=2,randomSeed=(uint)(1+i*Layers+j)};
             }

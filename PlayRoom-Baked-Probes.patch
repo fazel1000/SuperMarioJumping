@@ -1,0 +1,252 @@
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/Editor/PlayRoomProbeLighting.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/Editor/PlayRoomProbeLighting.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..15835db9446847dc97159f5b85b90681202e7062
+--- /dev/null
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/Editor/PlayRoomProbeLighting.cs	
+@@ -0,0 +1,110 @@
++using System.Collections.Generic;
++using UnityEditor;
++using UnityEditor.SceneManagement;
++using UnityEngine;
++using UnityEngine.Rendering;
++using UnityEngine.Rendering.Universal;
++using UnityEngine.SceneManagement;
++
++internal static class PlayRoomProbeLighting
++{
++    const string Action = "Prepare baked room probes";
++
++    [MenuItem("Tools/Shrek/Prepare baked room probes")]
++    static void Prepare()
++    {
++        var scene = SceneManager.GetActiveScene();
++        if (EditorApplication.isPlayingOrWillChangePlaymode || Lightmapping.isRunning ||
++            scene.path != "Assets/Scene/Shrek Play Room.unity" || SceneManager.sceneCount != 1)
++        {
++            Debug.LogWarning("Open only Shrek Play Room in Edit Mode and wait for any bake to finish.");
++            return;
++        }
++        var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
++        if (!urp || urp.lightProbeSystem != LightProbeSystem.ProbeVolumes)
++        {
++            Debug.LogError("Enable Adaptive Probe Volumes on the active URP asset first.");
++            return;
++        }
++
++        Transform room = null;
++        int volumes = 0;
++        var receivers = new List<Renderer>();
++        foreach (var root in scene.GetRootGameObjects())
++        {
++            if (root.name == "-- Light") room = root.transform.Find("Room");
++            foreach (var v in root.GetComponentsInChildren<ProbeVolume>(true))
++                if (v.isActiveAndEnabled) volumes++;
++            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
++            {
++                if (!(r is MeshRenderer || r is SkinnedMeshRenderer)) continue;
++                if (r.shadowCastingMode == ShadowCastingMode.ShadowsOnly ||
++                    r.lightProbeUsage != LightProbeUsage.Off ||
++                    r.GetComponentInParent<Canvas>(true)) continue;
++                if (GameObjectUtility.AreStaticEditorFlagsSet(r.gameObject, StaticEditorFlags.ContributeGI))
++                    continue;
++                receivers.Add(r);
++            }
++        }
++        if (!room || !room.gameObject.activeInHierarchy || volumes == 0)
++        {
++            Debug.LogError("Missing active -- Light/Room or active Adaptive Probe Volume. No changes made.");
++            return;
++        }
++        var lights = new List<Light>();
++        foreach (var light in room.GetComponentsInChildren<Light>(true))
++        {
++            var mode = new SerializedObject(light).FindProperty("m_Lightmapping");
++            if (light.transform.parent != room || mode == null || mode.intValue != (int)LightmapBakeType.Baked ||
++                light.intensity <= 0 || (light.type != LightType.Point && light.type != LightType.Spot))
++                continue;
++            lights.Add(light);
++        }
++        if (lights.Count == 0)
++        {
++            Debug.LogError("No positive-intensity baked room lights found. Check the room hierarchy.");
++            return;
++        }
++
++        Undo.IncrementCurrentGroup();
++        int group = Undo.GetCurrentGroup();
++        Undo.SetCurrentGroupName(Action);
++        int activated = 0;
++        foreach (var light in lights)
++        {
++            var go = light.gameObject;
++            if (go.activeSelf && light.enabled) continue;
++            if (!go.activeSelf)
++            {
++                Undo.RecordObject(go, Action);
++                go.SetActive(true);
++                Record(go);
++            }
++            if (!light.enabled)
++            {
++                Undo.RecordObject(light, Action);
++                light.enabled = true;
++                Record(light);
++            }
++            activated++;
++        }
++        foreach (var r in receivers)
++        {
++            Undo.RecordObject(r, Action);
++            r.lightProbeUsage = LightProbeUsage.BlendProbes;
++            Record(r);
++        }
++        Undo.CollapseUndoOperations(group);
++        if (activated + receivers.Count > 0) EditorSceneManager.MarkSceneDirty(scene);
++        Debug.Log($"Room ready: {lights.Count} baked lights ({activated} activated), " +
++            $"{volumes} active APVs, {receivers.Count} mesh probe settings repaired. " +
++            "Save scene. Lighting > Adaptive Probe Volumes > Generate Lighting dropdown > " +
++            "Bake Probe Volumes to keep current lightmaps, or Generate Lighting for a full bake. Save again.");
++    }
++
++    static void Record(Object obj)
++    {
++        if (PrefabUtility.IsPartOfPrefabInstance(obj))
++            PrefabUtility.RecordPrefabInstancePropertyModifications(obj);
++    }
++}
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/Editor/PlayRoomProbeLighting.cs.meta b/Assets/Puzzle And Mechanics/Smoke Grenade/Editor/PlayRoomProbeLighting.cs.meta
+new file mode 100644
+index 0000000000000000000000000000000000000000..27f87a02bf80aa8b25ae271a37eaefe6a3c104bd
+--- /dev/null
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/Editor/PlayRoomProbeLighting.cs.meta	
+@@ -0,0 +1,2 @@
++fileFormatVersion: 2
++guid: 81a49571c44240e89b7e566ef3ac5b06
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/PlayRoomDynamicFill.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/PlayRoomDynamicFill.cs
+deleted file mode 100644
+index eccabef9e313e1f09b5c6642cb3e669aaf5749bd..0000000000000000000000000000000000000000
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/PlayRoomDynamicFill.cs	
++++ /dev/null
+@@ -1,114 +0,0 @@
+-using System.Collections.Generic;
+-using UnityEngine;
+-using UnityEngine.Rendering;
+-using UnityEngine.Rendering.Universal;
+-using UnityEngine.SceneManagement;
+-
+-// Play-mode only. The scene's baked maps and probe volumes remain authoritative.
+-[DefaultExecutionOrder(9000)]
+-public sealed class PlayRoomDynamicFill : MonoBehaviour
+-{
+-    const string Room = "Assets/Scene/Shrek Play Room.unity";
+-    const uint FillLayer = 1u << 6;
+-    [Range(0f, 1f)] public float strength = .32f;
+-    readonly List<Renderer> changed = new List<Renderer>();
+-    readonly List<Renderer> buffer = new List<Renderer>();
+-    readonly List<GameObject> roots = new List<GameObject>();
+-    Light fill;
+-
+-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+-    static void Register()
+-    {
+-        SceneManager.sceneLoaded -= Loaded;
+-        SceneManager.sceneLoaded += Loaded;
+-    }
+-
+-    static void Loaded(Scene scene, LoadSceneMode mode)
+-    {
+-        if (scene.path != Room) return;
+-        foreach (var root in scene.GetRootGameObjects())
+-            if (root.GetComponent<PlayRoomDynamicFill>()) return;
+-        var go = new GameObject("Dynamic Fill - Play Room");
+-        SceneManager.MoveGameObjectToScene(go, scene);
+-        go.AddComponent<PlayRoomDynamicFill>();
+-    }
+-
+-    void Awake()
+-    {
+-        fill = gameObject.AddComponent<Light>();
+-        fill.enabled = false;
+-        fill.type = LightType.Directional;
+-        fill.shadows = LightShadows.None;
+-        fill.color = new Color(.96f, .95f, 1f);
+-        fill.bounceIntensity = 0f;
+-        fill.intensity = strength;
+-        var data = GetComponent<UniversalAdditionalLightData>();
+-        if (!data) data = gameObject.AddComponent<UniversalAdditionalLightData>();
+-        data.renderingLayers = FillLayer;
+-        fill.renderingLayerMask = (int)FillLayer;
+-    }
+-
+-    void OnEnable()
+-    {
+-        Refresh();
+-        // Also include props created by gameplay scripts during Start.
+-        Invoke(nameof(Refresh), .5f);
+-    }
+-
+-    static bool NeedsFill(Renderer r)
+-    {
+-        if (!(r is MeshRenderer || r is SkinnedMeshRenderer)) return false;
+-        if (r.shadowCastingMode == ShadowCastingMode.ShadowsOnly) return false;
+-        int index = r.lightmapIndex;
+-        return index < 0 || index >= 65534;
+-    }
+-
+-    [ContextMenu("Refresh dynamic meshes")]
+-    public void Refresh()
+-    {
+-        Restore();
+-        var scene = gameObject.scene;
+-        if (!scene.isLoaded) return;
+-        scene.GetRootGameObjects(roots);
+-        foreach (var root in roots)
+-        {
+-            root.GetComponentsInChildren<Renderer>(true, buffer);
+-            foreach (var r in buffer)
+-            {
+-                if (!NeedsFill(r) || (r.renderingLayerMask & FillLayer) != 0) continue;
+-                r.renderingLayerMask |= FillLayer;
+-                changed.Add(r);
+-            }
+-        }
+-        roots.Clear();
+-        buffer.Clear();
+-    }
+-
+-    void LateUpdate()
+-    {
+-        var camera = Camera.main;
+-        var pipeline = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+-        fill.enabled = camera && SceneManager.GetActiveScene() == gameObject.scene &&
+-            pipeline && pipeline.useRenderingLayers && strength > 0f && changed.Count > 0;
+-        if (!fill.enabled) return;
+-        var view = camera.transform;
+-        // A broad, slightly off-axis key. No distance hotspot or cast shadows.
+-        transform.rotation = Quaternion.LookRotation(
+-            view.forward + .28f * view.right - .42f * view.up, view.up);
+-        fill.intensity = strength;
+-    }
+-
+-    void Restore()
+-    {
+-        foreach (var r in changed)
+-            if (r) r.renderingLayerMask &= ~FillLayer;
+-        changed.Clear();
+-    }
+-
+-    void OnDisable()
+-    {
+-        CancelInvoke();
+-        if (fill) fill.enabled = false;
+-        Restore();
+-    }
+-}
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/PlayRoomDynamicFill.cs.meta b/Assets/Puzzle And Mechanics/Smoke Grenade/PlayRoomDynamicFill.cs.meta
+deleted file mode 100644
+index 9bfed1368aff6db8218efbefa3f379718b70fb3f..0000000000000000000000000000000000000000
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/PlayRoomDynamicFill.cs.meta	
++++ /dev/null
+@@ -1,2 +0,0 @@
+-fileFormatVersion: 2
+-guid: 54db89be4147441792676e4fe4a22553

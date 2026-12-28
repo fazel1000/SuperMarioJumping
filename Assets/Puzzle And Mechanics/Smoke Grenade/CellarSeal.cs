@@ -346,6 +346,8 @@ internal sealed class CellarSeal
             if(pressed)
             {
                 owned=true;pickup.enabled=false;saw.gameObject.SetActive(false);
+                if(player.TryGetComponent<SmokeGrenadeInventory>(out var inventory))
+                    inventory.SetHacksaw(true);
                 if(take)AudioSource.PlayClipAtPoint(take,cam.transform.position,.7f);
                 focus=false;
             }
@@ -382,6 +384,8 @@ internal sealed class CellarSeal
         if(elapsed>=Duration)
         {
             CancelCut();cut=true;focus=false;
+            if(player.TryGetComponent<SmokeGrenadeInventory>(out var inventory))
+                inventory.SetHacksaw(false);
             if(snap)metal.PlayOneShot(snap,.95f);
         }
         return true;

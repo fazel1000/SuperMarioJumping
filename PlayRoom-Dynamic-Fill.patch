@@ -1,0 +1,128 @@
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/PlayRoomDynamicFill.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/PlayRoomDynamicFill.cs
+new file mode 100644
+index 0000000..eccabef
+--- /dev/null
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/PlayRoomDynamicFill.cs	
+@@ -0,0 +1,114 @@
++using System.Collections.Generic;
++using UnityEngine;
++using UnityEngine.Rendering;
++using UnityEngine.Rendering.Universal;
++using UnityEngine.SceneManagement;
++
++// Play-mode only. The scene's baked maps and probe volumes remain authoritative.
++[DefaultExecutionOrder(9000)]
++public sealed class PlayRoomDynamicFill : MonoBehaviour
++{
++    const string Room = "Assets/Scene/Shrek Play Room.unity";
++    const uint FillLayer = 1u << 6;
++    [Range(0f, 1f)] public float strength = .32f;
++    readonly List<Renderer> changed = new List<Renderer>();
++    readonly List<Renderer> buffer = new List<Renderer>();
++    readonly List<GameObject> roots = new List<GameObject>();
++    Light fill;
++
++    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
++    static void Register()
++    {
++        SceneManager.sceneLoaded -= Loaded;
++        SceneManager.sceneLoaded += Loaded;
++    }
++
++    static void Loaded(Scene scene, LoadSceneMode mode)
++    {
++        if (scene.path != Room) return;
++        foreach (var root in scene.GetRootGameObjects())
++            if (root.GetComponent<PlayRoomDynamicFill>()) return;
++        var go = new GameObject("Dynamic Fill - Play Room");
++        SceneManager.MoveGameObjectToScene(go, scene);
++        go.AddComponent<PlayRoomDynamicFill>();
++    }
++
++    void Awake()
++    {
++        fill = gameObject.AddComponent<Light>();
++        fill.enabled = false;
++        fill.type = LightType.Directional;
++        fill.shadows = LightShadows.None;
++        fill.color = new Color(.96f, .95f, 1f);
++        fill.bounceIntensity = 0f;
++        fill.intensity = strength;
++        var data = GetComponent<UniversalAdditionalLightData>();
++        if (!data) data = gameObject.AddComponent<UniversalAdditionalLightData>();
++        data.renderingLayers = FillLayer;
++        fill.renderingLayerMask = (int)FillLayer;
++    }
++
++    void OnEnable()
++    {
++        Refresh();
++        // Also include props created by gameplay scripts during Start.
++        Invoke(nameof(Refresh), .5f);
++    }
++
++    static bool NeedsFill(Renderer r)
++    {
++        if (!(r is MeshRenderer || r is SkinnedMeshRenderer)) return false;
++        if (r.shadowCastingMode == ShadowCastingMode.ShadowsOnly) return false;
++        int index = r.lightmapIndex;
++        return index < 0 || index >= 65534;
++    }
++
++    [ContextMenu("Refresh dynamic meshes")]
++    public void Refresh()
++    {
++        Restore();
++        var scene = gameObject.scene;
++        if (!scene.isLoaded) return;
++        scene.GetRootGameObjects(roots);
++        foreach (var root in roots)
++        {
++            root.GetComponentsInChildren<Renderer>(true, buffer);
++            foreach (var r in buffer)
++            {
++                if (!NeedsFill(r) || (r.renderingLayerMask & FillLayer) != 0) continue;
++                r.renderingLayerMask |= FillLayer;
++                changed.Add(r);
++            }
++        }
++        roots.Clear();
++        buffer.Clear();
++    }
++
++    void LateUpdate()
++    {
++        var camera = Camera.main;
++        var pipeline = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
++        fill.enabled = camera && SceneManager.GetActiveScene() == gameObject.scene &&
++            pipeline && pipeline.useRenderingLayers && strength > 0f && changed.Count > 0;
++        if (!fill.enabled) return;
++        var view = camera.transform;
++        // A broad, slightly off-axis key. No distance hotspot or cast shadows.
++        transform.rotation = Quaternion.LookRotation(
++            view.forward + .28f * view.right - .42f * view.up, view.up);
++        fill.intensity = strength;
++    }
++
++    void Restore()
++    {
++        foreach (var r in changed)
++            if (r) r.renderingLayerMask &= ~FillLayer;
++        changed.Clear();
++    }
++
++    void OnDisable()
++    {
++        CancelInvoke();
++        if (fill) fill.enabled = false;
++        Restore();
++    }
++}
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/PlayRoomDynamicFill.cs.meta b/Assets/Puzzle And Mechanics/Smoke Grenade/PlayRoomDynamicFill.cs.meta
+new file mode 100644
+index 0000000..9bfed13
+--- /dev/null
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/PlayRoomDynamicFill.cs.meta	
+@@ -0,0 +1,2 @@
++fileFormatVersion: 2
++guid: 54db89be4147441792676e4fe4a22553

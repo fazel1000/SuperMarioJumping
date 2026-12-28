@@ -1214,7 +1214,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &32677259
 Transform:
   m_ObjectHideFlags: 0
@@ -7106,7 +7106,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &62971984
 Transform:
   m_ObjectHideFlags: 0
@@ -9175,16 +9175,16 @@ MonoBehaviour:
     e10: 0
     e11: 1
     e12: 0
-    e13: -1.2000002
+    e13: -0.44000006
     e20: 0
     e21: 0
     e22: 1
-    e23: -19.225
+    e23: -21.625
     e30: 0
     e31: 0
     e32: 0
     e33: 1
-  cachedHashCode: -1347510517
+  cachedHashCode: 292200411
   fillEmptySpaces: 0
   version: 2
   globalVolume: 0
@@ -10943,23 +10943,23 @@ MonoBehaviour:
   overridesSubdivLevels: 0
   mightNeedRebaking: 0
   cachedTransform:
-    e00: 0
+    e00: 1.0000002
     e01: 0
     e02: 0
-    e03: 0
+    e03: -3.6000009
     e10: 0
-    e11: 0
+    e11: 1
     e12: 0
-    e13: 0
+    e13: 1.9
     e20: 0
     e21: 0
-    e22: 0
-    e23: 0
+    e22: 1.0000002
+    e23: -26.964434
     e30: 0
     e31: 0
     e32: 0
-    e33: 0
-  cachedHashCode: 0
+    e33: 1
+  cachedHashCode: 682252361
   fillEmptySpaces: 0
   version: 2
   globalVolume: 0
@@ -11415,7 +11415,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!108 &190844890
 Light:
   m_ObjectHideFlags: 0
@@ -12478,7 +12478,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &214254229
 Transform:
   m_ObjectHideFlags: 0
@@ -17123,7 +17123,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &371832496
 Transform:
   m_ObjectHideFlags: 0
@@ -24107,7 +24107,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!114 &586220648
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -25013,7 +25013,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!114 &605532765
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -32643,7 +32643,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &797477175
 Transform:
   m_ObjectHideFlags: 0
@@ -46298,7 +46298,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!114 &1039867632
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -46944,7 +46944,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1072144869
 Transform:
   m_ObjectHideFlags: 0
@@ -65149,7 +65149,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &1460406170
 Transform:
   m_ObjectHideFlags: 0
@@ -75967,7 +75967,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &1781813895
 Transform:
   m_ObjectHideFlags: 0
@@ -76828,7 +76828,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!108 &1818715873
 Light:
   m_ObjectHideFlags: 0
@@ -79463,9 +79463,9 @@ RectTransform:
   m_Father: {fileID: 8823936}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 1, y: 1}
+  m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: -17, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &1885797233
 MonoBehaviour:
@@ -100271,7 +100271,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7253554953411801521, guid: fbb738e79614bda48ad6542d4daf8daa, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 0
+      value: -0.7071068
       objectReference: {fileID: 0}
     - target: {fileID: 7253554953411801521, guid: fbb738e79614bda48ad6542d4daf8daa, type: 3}
       propertyPath: m_LocalRotation.x
@@ -100279,11 +100279,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7253554953411801521, guid: fbb738e79614bda48ad6542d4daf8daa, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 1
+      value: 0.7071068
       objectReference: {fileID: 0}
     - target: {fileID: 7253554953411801521, guid: fbb738e79614bda48ad6542d4daf8daa, type: 3}
       propertyPath: m_LocalRotation.z
-      value: 0
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: 7253554953411801521, guid: fbb738e79614bda48ad6542d4daf8daa, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -100291,7 +100291,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7253554953411801521, guid: fbb738e79614bda48ad6542d4daf8daa, type: 3}
       propertyPath: m_LocalEulerAnglesHint.y
-      value: 180
+      value: 270
       objectReference: {fileID: 0}
     - target: {fileID: 7253554953411801521, guid: fbb738e79614bda48ad6542d4daf8daa, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
@@ -102312,7 +102312,7 @@ MonoBehaviour:
   cough: {fileID: 8300000, guid: defba67caee84ebd872da8688e920f9b, type: 3}
   walls:
     serializedVersion: 2
-    m_Bits: 4294705147
+    m_Bits: 262131
 --- !u!1 &7930509125634315608
 GameObject:
   m_ObjectHideFlags: 0
