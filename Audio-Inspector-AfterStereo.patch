@@ -1,0 +1,296 @@
+diff --git a/Assets/Puzzle And Mechanics/Shrek/ShrekAnimationAudio.cs b/Assets/Puzzle And Mechanics/Shrek/ShrekAnimationAudio.cs
+index fbc1097..d0c1629 100644
+--- a/Assets/Puzzle And Mechanics/Shrek/ShrekAnimationAudio.cs	
++++ b/Assets/Puzzle And Mechanics/Shrek/ShrekAnimationAudio.cs	
+@@ -6,121 +6,58 @@ public class ShrekAnimationAudio : MonoBehaviour
+     [SerializeField] private Animator animator;
+     [SerializeField] private AudioSource horrorAudioSource;
+ 
+-    [Header("Sound")]
++    [Tooltip("Used only when the Audio Source has no assigned clip.")]
+     [SerializeField] private AudioClip horrorSound;
+ 
+     [Header("Target Animation")]
+     [SerializeField] private string targetStateName = "Shrek 1_Shrek_Run";
+     [SerializeField] private int layerIndex = 0;
+-
+-    [Header("Behaviour")]
+-    [SerializeField] private bool loopWhilePlaying = true;
+     [SerializeField] private bool stopOnExit = true;
+ 
+-    [Header("Distance Cue (world metres)")]
+-    [Tooltip("The run loop reaches full volume at or below this distance.")]
+-    [SerializeField, Min(.1f)] private float fullVolumeDistance = 1f;
+-    [Tooltip("Distance at which the run loop becomes silent. The quiet tail reaches the far corridors.")]
+-    [SerializeField, Min(2f)] private float silentDistance = 40f;
+-
+-    [Header("3D stereo width")]
+-    [Tooltip("Stereo spread in degrees. Try 75-120 for side listening. Set to 0 for the previous point source.")]
+-    [SerializeField, Range(0f, 180f)] private float chaseSpread = 90f;
+-    private float appliedSpread = -1f;
+-
+-    private void ApplySpread()
+-    {
+-        if (Mathf.Approximately(appliedSpread, chaseSpread)) return;
+-        horrorAudioSource.spread = chaseSpread;
+-        appliedSpread = chaseSpread;
+-    }
+-
+     private int targetShortNameHash;
++    private bool wasRunning, startedHere;
++    private HammerEncounter encounter;
+ 
+     private void Awake()
+     {
+-        if (animator == null)
+-            animator = GetComponentInParent<Animator>();
+-
+-        if (horrorAudioSource == null)
+-            horrorAudioSource = GetComponent<AudioSource>();
+-
++        if (!animator) animator = GetComponentInParent<Animator>();
++        if (!horrorAudioSource) horrorAudioSource = GetComponent<AudioSource>();
+         targetShortNameHash = Animator.StringToHash(targetStateName);
+-
+-        if (horrorAudioSource != null)
+-        {
+-            horrorAudioSource.playOnAwake = false;
+-            horrorAudioSource.loop = loopWhilePlaying;
+-            horrorAudioSource.clip = horrorSound;
+-            ConfigureDistanceCue();
+-        }
+     }
+ 
+-    private void ConfigureDistanceCue()
++    private void Start()
+     {
+-        float near = Mathf.Max(.1f, fullVolumeDistance);
+-        float far = Mathf.Max(near + 1f, silentDistance);
+-        // The source is already a child of Shrek's root, so the native listener
+-        // uses the actual three-dimensional distance (including the cellar depth).
+-        // Never scale AudioSource.volume here: combat and coughing own that gain.
+-        horrorAudioSource.spatialBlend = 1f;
+-        horrorAudioSource.dopplerLevel = 0f;
+-        ApplySpread();
+-        horrorAudioSource.panStereo = 0f;
+-        horrorAudioSource.priority = 80;
+-        horrorAudioSource.minDistance = near;
+-        horrorAudioSource.maxDistance = far;
+-
+-        // Near-field contrast plus a quiet but continuous far-corridor tail.
+-        // Each segment is exactly linear with no overshoot. No occlusion gain
+-        // is applied to this gameplay cue: a hatch/wall must not fake distance.
+-        float[] times = {
+-            0f, near / far,
+-            Mathf.Lerp(near, far, .18f) / far,
+-            Mathf.Lerp(near, far, .38f) / far,
+-            Mathf.Lerp(near, far, .62f) / far,
+-            Mathf.Lerp(near, far, .82f) / far,
+-            1f
+-        };
+-        float[] gains = { 1f, 1f, .58f, .26f, .10f, .035f, 0f };
+-        var keys = new Keyframe[times.Length];
+-        for (int i = 0; i < times.Length; ++i)
+-        {
+-            float inSlope = i == 0 ? 0f :
+-                (gains[i] - gains[i - 1]) / (times[i] - times[i - 1]);
+-            float outSlope = i == times.Length - 1 ? 0f :
+-                (gains[i + 1] - gains[i]) / (times[i + 1] - times[i]);
+-            keys[i] = new Keyframe(times[i], gains[i], inSlope, outSlope);
+-        }
+-        var distanceCurve = new AnimationCurve(keys)
+-        {
+-            preWrapMode = WrapMode.ClampForever,
+-            postWrapMode = WrapMode.ClampForever
+-        };
+-        horrorAudioSource.rolloffMode = AudioRolloffMode.Custom;
+-        horrorAudioSource.SetCustomCurve(AudioSourceCurveType.CustomRolloff, distanceCurve);
++        encounter = GetComponentInParent<HammerEncounter>();
+     }
+ 
+     private void Update()
+     {
+-        if (animator == null || horrorAudioSource == null || horrorSound == null)
+-            return;
+-
+-        ApplySpread();
+-        bool isTargetAnimationPlaying = IsTargetStateActive();
++        if (!animator || !horrorAudioSource || !horrorAudioSource.isActiveAndEnabled ||
++            AudioListener.pause) return;
+ 
+-        if (isTargetAnimationPlaying)
++        bool ended = (encounter && encounter.PlayerDown) || CardboardEscapeController.EndingInProgress;
++        if (ended || !IsTargetStateActive())
+         {
+-            if (horrorAudioSource.clip != horrorSound)
+-                horrorAudioSource.clip = horrorSound;
+-
+-            if (!horrorAudioSource.isPlaying && !AudioListener.pause)
+-                horrorAudioSource.Play();
++            if (ended || (wasRunning && stopOnExit)) StopRun();
++            wasRunning = false;
++            return;
+         }
+-        else if (stopOnExit && horrorAudioSource.isPlaying)
+-        {
++
++        // The Inspector owns the clip, loop, attenuation and the full spatial mix.
++        bool entering = !wasRunning;
++        wasRunning = true;
++        if (horrorAudioSource.isPlaying || (!entering && !horrorAudioSource.loop)) return;
++        if (horrorAudioSource.clip) horrorAudioSource.Play();
++        else if (horrorSound) horrorAudioSource.PlayOneShot(horrorSound);
++        else return;
++        startedHere = true;
++    }
++
++    private void StopRun()
++    {
++        if (startedHere && horrorAudioSource && horrorAudioSource.isPlaying)
+             horrorAudioSource.Stop();
+-        }
++        startedHere = false;
+     }
+ 
+     private bool IsTargetStateActive()
+@@ -143,7 +80,7 @@ public class ShrekAnimationAudio : MonoBehaviour
+ 
+     private void OnDisable()
+     {
+-        if (horrorAudioSource != null && horrorAudioSource.isPlaying)
+-            horrorAudioSource.Stop();
++        StopRun();
++        wasRunning = false;
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/HammerEncounter.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/HammerEncounter.cs
+index f84368c..e673600 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/HammerEncounter.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/HammerEncounter.cs	
+@@ -23,15 +23,16 @@ public sealed class HammerEncounter : MonoBehaviour
+     private Animator body;
+     private Behaviour look, ik, heldInventory;
+     private NavMeshAgent agent;
+-    private AudioSource run, world, close, breath, pulse;
++    private AudioSource world, close, breath, pulse;
+     private AudioClip roar, wind, slam, hit, fall;
+-    private float nextAttack, start, boostUntil, normalSpeed, animSpeed, runLevel, lastHit;
++    private float nextAttack, start, boostUntil, normalSpeed, animSpeed, lastHit;
+     private bool pinning, priorInput;
+     private Vector3 anchor;
+     private readonly System.Collections.Generic.List<(Collider enemy, Collider hero)> ignored = new();
+     private float shakeAt = -20f, shakePower, shakeDuration, tiltSign;
+     private bool rotated, looking, solving, swung, struck, posed, boosted, controlled, fallen;
+     private int wounds;
++    internal bool PlayerDown => wounds >= 2;
+     private float recovery, healthySpeed, healthyHeight, savedStop, nextHaunt, ceiling;
+     private bool slowed, hunting;
+     private int previousHaunt = -1;
+@@ -54,11 +55,11 @@ public sealed class HammerEncounter : MonoBehaviour
+     private Quaternion cameraRotation;
+ 
+     public void Bind(ShrekChaseTrigger owner, NavMeshAgent mover, Animator animator,
+-        Transform lumbar, Transform torso, Behaviour gaze, Behaviour solver, AudioSource running)
++        Transform lumbar, Transform torso, Behaviour gaze, Behaviour solver)
+     {
+         chase = owner; target = owner.PursuitTarget; weapon = owner.Hammer;
+         body = animator; agent = mover; spine = lumbar; upper = torso;
+-        look = gaze; ik = solver; run = running;
++        look = gaze; ik = solver;
+         if (target) player = target.GetComponent<Character>();
+         foreach (Transform bone in GetComponentsInChildren<Transform>(true))
+         {
+@@ -146,7 +147,6 @@ public sealed class HammerEncounter : MonoBehaviour
+         agent.updateRotation = false;
+         if (agent.isActiveAndEnabled && agent.isOnNavMesh) agent.isStopped = true;
+         animSpeed = body.speed; body.speed = 0;
+-        if (run) { runLevel = run.volume; run.volume *= .07f; }
+         looking = look && look.enabled; solving = ik && ik.enabled;
+         if (looking) look.enabled = false;
+         if (solving) ik.enabled = false;
+@@ -217,7 +217,6 @@ public sealed class HammerEncounter : MonoBehaviour
+             if (agent.isActiveAndEnabled && agent.isOnNavMesh) agent.isStopped = false;
+         }
+         if (body) body.speed = animSpeed;
+-        if (run) run.volume = runLevel;
+         if (look) look.enabled = looking;
+         if (ik) ik.enabled = solving;
+         execution=finalRoomExecution=false;
+@@ -378,7 +377,6 @@ public sealed class HammerEncounter : MonoBehaviour
+         }
+         chase.EndPursuit();
+         ClearBoost();
+-        if (run) run.volume = 0f;
+         var inventory = target.GetComponent("SmokeGrenadeInventory") as Behaviour;
+         if (inventory && inventory.enabled)
+         {
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/SmokeCoughResponse.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/SmokeCoughResponse.cs
+index 9ed4776..1e816f3 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/SmokeCoughResponse.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/SmokeCoughResponse.cs	
+@@ -23,13 +23,12 @@ public sealed class SmokeCoughResponse : MonoBehaviour
+     [SerializeField] private NavMeshAgent agent;
+     [SerializeField] private ShrekChaseTrigger chase;
+     [SerializeField] private Behaviour look, ik;
+-    [SerializeField] private AudioSource runAudio;
+     [SerializeField, Range(0, 55)] private float bendDegrees = 31f;
+     [SerializeField] private AudioClip cough;
+     [SerializeField] private LayerMask walls = Physics.DefaultRaycastLayers;
+ 
+     private AudioSource voice;
+-    private float started, savedSpeed, runVolume;
++    private float started, savedSpeed;
+     private bool bent, wasLooking, wasSolving, wasRotating;
+     private Quaternion basePose, upperPose;
+     private Vector3 upperPosition;
+@@ -51,7 +50,7 @@ public sealed class SmokeCoughResponse : MonoBehaviour
+         if (chase && body && agent)
+         {
+             combat = gameObject.AddComponent<HammerEncounter>();
+-            combat.Bind(chase, agent, body, spine, upperRig, look, ik, runAudio);
++            combat.Bind(chase, agent, body, spine, upperRig, look, ik);
+         }
+     }
+ 
+@@ -108,7 +107,6 @@ public sealed class SmokeCoughResponse : MonoBehaviour
+         if (wasLooking) look.enabled = false;
+         if (wasSolving) ik.enabled = false;
+         if (body) { savedSpeed = body.speed; body.speed = 0f; }
+-        if (runAudio) { runVolume = runAudio.volume; runAudio.volume *= .1f; }
+         voice.volume = 1f;
+         PlayBout();
+     }
+@@ -143,7 +141,6 @@ public sealed class SmokeCoughResponse : MonoBehaviour
+             float u = Mathf.SmoothStep(0f, 1f, (Time.time - resumeAt) / Mathf.Max(.1f, accelerationTime));
+             if (agent) agent.speed = originalSpeed * u;
+             if (body) body.speed = savedSpeed * Mathf.Lerp(.16f, 1f, u);
+-            if (runAudio) runAudio.volume = runVolume * Mathf.Lerp(.1f, 1f, u);
+             if (u >= 1f)
+             {
+                 FinishRamp();
+@@ -162,7 +159,6 @@ public sealed class SmokeCoughResponse : MonoBehaviour
+             ramping = true;
+             resumeAt = Time.time + (combat ? HammerEncounter.RageLength : 0f);
+             if (!combat && body) body.speed = savedSpeed * .16f;
+-            if (!combat && runAudio) runAudio.volume = runVolume * .1f;
+             return;
+         }
+         if (Time.timeScale <= 0f) return;
+@@ -175,7 +171,6 @@ public sealed class SmokeCoughResponse : MonoBehaviour
+         if (!ramping) return;
+         if (agent) agent.speed = originalSpeed;
+         if (body) body.speed = savedSpeed;
+-        if (runAudio) runAudio.volume = runVolume;
+         ramping = false;
+     }
+ 
+@@ -221,7 +216,6 @@ public sealed class SmokeCoughResponse : MonoBehaviour
+         if (!IsCoughing) return;
+         RestorePose();
+         if (voice) voice.Stop();
+-        if (runAudio) runAudio.volume = runVolume;
+         if (body) body.speed = savedSpeed;
+         if (ik) ik.enabled = wasSolving;
+         if (look) look.enabled = wasLooking;

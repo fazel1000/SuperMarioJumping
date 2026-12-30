@@ -1,0 +1,426 @@
+diff --git a/Assets/Puzzle And Mechanics/Shrek/ShrekPuzzleDialogue.cs b/Assets/Puzzle And Mechanics/Shrek/ShrekPuzzleDialogue.cs
+index abcd83f..1d2cd9f 100644
+--- a/Assets/Puzzle And Mechanics/Shrek/ShrekPuzzleDialogue.cs	
++++ b/Assets/Puzzle And Mechanics/Shrek/ShrekPuzzleDialogue.cs	
+@@ -380,6 +380,11 @@ public class ShrekPuzzleDialogue : MonoBehaviour
+ 
+     public void OpenDialogue()
+     {
++        // Check only on interaction. Keep the initial puzzle dialogue available.
++        foreach (var pursuit in FindObjectsByType<ShrekChaseTrigger>(FindObjectsSortMode.None))
++            if (pursuit.gameObject.scene == gameObject.scene && pursuit.IsChasing)
++                return;
++
+         dialogueIsOpen = true;
+         guideIsOpen = false;
+         afterOnionSlotIsOpen = false;
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/HammerEncounter.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/HammerEncounter.cs
+index 84206e0..f84368c 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/HammerEncounter.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/HammerEncounter.cs	
+@@ -13,7 +13,7 @@ public sealed class HammerEncounter : MonoBehaviour
+     private bool execution, finalRoomExecution;
+     private enum Phase { Hunt, Rage, Attack, Down }
+     public const float RageLength = 2.34f;
+-    private const float SlamAt = 1.52f, HitAt = .83f, SwingLength = 1.59f;
++    private const float SlamAt = 1.52f, HitAt = .45f, SwingLength = 1.21f;
+     private const float Reach = 1.88f, BoostSeconds = 5f;
+     private Phase phase;
+     public bool Busy => phase != Phase.Hunt;
+@@ -26,8 +26,9 @@ public sealed class HammerEncounter : MonoBehaviour
+     private AudioSource run, world, close, breath, pulse;
+     private AudioClip roar, wind, slam, hit, fall;
+     private float nextAttack, start, boostUntil, normalSpeed, animSpeed, runLevel, lastHit;
+-    private float swingSpeed, swingAcceleration;
+-    private bool trackingSwing;
++    private bool pinning, priorInput;
++    private Vector3 anchor;
++    private readonly System.Collections.Generic.List<(Collider enemy, Collider hero)> ignored = new();
+     private float shakeAt = -20f, shakePower, shakeDuration, tiltSign;
+     private bool rotated, looking, solving, swung, struck, posed, boosted, controlled, fallen;
+     private int wounds;
+@@ -38,7 +39,7 @@ public sealed class HammerEncounter : MonoBehaviour
+     private AudioClip[] calls;
+     private MeshFilter hammerMesh;
+     private readonly RaycastHit[] roofHits = new RaycastHit[48];
+-    private Vector3 previousTarget, velocity, fallStart;
++    private Vector3 fallStart;
+     private Quaternion fallRotation;
+     private float Injury => wounds == 1 ? 1f - Ease((Time.time-lastHit)/Mathf.Max(.01f,recovery)) : 0f;
+     private float SeatedEyeY => target.position.y + .025f +
+@@ -109,7 +110,6 @@ public sealed class HammerEncounter : MonoBehaviour
+     {
+         if (boosted && agent)
+         {
+-            if (trackingSwing) swingSpeed = normalSpeed;
+             agent.speed = normalSpeed;
+         }
+         boosted = false;
+@@ -134,21 +134,17 @@ public sealed class HammerEncounter : MonoBehaviour
+     {
+         if (haunt) haunt.Stop();
+         savedStop = agent.stoppingDistance;
+-        if (action == Phase.Attack)
++        if (action == Phase.Attack && !execution && player && player.Player != null)
+         {
+-            agent.stoppingDistance = .94f;
+-            if (!execution && !finalRoomExecution)
+-            {
+-                swingSpeed = agent.speed;
+-                swingAcceleration = agent.acceleration;
+-                trackingSwing = true;
+-                agent.acceleration = Mathf.Max(swingAcceleration, 14f);
+-            }
++            anchor = player.Feet;
++            priorInput = player.Player.IsControllable;
++            player.Player.IsControllable = false;
++            pinning = true;
+         }
+         phase = action; start = Time.time; struck = swung = false;
+         rotated = agent.updateRotation;
+         agent.updateRotation = false;
+-        if (agent.isActiveAndEnabled && agent.isOnNavMesh) agent.isStopped = action == Phase.Rage;
++        if (agent.isActiveAndEnabled && agent.isOnNavMesh) agent.isStopped = true;
+         animSpeed = body.speed; body.speed = 0;
+         if (run) { runLevel = run.volume; run.volume *= .07f; }
+         looking = look && look.enabled; solving = ik && ik.enabled;
+@@ -173,18 +169,46 @@ public sealed class HammerEncounter : MonoBehaviour
+         }
+     }
+ 
+-    private void EndTracking()
++    private void HoldPosition()
+     {
+-        if (!trackingSwing) return;
+-        trackingSwing = false;
+-        if (!agent) return;
+-        agent.speed = swingSpeed;
+-        agent.acceleration = swingAcceleration;
++        if (!pinning || !player || player.Driver == null) return;
++        var feet = player.Feet;
++        anchor.y = feet.y;
++        if ((feet - anchor).sqrMagnitude > .000001f)
++            player.Driver.SetPosition(anchor);
++    }
++
++    private void ReleaseInput()
++    {
++        if (!pinning) return;
++        pinning = false;
++        if (player && player.Player != null && !player.IsDead && !CardboardEscapeController.EndingInProgress)
++            player.Player.IsControllable = priorInput;
++    }
++
++    private void IgnoreBodyContact()
++    {
++        var heroes = target.GetComponentsInChildren<Collider>();
++        foreach (var enemy in GetComponentsInChildren<Collider>())
++        foreach (var hero in heroes)
++        {
++            if (!enemy.enabled || !hero.enabled || enemy.isTrigger || hero.isTrigger ||
++                Physics.GetIgnoreCollision(enemy, hero)) continue;
++            Physics.IgnoreCollision(enemy, hero, true);
++            ignored.Add((enemy, hero));
++        }
++    }
++
++    private void RestoreBodyContact()
++    {
++        foreach (var pair in ignored)
++            if (pair.enemy && pair.hero) Physics.IgnoreCollision(pair.enemy, pair.hero, false);
++        ignored.Clear();
+     }
+ 
+     private void Release()
+     {
+-        EndTracking();
++        ReleaseInput();
+         RestoreBones();
+         if (agent)
+         {
+@@ -256,35 +280,16 @@ public sealed class HammerEncounter : MonoBehaviour
+             }
+             return;
+         }
++        HoldPosition();
+         float t = Time.time - start;
+         bool rage = phase == Phase.Rage;
+         float at = rage ? SlamAt : HitAt;
+         if (!rage && !struck && !execution)
+         {
+-            // Close the gap along the NavMesh through contact. Lead only the aim,
+-            // never the destination, so a turn around a wall can still dodge a hit.
+-            if (trackingSwing && !agent.isOnOffMeshLink)
+-            {
+-                Vector3 offset = Vector3.ProjectOnPlane(target.position - transform.position, Vector3.up);
+-                float away = Vector3.Dot(velocity, offset.normalized);
+-                agent.speed = swingSpeed + Mathf.Clamp(away, 0f, chase.AttackExtraSpeed);
+-                agent.SetDestination(target.position);
+-            }
+-            if (t < HitAt - .045f)
+-            {
+-                Vector3 lead = Vector3.ClampMagnitude(velocity * Mathf.Min(.23f, HitAt-t), .46f);
+-                Vector3 aim = Vector3.ProjectOnPlane(target.position + lead - transform.position, Vector3.up);
+-                if (aim.sqrMagnitude > .001f) attackForward = aim.normalized;
+-                transform.rotation = Quaternion.RotateTowards(transform.rotation,
+-                    Quaternion.LookRotation(attackForward), 480f * Time.deltaTime);
+-            }
+-            else
+-            {
+-                if (!trackingSwing) agent.isStopped = true;
+-                attackForward = Vector3.RotateTowards(transform.forward,attackForward,.52f,0f);
+-            }
++            transform.rotation = Quaternion.RotateTowards(transform.rotation,
++                Quaternion.LookRotation(attackForward), 640f * Time.deltaTime);
+         }
+-        if (!swung && t >= at - .32f)
++        if (!swung && t >= at - (rage ? .32f : .2f))
+         {
+             swung = true;
+             Play(world, wind, .76f);
+@@ -292,7 +297,7 @@ public sealed class HammerEncounter : MonoBehaviour
+         if (!struck && t >= at)
+         {
+             struck = true;
+-            EndTracking();
++            ReleaseInput();
+             if (!rage && !agent.isOnOffMeshLink) agent.isStopped = true;
+             if (rage)
+             {
+@@ -311,7 +316,7 @@ public sealed class HammerEncounter : MonoBehaviour
+                 floorRot=angle;
+                 if (player) player.IsDead=true;
+             }
+-            else if (InReach(Reach + .23f, .55f))
++            else if (InReach(Reach + .23f, -1f))
+             {
+                 if(finalRoomExecution && hiding!=null && hiding.FinalRoomExecution)
+                 {
+@@ -477,18 +482,17 @@ public sealed class HammerEncounter : MonoBehaviour
+         }
+         if (!target || !chase || !chase.IsChasing || Time.timeScale <= 0f)
+         {
++            if (hunting && (!chase || !chase.IsChasing || !target)) RestoreBodyContact();
+             hunting = false;
+             if (haunt && haunt.isPlaying) haunt.Stop();
+             return;
+         }
+         if (!hunting)
+         {
+-            hunting = true; previousTarget = target.position; velocity = Vector3.zero;
++            hunting = true;
++            if (ignored.Count == 0) IgnoreBodyContact();
+             nextHaunt = Time.time + Random.Range(.6f,2.2f);
+         }
+-        Vector3 raw = (target.position-previousTarget)/Mathf.Max(.001f,Time.deltaTime);
+-        previousTarget = target.position;
+-        velocity = Vector3.Lerp(velocity,Vector3.ClampMagnitude(raw,7f),1f-Mathf.Exp(-16f*Time.deltaTime));
+         if (Busy || (hiding!=null && hiding.Searching) || !agent.isActiveAndEnabled || !agent.isOnNavMesh || agent.isStopped || agent.speed < .3f)
+         {
+             if (haunt.isPlaying) haunt.Stop();
+@@ -505,6 +509,7 @@ public sealed class HammerEncounter : MonoBehaviour
+ 
+     private void LateUpdate()
+     {
++        HoldPosition();
+         if (hiding!=null && !Busy) hiding.PullDoor();
+         if (phase == Phase.Attack || phase == Phase.Rage || phase == Phase.Down)
+             SwingPose();
+@@ -532,8 +537,9 @@ public sealed class HammerEncounter : MonoBehaviour
+         bool rage = phase == Phase.Rage;
+         float at = rage ? SlamAt : HitAt;
+         float t = Time.time - start;
+-        float lift = Ease(t / (at - .34f));
+-        float strike = Ease((t - at + .34f) / .34f);
++        float arc = rage ? .34f : .21f;
++        float lift = Ease(t / (at - arc));
++        float strike = Ease((t - at + arc) / arc);
+         float fade = wounds == 2 ? 0f : Ease((t - at - .14f) / .58f);
+         float w = lift * (1f - fade);
+         if (w <= 0) return;
+@@ -773,6 +779,8 @@ public sealed class HammerEncounter : MonoBehaviour
+ 
+     private void OnDisable()
+     {
++        RestoreBodyContact();
++        ReleaseInput();
+         if (view) After(view);
+         Camera.onPreCull -= Before;
+         Camera.onPostRender -= After;
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/ThrownSmokeGrenade.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/ThrownSmokeGrenade.cs
+index 6eaafbc..c5c8842 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/ThrownSmokeGrenade.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/ThrownSmokeGrenade.cs	
+@@ -16,7 +16,9 @@ public class ThrownSmokeGrenade : MonoBehaviour
+     [Header("Smoke gameplay")]
+     [SerializeField, Min(0.1f)] private float cloudRadius = 3f;
+     [SerializeField, Min(0f)] private float spreadDelay = 2f;
+-    [SerializeField, Min(0.5f)] private float emissionDuration = 15f;
++    // Graph emits for up to 25 seconds, with up to 10 seconds of particle lifetime.
++    private const float MaxCloudTime = 36f;
++    private GameObject cloudRoot;
+ 
+     [Header("Floor Detection")]
+     [Tooltip("Only these layers can count as a floor landing.")]
+@@ -223,108 +225,61 @@ public class ThrownSmokeGrenade : MonoBehaviour
+         smokeStarted = true;
+ 
+         Vector3 origin = SmokeOrigin();
+-        if (!CreateSmoke(origin)) return;
+-        PlaySmokeStartSound();
+-        StartCoroutine(EmitCloud(origin));
+-    }
+-
+-    private ParticleSystem particles;
+-    private Material mist;
+-    private Texture2D cloud;
+-
+-    private IEnumerator EmitCloud(Vector3 origin)
+-    {
+-        float began = Time.time;
+-        var poll = new WaitForSeconds(.08f);
+-        while (particles)
++        if (!smokeVFX || !smokeVFX.visualEffectAsset || !SystemInfo.supportsComputeShaders)
+         {
+-            float age = Time.time - began;
+-            if (age < emissionDuration) EmitPuffs(age);
+-            else if (particles.particleCount == 0 || age >= emissionDuration + 4f) break;
+-            if (age >= spreadDelay && particles.particleCount > 0)
+-                SmokeCoughResponse.CheckCloud(origin, cloudRadius);
+-            yield return poll;
++            Debug.LogError("Smoke grenade requires SmokeGrenade.vfx and compute shader support.", this);
++            return;
+         }
+-        ClearSmoke();
+-    }
+ 
+-    private bool CreateSmoke(Vector3 origin)
+-    {
+-        var shader = Resources.Load<Shader>("CellarMist");
+-        if (!shader || !shader.isSupported)
+-        {
+-            Debug.LogWarning("Grenade smoke shader unavailable.", this);
+-            return false;
+-        }
+-        var host = new GameObject("Grenade smoke");
+-        host.transform.position = origin;
+-        // Use the same camera-visible layer as the thrown grenade if Default is excluded.
++        // The prefab uses DoNotPlay. Start a fresh instance of its original graph
++        // in world space, with no inherited grenade scale, rotation or event overrides.
++        cloudRoot = new GameObject("SmokeGrenade (VFX)");
++        cloudRoot.SetActive(false);
++        cloudRoot.transform.position = origin;
+         var cam = Camera.main;
+-        if (cam && (cam.cullingMask & 1) == 0) host.layer = gameObject.layer;
+-        particles = host.AddComponent<ParticleSystem>();
+-        particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+-        var main = particles.main;
+-        main.playOnAwake = false;
+-        main.simulationSpace = ParticleSystemSimulationSpace.World;
+-        main.maxParticles = 144;
+-        main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
+-        var emission = particles.emission; emission.enabled = false;
+-        var shape = particles.shape; shape.enabled = false;
+-        var size = particles.sizeOverLifetime; size.enabled = true;
+-        size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0,.3f,1,1.5f));
+-        var spin = particles.rotationOverLifetime; spin.enabled = true;
+-        spin.z = new ParticleSystem.MinMaxCurve(-.7f,.7f);
+-        var color = particles.colorOverLifetime; color.enabled = true;
+-        var gradient = new Gradient();
+-        gradient.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(Color.white,1)},
+-            new[]{new GradientAlphaKey(.35f,0),new GradientAlphaKey(1,.12f),
+-                  new GradientAlphaKey(.8f,.58f),new GradientAlphaKey(0,1)});
+-        color.color = new ParticleSystem.MinMaxGradient(gradient);
+-        const int n = 64;
+-        cloud = new Texture2D(n,n,TextureFormat.RGBA32,true,true);
+-        var pixels = new Color32[n*n];
+-        for (int i=0;i<pixels.Length;i++)
+-        {
+-            float x=(i%n+.5f)/n, y=(i/n+.5f)/n;
+-            float noise=.67f*Mathf.PerlinNoise(x*5,y*5)+.33f*Mathf.PerlinNoise(x*14,y*14);
+-            float edge=Mathf.Clamp01(1f-2f*Vector2.Distance(new Vector2(x,y),new Vector2(.5f,.5f)));
+-            pixels[i]=new Color(noise,noise,noise,Mathf.SmoothStep(0,1,edge*noise*2.2f));
+-        }
+-        cloud.SetPixels32(pixels); cloud.Apply(true,true);
+-        mist = new Material(shader){mainTexture=cloud};
+-        var display = host.GetComponent<ParticleSystemRenderer>();
+-        display.sharedMaterial = mist;
+-        display.renderMode = ParticleSystemRenderMode.Billboard;
+-        display.maxParticleSize = 1f;
+-        display.sortMode = ParticleSystemSortMode.Distance;
+-        display.enabled = true;
+-        particles.Play();
+-        return true;
++        if (cam && (cam.cullingMask & 1) == 0) cloudRoot.layer = gameObject.layer;
++        var effect = cloudRoot.AddComponent<VisualEffect>();
++        effect.visualEffectAsset = smokeVFX.visualEffectAsset;
++        effect.initialEventName = "OnPlay";
++        cloudRoot.SetActive(true);
++        effect.pause = false;
++        effect.playRate = 1f;
++        effect.Reinit();
++        PlaySmokeStartSound();
++        StartCoroutine(ObserveCloud(effect, origin));
+     }
+ 
+-    private void EmitPuffs(float age)
++    private IEnumerator ObserveCloud(VisualEffect effect, Vector3 origin)
+     {
+-        float fill=Mathf.Clamp01(age/Mathf.Max(.1f,spreadDelay));
+-        for (int i=0;i<3;i++)
++        float started = Time.time;
++        float firstParticle = -1f;
++        float lastAlive = started;
++        bool warned = false;
++        var poll = new WaitForSeconds(.08f);
++        while (effect && Time.time - started < MaxCloudTime)
+         {
+-            var offset=Random.insideUnitCircle;
+-            var radial=new Vector3(offset.x,0,offset.y);
+-            var puff=new ParticleSystem.EmitParams {
+-                position=particles.transform.position+radial*(cloudRadius*.52f*fill),
+-                velocity=radial*.38f+Vector3.up*Random.Range(.36f,.77f),
+-                startSize=Random.Range(1.9f,2.6f), startLifetime=Random.Range(2.3f,3.5f),
+-                rotation=Random.Range(0f,360f), startColor=new Color(.72f,.74f,.75f,.62f)
+-            };
+-            particles.Emit(puff,1);
++            if (effect.aliveParticleCount > 0)
++            {
++                lastAlive = Time.time;
++                if (firstParticle < 0f) firstParticle = lastAlive;
++                if (Time.time - firstParticle >= spreadDelay)
++                    SmokeCoughResponse.CheckCloud(origin, cloudRadius);
++            }
++            else if (firstParticle >= 0f && Time.time - lastAlive > 1f) break;
++            else if (!warned && firstParticle < 0f && Time.time - started >= 3f)
++            {
++                warned = true;
++                Debug.LogWarning("SmokeGrenade.vfx has no live particles after 3 seconds. Culled: " + effect.culled, effect);
++            }
++            yield return poll;
+         }
++        ClearSmoke();
+     }
+ 
+     private void ClearSmoke()
+     {
+-        if (particles) Destroy(particles.gameObject);
+-        if (mist) Destroy(mist);
+-        if (cloud) Destroy(cloud);
+-        particles=null; mist=null; cloud=null;
++        if (cloudRoot) Destroy(cloudRoot);
++        cloudRoot = null;
+     }
+ 
+     private Vector3 SmokeOrigin()
+@@ -385,8 +340,8 @@ public class ThrownSmokeGrenade : MonoBehaviour
+             return;
+ 
+         Vector3 soundPosition =
+-            smokeVFX != null
+-                ? smokeVFX.transform.position
++            cloudRoot != null
++                ? cloudRoot.transform.position
+                 : transform.position;
+ 
+         if (grenadeAudioSource != null)

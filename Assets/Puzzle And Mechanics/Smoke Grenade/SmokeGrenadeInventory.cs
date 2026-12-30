@@ -221,8 +221,9 @@ public class SmokeGrenadeInventory : MonoBehaviour
         ThrownSmokeGrenade thrownSmoke =
             grenade.GetComponent<ThrownSmokeGrenade>();
 
-        if (thrownSmoke != null)
-            thrownSmoke.StartFuse();
+        if (!thrownSmoke) thrownSmoke = grenade.AddComponent<ThrownSmokeGrenade>();
+        thrownSmoke.enabled = true;
+        thrownSmoke.StartFuse(t);
 
         smokeGrenadeCount--;
         RefreshUI();

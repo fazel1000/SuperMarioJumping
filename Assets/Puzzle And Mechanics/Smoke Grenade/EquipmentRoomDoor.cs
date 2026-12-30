@@ -68,6 +68,9 @@ public class EquipmentRoomDoor : MonoBehaviour
             Interact();
     }
 
+    internal bool LockedLeaf => doorTransform &&
+        (doorTransform.name == "Door Enter (2)" || doorTransform.name == "Door Enter (4)" || doorTransform.name == "Door Enter (5)");
+
     internal bool ExitHandleFocused(Camera cam)
     {
         return closeOnly && allowInteraction && isActiveAndEnabled && IsHandleFocused(cam);
@@ -79,13 +82,15 @@ public class EquipmentRoomDoor : MonoBehaviour
         return Quaternion.Euler(localAngles.x, closeAngleY, localAngles.z);
     }
 
-    private bool IsHandleFocused(Camera cam)
+    internal bool LockedHandleFocused(Camera cam) => LockedLeaf && IsHandleFocused(cam,2f);
+
+    private bool IsHandleFocused(Camera cam,float range=0f)
     {
         if (cam == null || doorTransform == null || !TryGetComponent(out BoxCollider handle) || !handle.enabled)
             return false;
 
         Ray ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
-        if (!handle.Raycast(ray, out RaycastHit handleHit, interactionDistance))
+        if (!handle.Raycast(ray, out RaycastHit handleHit, range>0f ? range : interactionDistance))
             return false;
 
         // The handle overlaps the door leaf. Only other solid objects block use.
@@ -106,13 +111,21 @@ public class EquipmentRoomDoor : MonoBehaviour
             doorTransform = transform;
 
         initialOpenRotation = doorTransform.localRotation;
+        if (closeOnly && doorTransform.name == "Door Enter (3)")
+        {
+            // The final door is authored closed. Its room coordinates use the open axes.
+            closeAngleY = 90f;
+            initialOpenRotation = Quaternion.identity;
+            closeRequested = Quaternion.Angle(doorTransform.localRotation, CloseTarget()) <
+                             Quaternion.Angle(doorTransform.localRotation, initialOpenRotation);
+        }
         closedRotation = doorTransform.localRotation;
         openRotation = closedRotation * Quaternion.Euler(0, openAngle, 0);
     }
 
     public void Interact()
     {
-        if (moving || doorTransform == null) return;
+        if (moving || doorTransform == null || LockedLeaf) return;
 
         Quaternion targetRotation;
         if (closeOnly)

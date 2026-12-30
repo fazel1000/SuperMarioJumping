@@ -314,6 +314,7 @@ internal sealed class WardrobeDirector
             timer=Time.time+1f;
     }
 
+    internal bool CanEnter(Camera cam) => step==Step.Free && !finalVisit && Looking(cam)!=null;
     WardrobeModel Looking(Camera cam)
     {
         if(!cam || Time.time<nextUse || !player.Player.IsControllable) return null;
@@ -348,7 +349,17 @@ internal sealed class WardrobeDirector
         if(inventory) inventory.enabled=true;
         inventory=null; locked=false;
     }
-    void State(Step next){ step=next; since=Time.time; latched=false; }
+    readonly WardrobeVision vision=new WardrobeVision();
+    void State(Step next)
+    {
+        step=next; since=Time.time; latched=false;
+        if(next==Step.Enter)CardboardEscapeController.ConcealBox(true);
+        if(next==Step.Free || next==Step.Dead)
+        {
+            CardboardEscapeController.ConcealBox(false);
+            vision.Clear();
+        }
+    }
     void Enter(Camera cam)
     {
         current=focus; focus=null; feet=player.Feet;
@@ -404,6 +415,8 @@ internal sealed class WardrobeDirector
         focus=null;
         if(down || !player || player.IsDead || CardboardEscapeController.EndingInProgress)
         {
+            vision.Clear();
+            CardboardEscapeController.ConcealBox(false);
             if(finalVisit){EndFinalVisit();StopSearch();}
             if(finalDoorLink.valid && (!agent || !agent.isActiveAndEnabled || !agent.isOnNavMesh || !agent.isOnOffMeshLink))
                 RemoveFinalDoorLink();
@@ -421,6 +434,9 @@ internal sealed class WardrobeDirector
         {
             player.Player.IsControllable=false;
             float t=Age;
+            float shade=step==Step.Enter ? S((t-.55f)/.95f) :
+                step==Step.Leave ? 1-S(t/.75f) : step==Step.Hide ? 1 : 0;
+            vision.Frame(shade,step==Step.Hide);
             if(step==Step.Enter)
             {
                 current.Open(S(t/.59f)*(1-S((t-1.26f)/.56f)));
@@ -729,6 +745,8 @@ internal sealed class WardrobeDirector
     }
     internal void Dispose()
     {
+        vision.Dispose();
+        CardboardEscapeController.ConcealBox(false);
         RemoveFinalDoorLink();
         // Wardrobes, their materials and meshes belong to the scene.
         // Do not destroy scene-authored objects or move the player at teardown.

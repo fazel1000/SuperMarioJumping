@@ -380,6 +380,11 @@ public class ShrekPuzzleDialogue : MonoBehaviour
 
     public void OpenDialogue()
     {
+        // Check only on interaction. Keep the initial puzzle dialogue available.
+        foreach (var pursuit in FindObjectsByType<ShrekChaseTrigger>(FindObjectsSortMode.None))
+            if (pursuit.gameObject.scene == gameObject.scene && pursuit.IsChasing)
+                return;
+
         dialogueIsOpen = true;
         guideIsOpen = false;
         afterOnionSlotIsOpen = false;

@@ -13,7 +13,7 @@ public sealed class HammerEncounter : MonoBehaviour
     private bool execution, finalRoomExecution;
     private enum Phase { Hunt, Rage, Attack, Down }
     public const float RageLength = 2.34f;
-    private const float SlamAt = 1.52f, HitAt = .83f, SwingLength = 1.59f;
+    private const float SlamAt = 1.52f, HitAt = .45f, SwingLength = 1.21f;
     private const float Reach = 1.88f, BoostSeconds = 5f;
     private Phase phase;
     public bool Busy => phase != Phase.Hunt;
@@ -23,14 +23,16 @@ public sealed class HammerEncounter : MonoBehaviour
     private Animator body;
     private Behaviour look, ik, heldInventory;
     private NavMeshAgent agent;
-    private AudioSource run, world, close, breath, pulse;
+    private AudioSource world, close, breath, pulse;
     private AudioClip roar, wind, slam, hit, fall;
-    private float nextAttack, start, boostUntil, normalSpeed, animSpeed, runLevel, lastHit;
-    private float swingSpeed, swingAcceleration;
-    private bool trackingSwing;
+    private float nextAttack, start, boostUntil, normalSpeed, animSpeed, lastHit;
+    private bool pinning, priorInput;
+    private Vector3 anchor;
+    private readonly System.Collections.Generic.List<(Collider enemy, Collider hero)> ignored = new();
     private float shakeAt = -20f, shakePower, shakeDuration, tiltSign;
     private bool rotated, looking, solving, swung, struck, posed, boosted, controlled, fallen;
     private int wounds;
+    internal bool PlayerDown => wounds >= 2;
     private float recovery, healthySpeed, healthyHeight, savedStop, nextHaunt, ceiling;
     private bool slowed, hunting;
     private int previousHaunt = -1;
@@ -38,7 +40,7 @@ public sealed class HammerEncounter : MonoBehaviour
     private AudioClip[] calls;
     private MeshFilter hammerMesh;
     private readonly RaycastHit[] roofHits = new RaycastHit[48];
-    private Vector3 previousTarget, velocity, fallStart;
+    private Vector3 fallStart;
     private Quaternion fallRotation;
     private float Injury => wounds == 1 ? 1f - Ease((Time.time-lastHit)/Mathf.Max(.01f,recovery)) : 0f;
     private float SeatedEyeY => target.position.y + .025f +
@@ -53,11 +55,11 @@ public sealed class HammerEncounter : MonoBehaviour
     private Quaternion cameraRotation;
 
     public void Bind(ShrekChaseTrigger owner, NavMeshAgent mover, Animator animator,
-        Transform lumbar, Transform torso, Behaviour gaze, Behaviour solver, AudioSource running)
+        Transform lumbar, Transform torso, Behaviour gaze, Behaviour solver)
     {
         chase = owner; target = owner.PursuitTarget; weapon = owner.Hammer;
         body = animator; agent = mover; spine = lumbar; upper = torso;
-        look = gaze; ik = solver; run = running;
+        look = gaze; ik = solver;
         if (target) player = target.GetComponent<Character>();
         foreach (Transform bone in GetComponentsInChildren<Transform>(true))
         {
@@ -109,7 +111,6 @@ public sealed class HammerEncounter : MonoBehaviour
     {
         if (boosted && agent)
         {
-            if (trackingSwing) swingSpeed = normalSpeed;
             agent.speed = normalSpeed;
         }
         boosted = false;
@@ -134,23 +135,18 @@ public sealed class HammerEncounter : MonoBehaviour
     {
         if (haunt) haunt.Stop();
         savedStop = agent.stoppingDistance;
-        if (action == Phase.Attack)
+        if (action == Phase.Attack && !execution && player && player.Player != null)
         {
-            agent.stoppingDistance = .94f;
-            if (!execution && !finalRoomExecution)
-            {
-                swingSpeed = agent.speed;
-                swingAcceleration = agent.acceleration;
-                trackingSwing = true;
-                agent.acceleration = Mathf.Max(swingAcceleration, 14f);
-            }
+            anchor = player.Feet;
+            priorInput = player.Player.IsControllable;
+            player.Player.IsControllable = false;
+            pinning = true;
         }
         phase = action; start = Time.time; struck = swung = false;
         rotated = agent.updateRotation;
         agent.updateRotation = false;
-        if (agent.isActiveAndEnabled && agent.isOnNavMesh) agent.isStopped = action == Phase.Rage;
+        if (agent.isActiveAndEnabled && agent.isOnNavMesh) agent.isStopped = true;
         animSpeed = body.speed; body.speed = 0;
-        if (run) { runLevel = run.volume; run.volume *= .07f; }
         looking = look && look.enabled; solving = ik && ik.enabled;
         if (looking) look.enabled = false;
         if (solving) ik.enabled = false;
@@ -173,18 +169,46 @@ public sealed class HammerEncounter : MonoBehaviour
         }
     }
 
-    private void EndTracking()
+    private void HoldPosition()
     {
-        if (!trackingSwing) return;
-        trackingSwing = false;
-        if (!agent) return;
-        agent.speed = swingSpeed;
-        agent.acceleration = swingAcceleration;
+        if (!pinning || !player || player.Driver == null) return;
+        var feet = player.Feet;
+        anchor.y = feet.y;
+        if ((feet - anchor).sqrMagnitude > .000001f)
+            player.Driver.SetPosition(anchor);
+    }
+
+    private void ReleaseInput()
+    {
+        if (!pinning) return;
+        pinning = false;
+        if (player && player.Player != null && !player.IsDead && !CardboardEscapeController.EndingInProgress)
+            player.Player.IsControllable = priorInput;
+    }
+
+    private void IgnoreBodyContact()
+    {
+        var heroes = target.GetComponentsInChildren<Collider>();
+        foreach (var enemy in GetComponentsInChildren<Collider>())
+        foreach (var hero in heroes)
+        {
+            if (!enemy.enabled || !hero.enabled || enemy.isTrigger || hero.isTrigger ||
+                Physics.GetIgnoreCollision(enemy, hero)) continue;
+            Physics.IgnoreCollision(enemy, hero, true);
+            ignored.Add((enemy, hero));
+        }
+    }
+
+    private void RestoreBodyContact()
+    {
+        foreach (var pair in ignored)
+            if (pair.enemy && pair.hero) Physics.IgnoreCollision(pair.enemy, pair.hero, false);
+        ignored.Clear();
     }
 
     private void Release()
     {
-        EndTracking();
+        ReleaseInput();
         RestoreBones();
         if (agent)
         {
@@ -193,7 +217,6 @@ public sealed class HammerEncounter : MonoBehaviour
             if (agent.isActiveAndEnabled && agent.isOnNavMesh) agent.isStopped = false;
         }
         if (body) body.speed = animSpeed;
-        if (run) run.volume = runLevel;
         if (look) look.enabled = looking;
         if (ik) ik.enabled = solving;
         execution=finalRoomExecution=false;
@@ -256,35 +279,16 @@ public sealed class HammerEncounter : MonoBehaviour
             }
             return;
         }
+        HoldPosition();
         float t = Time.time - start;
         bool rage = phase == Phase.Rage;
         float at = rage ? SlamAt : HitAt;
         if (!rage && !struck && !execution)
         {
-            // Close the gap along the NavMesh through contact. Lead only the aim,
-            // never the destination, so a turn around a wall can still dodge a hit.
-            if (trackingSwing && !agent.isOnOffMeshLink)
-            {
-                Vector3 offset = Vector3.ProjectOnPlane(target.position - transform.position, Vector3.up);
-                float away = Vector3.Dot(velocity, offset.normalized);
-                agent.speed = swingSpeed + Mathf.Clamp(away, 0f, chase.AttackExtraSpeed);
-                agent.SetDestination(target.position);
-            }
-            if (t < HitAt - .045f)
-            {
-                Vector3 lead = Vector3.ClampMagnitude(velocity * Mathf.Min(.23f, HitAt-t), .46f);
-                Vector3 aim = Vector3.ProjectOnPlane(target.position + lead - transform.position, Vector3.up);
-                if (aim.sqrMagnitude > .001f) attackForward = aim.normalized;
-                transform.rotation = Quaternion.RotateTowards(transform.rotation,
-                    Quaternion.LookRotation(attackForward), 480f * Time.deltaTime);
-            }
-            else
-            {
-                if (!trackingSwing) agent.isStopped = true;
-                attackForward = Vector3.RotateTowards(transform.forward,attackForward,.52f,0f);
-            }
+            transform.rotation = Quaternion.RotateTowards(transform.rotation,
+                Quaternion.LookRotation(attackForward), 640f * Time.deltaTime);
         }
-        if (!swung && t >= at - .32f)
+        if (!swung && t >= at - (rage ? .32f : .2f))
         {
             swung = true;
             Play(world, wind, .76f);
@@ -292,7 +296,7 @@ public sealed class HammerEncounter : MonoBehaviour
         if (!struck && t >= at)
         {
             struck = true;
-            EndTracking();
+            ReleaseInput();
             if (!rage && !agent.isOnOffMeshLink) agent.isStopped = true;
             if (rage)
             {
@@ -311,7 +315,7 @@ public sealed class HammerEncounter : MonoBehaviour
                 floorRot=angle;
                 if (player) player.IsDead=true;
             }
-            else if (InReach(Reach + .23f, .55f))
+            else if (InReach(Reach + .23f, -1f))
             {
                 if(finalRoomExecution && hiding!=null && hiding.FinalRoomExecution)
                 {
@@ -373,7 +377,6 @@ public sealed class HammerEncounter : MonoBehaviour
         }
         chase.EndPursuit();
         ClearBoost();
-        if (run) run.volume = 0f;
         var inventory = target.GetComponent("SmokeGrenadeInventory") as Behaviour;
         if (inventory && inventory.enabled)
         {
@@ -477,18 +480,17 @@ public sealed class HammerEncounter : MonoBehaviour
         }
         if (!target || !chase || !chase.IsChasing || Time.timeScale <= 0f)
         {
+            if (hunting && (!chase || !chase.IsChasing || !target)) RestoreBodyContact();
             hunting = false;
             if (haunt && haunt.isPlaying) haunt.Stop();
             return;
         }
         if (!hunting)
         {
-            hunting = true; previousTarget = target.position; velocity = Vector3.zero;
+            hunting = true;
+            if (ignored.Count == 0) IgnoreBodyContact();
             nextHaunt = Time.time + Random.Range(.6f,2.2f);
         }
-        Vector3 raw = (target.position-previousTarget)/Mathf.Max(.001f,Time.deltaTime);
-        previousTarget = target.position;
-        velocity = Vector3.Lerp(velocity,Vector3.ClampMagnitude(raw,7f),1f-Mathf.Exp(-16f*Time.deltaTime));
         if (Busy || (hiding!=null && hiding.Searching) || !agent.isActiveAndEnabled || !agent.isOnNavMesh || agent.isStopped || agent.speed < .3f)
         {
             if (haunt.isPlaying) haunt.Stop();
@@ -505,6 +507,7 @@ public sealed class HammerEncounter : MonoBehaviour
 
     private void LateUpdate()
     {
+        HoldPosition();
         if (hiding!=null && !Busy) hiding.PullDoor();
         if (phase == Phase.Attack || phase == Phase.Rage || phase == Phase.Down)
             SwingPose();
@@ -532,8 +535,9 @@ public sealed class HammerEncounter : MonoBehaviour
         bool rage = phase == Phase.Rage;
         float at = rage ? SlamAt : HitAt;
         float t = Time.time - start;
-        float lift = Ease(t / (at - .34f));
-        float strike = Ease((t - at + .34f) / .34f);
+        float arc = rage ? .34f : .21f;
+        float lift = Ease(t / (at - arc));
+        float strike = Ease((t - at + arc) / arc);
         float fade = wounds == 2 ? 0f : Ease((t - at - .14f) / .58f);
         float w = lift * (1f - fade);
         if (w <= 0) return;
@@ -773,6 +777,8 @@ public sealed class HammerEncounter : MonoBehaviour
 
     private void OnDisable()
     {
+        RestoreBodyContact();
+        ReleaseInput();
         if (view) After(view);
         Camera.onPreCull -= Before;
         Camera.onPostRender -= After;

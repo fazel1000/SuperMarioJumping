@@ -1231,7 +1231,7 @@ public class MainMenuController : MonoBehaviour
             );
     }
 
-    private void PlayLockedDoorInteractionSound()
+    internal void PlayLockedDoorInteractionSound()
     {
         if (lockedDoorInteractionAudioSource == null ||
             lockedDoorInteractionSound == null)

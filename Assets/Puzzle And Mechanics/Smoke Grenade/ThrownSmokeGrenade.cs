@@ -15,9 +15,10 @@ public class ThrownSmokeGrenade : MonoBehaviour
 
     [Header("Smoke gameplay")]
     [SerializeField, Min(0.1f)] private float cloudRadius = 3f;
-    // Graph emits for 10-25 seconds; particles live another 7-10 seconds.
-    // Bound stale GPU counts (e.g. when the effect is culled off camera).
+    [SerializeField, Min(0f)] private float spreadDelay = 2f;
+    // Graph emits for up to 25 seconds, with up to 10 seconds of particle lifetime.
     private const float MaxCloudTime = 36f;
+    private GameObject cloudRoot;
 
     [Header("Floor Detection")]
     [Tooltip("Only these layers can count as a floor landing.")]
@@ -65,9 +66,6 @@ public class ThrownSmokeGrenade : MonoBehaviour
 
     [SerializeField, Min(0f)] private float smokeHeightOffset = 0.08f;
 
-    [Tooltip("Detach the VFX so grenade rotation cannot tilt the smoke.")]
-    [SerializeField] private bool detachVFXOnSmokeStart = true;
-
     private Coroutine fuseRoutine;
     private Coroutine freezeRoutine;
 
@@ -87,22 +85,32 @@ public class ThrownSmokeGrenade : MonoBehaviour
         if (grenadeAudioSource == null)
             grenadeAudioSource = GetComponent<AudioSource>();
 
-        if (smokeVFX != null)
-            smokeVFX.Stop();
+        if (smokeVFX) smokeVFX.enabled = false;
     }
 
     /// <summary>
     /// Arms the grenade after it is spawned.
     /// The smoke fuse begins on the first valid floor landing.
     /// </summary>
-    public void StartFuse()
+    public void StartFuse() => StartFuse(1f);
+
+    public void StartFuse(float flightTime)
     {
+        if (armed) return;
         armed = true;
+        StartCoroutine(EnsureIgnition(flightTime));
+    }
+
+    private IEnumerator EnsureIgnition(float flightTime)
+    {
+        // A grazing contact or a sleeping body may never register a floor hit.
+        yield return new WaitForSeconds(Mathf.Max(.1f, flightTime) + fuseDelay);
+        if (!landed && !smokeStarted) StartSmoke();
     }
 
     private void OnCollisionEnter(Collision collision)
     {
-        if (!armed || landed || smokeStarted)
+        if (!armed || landed)
             return;
 
         if (!IsValidFloorLanding(collision))
@@ -121,8 +129,7 @@ public class ThrownSmokeGrenade : MonoBehaviour
             freezeRoutine = StartCoroutine(FreezeAfterDelayRoutine());
         }
 
-        if (fuseRoutine != null)
-            StopCoroutine(fuseRoutine);
+        if (smokeStarted) return;
 
         fuseRoutine = StartCoroutine(FuseRoutine());
     }
@@ -217,61 +224,66 @@ public class ThrownSmokeGrenade : MonoBehaviour
 
         smokeStarted = true;
 
-        if (smokeVFX == null)
+        Vector3 origin = SmokeOrigin();
+        if (!smokeVFX || !smokeVFX.visualEffectAsset || !SystemInfo.supportsComputeShaders)
         {
-            Debug.LogWarning(
-                "ThrownSmokeGrenade: Smoke VFX reference is missing.",
-                this
-            );
+            Debug.LogError("Smoke grenade requires SmokeGrenade.vfx and compute shader support.", this);
             return;
         }
 
-        AlignSmokeVFXToGround();
-
-        // VFX START FIX:
-        // Reinit sends the Visual Effect component's Initial Event, so force
-        // that event to a harmless name and then explicitly send OnPlay.
-        // This avoids relying on the prefab's Initial Event Name setting.
-        smokeVFX.Stop();
-        smokeVFX.initialEventName = "DoNotPlay";
-        smokeVFX.Reinit();
-        smokeVFX.SendEvent("OnPlay");
-
+        // The prefab uses DoNotPlay. Start a fresh instance of its original graph
+        // in world space, with no inherited grenade scale, rotation or event overrides.
+        cloudRoot = new GameObject("SmokeGrenade (VFX)");
+        cloudRoot.SetActive(false);
+        cloudRoot.transform.position = origin;
+        var cam = Camera.main;
+        if (cam && (cam.cullingMask & 1) == 0) cloudRoot.layer = gameObject.layer;
+        var effect = cloudRoot.AddComponent<VisualEffect>();
+        effect.visualEffectAsset = smokeVFX.visualEffectAsset;
+        effect.initialEventName = "OnPlay";
+        cloudRoot.SetActive(true);
+        effect.pause = false;
+        effect.playRate = 1f;
+        effect.Reinit();
         PlaySmokeStartSound();
-        StartCoroutine(CheckExposure());
+        StartCoroutine(ObserveCloud(effect, origin));
     }
 
-    private IEnumerator CheckExposure()
+    private IEnumerator ObserveCloud(VisualEffect effect, Vector3 origin)
     {
-        float began = Time.time;
-        float lastAlive = began;
-        bool seenParticles = false;
-        var poll = new WaitForSeconds(0.08f);
-        while (smokeVFX && smokeVFX.isActiveAndEnabled && isActiveAndEnabled)
+        float started = Time.time;
+        float firstParticle = -1f;
+        float lastAlive = started;
+        bool warned = false;
+        var poll = new WaitForSeconds(.08f);
+        while (effect && Time.time - started < MaxCloudTime)
         {
-            float now = Time.time;
-            float age = now - began;
-            if (age >= MaxCloudTime) yield break;
-            // Allow for asynchronous particle readback and short zero-count gaps.
-            if (smokeVFX.aliveParticleCount > 0)
+            if (effect.aliveParticleCount > 0)
             {
-                seenParticles = true;
-                lastAlive = now;
+                lastAlive = Time.time;
+                if (firstParticle < 0f) firstParticle = lastAlive;
+                if (Time.time - firstParticle >= spreadDelay)
+                    SmokeCoughResponse.CheckCloud(origin, cloudRadius);
             }
-            else if (seenParticles && now - lastAlive > 0.16f)
+            else if (firstParticle >= 0f && Time.time - lastAlive > 1f) break;
+            else if (!warned && firstParticle < 0f && Time.time - started >= 3f)
             {
-                yield break;
+                warned = true;
+                Debug.LogWarning("SmokeGrenade.vfx has no live particles after 3 seconds. Culled: " + effect.culled, effect);
             }
-            if (seenParticles || age < 1f)
-                SmokeCoughResponse.CheckCloud(smokeVFX.transform.position, cloudRadius);
             yield return poll;
         }
+        ClearSmoke();
     }
 
-    private void AlignSmokeVFXToGround()
+    private void ClearSmoke()
     {
-        Transform vfxTransform = smokeVFX.transform;
+        if (cloudRoot) Destroy(cloudRoot);
+        cloudRoot = null;
+    }
 
+    private Vector3 SmokeOrigin()
+    {
         // IMPORTANT:
         // Never use the grenade's rotation to decide the smoke direction.
         // The grenade can roll and stop on any side, but smoke must always
@@ -283,38 +295,21 @@ public class ThrownSmokeGrenade : MonoBehaviour
 
         Vector3 upDirection = -downDirection;
 
-        if (detachVFXOnSmokeStart)
-            vfxTransform.SetParent(null, true);
 
         Vector3 rayOrigin =
             transform.position +
             upDirection * groundRayStartHeight;
 
-        if (Physics.Raycast(
-                rayOrigin,
-                downDirection,
-                out RaycastHit hit,
-                groundRayDistance,
-                groundMask,
-                QueryTriggerInteraction.Ignore))
+        float best=groundRayDistance;
+        Vector3 ground=transform.position;
+        foreach(var h in Physics.RaycastAll(rayOrigin,downDirection,groundRayDistance,groundMask,QueryTriggerInteraction.Ignore))
         {
-            // Put the emitter slightly ABOVE the detected floor.
-            // We intentionally do not use hit.normal for direction because
-            // a slope could tilt the VFX and send part of the smoke downward.
-            vfxTransform.position =
-                hit.point + upDirection * smokeHeightOffset;
+            if(h.collider.transform.IsChildOf(transform) || h.distance>best ||
+               Vector3.Dot(h.normal,upDirection)<minimumFloorNormalY)continue;
+            best=h.distance;
+            ground=h.point;
         }
-        else
-        {
-            vfxTransform.position =
-                transform.position +
-                upDirection * smokeHeightOffset;
-        }
-
-        // Force the VFX local +Y axis to point opposite gravity.
-        // This completely ignores whatever rotation the grenade ended with.
-        vfxTransform.rotation =
-            Quaternion.FromToRotation(Vector3.up, upDirection);
+        return ground+upDirection*smokeHeightOffset;
     }
 
     private void PlayImpactSound()
@@ -345,8 +340,8 @@ public class ThrownSmokeGrenade : MonoBehaviour
             return;
 
         Vector3 soundPosition =
-            smokeVFX != null
-                ? smokeVFX.transform.position
+            cloudRoot != null
+                ? cloudRoot.transform.position
                 : transform.position;
 
         if (grenadeAudioSource != null)
@@ -369,19 +364,7 @@ public class ThrownSmokeGrenade : MonoBehaviour
     private void OnDisable()
     {
         StopAllCoroutines();
-        if (fuseRoutine != null)
-        {
-            StopCoroutine(fuseRoutine);
-            fuseRoutine = null;
-        }
-
-        if (freezeRoutine != null)
-        {
-            StopCoroutine(freezeRoutine);
-            freezeRoutine = null;
-        }
-
-        if (!smokeStarted && smokeVFX != null)
-            smokeVFX.Stop();
+        if (smokeStarted) ClearSmoke();
+        fuseRoutine = freezeRoutine = null;
     }
 }

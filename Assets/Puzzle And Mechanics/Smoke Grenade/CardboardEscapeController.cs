@@ -35,6 +35,31 @@ public sealed class CardboardEscapeController : MonoBehaviour
     Character hero;
     Camera view;
     EquipmentRoomDoor exitDoor;
+    MainMenuController menu;
+    HammerEncounter combat;
+    readonly List<EquipmentRoomDoor> lockedLeaves = new List<EquipmentRoomDoor>();
+    readonly List<Renderer> concealed = new List<Renderer>();
+    internal static void ConcealBox(bool inside)
+    {
+        if(active)active.SetConcealed(inside);
+    }
+    void SetConcealed(bool inside)
+    {
+        if(!inside)
+        {
+            foreach(var r in concealed)if(r)r.forceRenderingOff=false;
+            if(concealed.Count>0)reseat=true;
+            concealed.Clear();
+            return;
+        }
+        if(held==null || !held.root || concealed.Count>0)return;
+        foreach(var r in held.root.GetComponentsInChildren<Renderer>(true))
+        {
+            if(r.forceRenderingOff)continue;
+            concealed.Add(r);
+            r.forceRenderingOff=true;
+        }
+    }
     Crate held;
     BoxCollider hatchCollider;
     Transform hatchPanel;
@@ -114,8 +139,13 @@ public sealed class CardboardEscapeController : MonoBehaviour
                 if(!nested)found.Add(t);
             }
             if(!finalHatch && HatchName(t))finalHatch=t;
-            if(!exitDoor && t.TryGetComponent<EquipmentRoomDoor>(out var door) && door.IsCloseOnly)
-                exitDoor=door;
+            if(!menu && t.TryGetComponent<MainMenuController>(out var ui))menu=ui;
+            if(!combat && t.TryGetComponent<HammerEncounter>(out var encounter))combat=encounter;
+            if(t.TryGetComponent<EquipmentRoomDoor>(out var door))
+            {
+                if(door.IsCloseOnly)exitDoor=door;
+                else if(door.LockedLeaf)lockedLeaves.Add(door);
+            }
         }
         // Prefer the actual named pair, never copy or reposition the boxes.
         found.Sort((a,b)=>string.CompareOrdinal(Normalized(a.name),Normalized(b.name)));
@@ -217,13 +247,16 @@ public sealed class CardboardEscapeController : MonoBehaviour
             if(Normalized(t.name)=="trapdoor" && Normalized(t.parent.name)=="trapdoor1")return true;
         return false;
     }
+    readonly RaycastHit[] lookBuffer=new RaycastHit[32];
     bool Look(float length,out RaycastHit hit)
     {
         hit=default;
         var ray=view.ViewportPointToRay(new Vector3(.5f,.5f,0));
         float nearest=length+.001f;
-        foreach(var h in Physics.RaycastAll(ray,length,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+        int count=Physics.RaycastNonAlloc(ray,lookBuffer,length,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+        for(int i=0;i<count;i++)
         {
+            var h=lookBuffer[i];
             if(!h.collider || Own(h.collider) || h.distance>=nearest ||
                (held!=null && h.collider.transform.IsChildOf(held.root)))continue;
             nearest=h.distance;hit=h;
@@ -297,8 +330,20 @@ public sealed class CardboardEscapeController : MonoBehaviour
             foreach(var c in crates)
                 if(Vector3.Distance(c.Bounds.center,hero.Feet)<3.25f){hero.Motion.Jump();break;}
         }
-        // The focused handle takes priority over putting down a carried box.
-        if(exitDoor && exitDoor.ExitHandleFocused(view))
+        // The carry controller runs before the wardrobe input pass. Leave E available.
+        if(held!=null && combat && combat.isActiveAndEnabled && !combat.Busy &&
+           combat.Corridor!=null && combat.Corridor.CanEnter(view))return;
+        bool aimed=Look(3f,out var leaf);
+        foreach(var locked in lockedLeaves)
+        {
+            if(!locked || !locked.isActiveAndEnabled || !locked.doorTransform)continue;
+            if(!(aimed && leaf.distance<=2f && leaf.collider.transform.IsChildOf(locked.doorTransform))
+                && !locked.LockedHandleFocused(view))continue;
+            if(pressed && menu){Consume();menu.PlayLockedDoorInteractionSound();}
+            return;
+        }
+        if(exitDoor && (exitDoor.ExitHandleFocused(view) ||
+           (aimed && exitDoor.doorTransform && leaf.collider.transform.IsChildOf(exitDoor.doorTransform))))
         {
             if(exitDoor.FullyClosed)prompt="E   OPEN DOOR";
             else if(exitDoor.FullyOpen)prompt="E   CLOSE DOOR";
@@ -329,10 +374,14 @@ public sealed class CardboardEscapeController : MonoBehaviour
     void Pick(Crate c)
     {
         held=c;
+        reseat=false;
+        lifting=true;
         c.enabled=new bool[c.colliders.Length];
         for(int i=0;i<c.colliders.Length;i++)if(c.colliders[i])
         {c.enabled[i]=c.colliders[i].enabled;c.colliders[i].enabled=false;}
         c.root.SetParent(null,true); // stays in the same scene, not under the moving hatch
+        // Separate the underside from its supporting surface before the first sweep.
+        c.root.position+=Vector3.up*.009f;
         Physics.SyncTransforms();
     }
 
@@ -350,37 +399,137 @@ public sealed class CardboardEscapeController : MonoBehaviour
     Vector3 RootFromCenter(Crate c,Vector3 center,Quaternion rot)
         => center-rot*Vector3.Scale(c.box.center,c.root.lossyScale);
 
-    void LateUpdate()
+    // Query the actual oriented crate, including layers excluded from interaction rays.
+    const float Skin=.018f;
+    readonly RaycastHit[] carryHits=new RaycastHit[48];
+    readonly Collider[] contacts=new Collider[48];
+    bool reseat, lifting;
+    Vector3 Center(Crate c)=>c.root.TransformPoint(c.box.center);
+    bool Blocks(Crate c,Collider col)=>col && !Own(col) && !col.transform.IsChildOf(c.root);
+
+    bool Clear(Crate c,Vector3 center,Quaternion rot,Vector3 half,bool includePlayer=false)
     {
-        if(held==null || !view || !held.root)return;
-        var half=HalfSize(held);
-        Vector3 target=view.transform.position+view.transform.forward*(.8f+half.z)-
-                       view.transform.up*(.43f+half.y*.25f)+view.transform.right*.12f;
-        // Do not let the carried box project through the nearest wall.
-        var delta=target-view.transform.position;
-        if(delta.sqrMagnitude>.001f)
-        {
-            float distance=delta.magnitude;
-            foreach(var h in Physics.RaycastAll(view.transform.position,delta.normalized,distance,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
-                if(!Own(h.collider) && h.distance<distance)distance=Mathf.Max(.13f,h.distance-half.z-.05f);
-            target=view.transform.position+delta.normalized*distance;
-        }
-        Quaternion rot=CarryRotation();
-        float k=1f-Mathf.Exp(-18f*Time.unscaledDeltaTime);
-        held.root.SetPositionAndRotation(Vector3.Lerp(held.root.position,RootFromCenter(held,target,rot),k),
-            Quaternion.Slerp(held.root.rotation,rot,k));
+        int n=Physics.OverlapBoxNonAlloc(center,half,contacts,rot,Physics.AllLayers,QueryTriggerInteraction.Ignore);
+        if(n==contacts.Length)return false;
+        for(int i=0;i<n;i++)
+            if(Blocks(c,contacts[i]) || (includePlayer && Own(contacts[i])))return false;
+        return true;
     }
 
-    bool SpaceFree(Vector3 center,Quaternion rotation,Collider support)
+    // A cast does not reliably report a shape already overlapping at its origin.
+    float Travel(Crate c,Vector3 from,Vector3 to,Quaternion rot,Vector3 half,float gap)
     {
-        Vector3 half=HalfSize(held)-Vector3.one*.012f;
-        half=Vector3.Max(half,Vector3.one*.015f);
-        foreach(var col in Physics.OverlapBox(center,half,rotation,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
-        {
-            if(!col || col==support || col.transform.IsChildOf(held.root))continue;
-            return false;
-        }
+        Vector3 delta=to-from;
+        float length=delta.magnitude;
+        if(length<.0001f)return 1f;
+        int n=Physics.BoxCastNonAlloc(from,half,delta/length,carryHits,rot,length+gap,
+            Physics.AllLayers,QueryTriggerInteraction.Ignore);
+        if(n==carryHits.Length)return 0f;
+        float allowed=length;
+        for(int i=0;i<n;i++)
+            if(Blocks(c,carryHits[i].collider))
+                allowed=Mathf.Min(allowed,Mathf.Max(0f,carryHits[i].distance-gap));
+        return allowed/length;
+    }
+
+    // Move above both endpoints before lowering onto a support. This keeps a
+    // low-held crate from hitting the front face of the box it will rest on.
+    bool Route(Crate c,Vector3 a,Vector3 b,Quaternion rot,Vector3 half)
+    {
+        float height=Mathf.Max(a.y,b.y);
+        var up=new Vector3(a.x,height,a.z);
+        var across=new Vector3(b.x,height,b.z);
+        return Clear(c,a,rot,half) && Clear(c,b,rot,half) &&
+            Clear(c,up,rot,half) && Clear(c,across,rot,half) &&
+            Travel(c,a,up,rot,half,0f)>=1f && Travel(c,up,across,rot,half,0f)>=1f &&
+            Travel(c,across,b,rot,half,0f)>=1f;
+    }
+
+    Vector3 Chest(Vector3 half)
+    {
+        var eye=view.transform.position;
+        var f=hero.Feet;
+        return new Vector3(f.x,Mathf.Max(f.y+half.y+.055f,eye.y-half.y-.26f),f.z);
+    }
+
+    bool CanPlace(Vector3 center,Quaternion rot)
+    {
+        var half=HalfSize(held);
+        var from=Center(held);
+        return !reseat && !lifting && Clear(held,center,rot,half,true) &&
+            CanTurn(from,held.root.rotation,rot,half) && Route(held,from,center,rot,half);
+    }
+
+    bool CanTurn(Vector3 center,Quaternion from,Quaternion to,Vector3 half)
+    {
+        int steps=Mathf.CeilToInt(Quaternion.Angle(from,to)/5f);
+        for(int i=1;i<=steps;i++)
+            if(!Clear(held,center,Quaternion.Slerp(from,to,(float)i/steps),half))return false;
         return true;
+    }
+
+    void LateUpdate()
+    {
+        if(held==null || !view || !held.root || concealed.Count>0 || Time.timeScale<=0f)return;
+        Physics.SyncTransforms();
+        var half=HalfSize(held);
+        var eye=view.transform;
+        var chest=Chest(half);
+        var previous=Center(held);
+        var oldRot=held.root.rotation;
+        var rot=Quaternion.RotateTowards(oldRot,CarryRotation(),360f*Time.deltaTime);
+        var desired=eye.position+eye.forward*(.8f+half.z)-eye.up*(.43f+half.y*.25f)+eye.right*.12f;
+        desired.y=Mathf.Max(desired.y,hero.Feet.y+half.y+.04f);
+
+        // A moving door can intrude into the old pose. Re-acquire on the
+        // player's side, also after the invisible wardrobe transition.
+        bool reset=reseat || !Clear(held,previous,oldRot,half);
+        if(reset)lifting=false;
+        if(lifting || (!reset && !CanTurn(previous,oldRot,rot,half)))rot=oldRot;
+        if(!Clear(held,chest,rot,half))
+        {
+            rot=oldRot;
+            if(!Clear(held,chest,rot,half))
+            {
+                var back=chest-Flat(eye.forward)*.14f;
+                if(!Clear(held,back,rot,half))return;
+                chest=back;
+            }
+        }
+        float reach=Travel(held,chest,desired,rot,half,Skin);
+        // Lower the box near a wall instead of lifting it into the lens.
+        var goal=Vector3.Lerp(chest,desired,reach);
+        var low=goal-Vector3.up*Mathf.Clamp(goal.y-hero.Feet.y-half.y-.025f,0f,.2f*(1f-reach));
+        goal=Vector3.Lerp(goal,low,Travel(held,goal,low,rot,half,Skin));
+        float follow=1f-Mathf.Exp(-16f*Time.deltaTime);
+        if(lifting)
+        {
+            // Clear the supporting ledge before pulling towards the hand.
+            if(previous.y<chest.y-.015f)goal=new Vector3(previous.x,chest.y,previous.z);
+            else lifting=false;
+        }
+        var next=reset?goal:Vector3.Lerp(previous,goal,follow);
+        if(!reset)
+        {
+            // A diagonal shortcut during a quick turn must not cut through a jamb.
+            float step=Travel(held,previous,next,rot,half,Skin);
+            if(step<1f && lifting)
+            {
+                lifting=false;
+                next=Vector3.Lerp(previous,next,step);
+            }
+            else if(step<1f)
+            {
+                var retract=Vector3.Lerp(previous,chest,follow);
+                next=Vector3.Lerp(previous,retract,Travel(held,previous,retract,rot,half,Skin));
+            }
+        }
+        // If a closing door cuts off the old pose, keep the box on the player's side.
+        if(!lifting && Travel(held,chest,next,rot,half,0f)<1f)
+            next=Vector3.Lerp(chest,desired,reach);
+        if(!Clear(held,next,rot,half))return;
+        held.root.SetPositionAndRotation(RootFromCenter(held,next,rot),rot);
+        reseat=false;
     }
 
     bool TryPlacement(out Vector3 position,out Quaternion rotation,out Crate surface)
@@ -399,7 +548,7 @@ public sealed class CardboardEscapeController : MonoBehaviour
             rotation=Quaternion.LookRotation(Flat(target.root.forward),Vector3.up);
             var b=target.Bounds;
             Vector3 center=new Vector3(b.center.x,b.max.y+HalfSize(held).y+.012f,b.center.z);
-            if(SpaceFree(center,rotation,target.box))
+            if(CanPlace(center,rotation))
             {
                 position=RootFromCenter(held,center,rotation);surface=target;return true;
             }
@@ -429,7 +578,7 @@ public sealed class CardboardEscapeController : MonoBehaviour
                 Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
                 if(!Own(h.collider) && h.collider!=floor.collider &&
                    !h.collider.transform.IsChildOf(held.root) && h.distance<line.magnitude-.04f)return false;
-        if(!SpaceFree(centerFloor,rotation,floor.collider))return false;
+        if(!CanPlace(centerFloor,rotation))return false;
         position=RootFromCenter(held,centerFloor,rotation);return true;
     }
 
@@ -543,6 +692,7 @@ public sealed class CardboardEscapeController : MonoBehaviour
         Time.timeScale=1f;AudioListener.pause=false;EndingInProgress=false;
         SceneManager.LoadScene(gameObject.scene.name);
     }
+    void OnDisable(){SetConcealed(false);}
     void OnDestroy(){if(active==this)active=null;if(ending)EndingInProgress=false;}
     void OnGUI()
     {

@@ -1,0 +1,253 @@
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/ThrownSmokeGrenade.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/ThrownSmokeGrenade.cs
+index 74025b9..6824057 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/ThrownSmokeGrenade.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/ThrownSmokeGrenade.cs	
+@@ -15,6 +15,7 @@ public class ThrownSmokeGrenade : MonoBehaviour
+ 
+     [Header("Smoke gameplay")]
+     [SerializeField, Min(0.1f)] private float cloudRadius = 3f;
++    [SerializeField, Min(0f)] private float spreadDelay = 2f;
+     // Graph emits for 10-25 seconds; particles live another 7-10 seconds.
+     // Bound stale GPU counts (e.g. when the effect is culled off camera).
+     private const float MaxCloudTime = 36f;
+@@ -217,61 +218,148 @@ public class ThrownSmokeGrenade : MonoBehaviour
+ 
+         smokeStarted = true;
+ 
+-        if (smokeVFX == null)
++        Vector3 origin = SmokeOrigin();
++        PlaySmokeStartSound();
++        if (smokeVFX && smokeVFX.visualEffectAsset && SystemInfo.supportsComputeShaders)
+         {
+-            Debug.LogWarning(
+-                "ThrownSmokeGrenade: Smoke VFX reference is missing.",
+-                this
+-            );
+-            return;
++            var emitter = smokeVFX.transform;
++            if (detachVFXOnSmokeStart && emitter != transform) emitter.SetParent(null, true);
++            if (emitter != transform)
++                emitter.SetPositionAndRotation(origin, Quaternion.FromToRotation(Vector3.up,
++                    Physics.gravity.sqrMagnitude > .0001f ? -Physics.gravity.normalized : Vector3.up));
++            emitter.gameObject.SetActive(true);
++            smokeVFX.enabled = true;
++            var output = emitter.GetComponent<Renderer>();
++            if (output) { output.enabled = true; output.forceRenderingOff = false; }
++            smokeVFX.pause = false;
++            smokeVFX.playRate = 1f;
++            smokeVFX.initialEventName = "DoNotPlay";
++            smokeVFX.Reinit();
++            smokeVFX.SendEvent("OnPlay");
+         }
+-
+-        AlignSmokeVFXToGround();
+-
+-        // VFX START FIX:
+-        // Reinit sends the Visual Effect component's Initial Event, so force
+-        // that event to a harmless name and then explicitly send OnPlay.
+-        // This avoids relying on the prefab's Initial Event Name setting.
+-        smokeVFX.Stop();
+-        smokeVFX.initialEventName = "DoNotPlay";
+-        smokeVFX.Reinit();
+-        smokeVFX.SendEvent("OnPlay");
+-
+-        PlaySmokeStartSound();
+-        StartCoroutine(CheckExposure());
++        StartCoroutine(CheckExposure(origin));
+     }
+ 
+-    private IEnumerator CheckExposure()
++    private ParticleSystem backup;
++    private Material mist;
++    private Texture2D cloud;
++
++    private IEnumerator CheckExposure(Vector3 origin)
+     {
+         float began = Time.time;
+         float lastAlive = began;
+-        bool seenParticles = false;
+-        var poll = new WaitForSeconds(0.08f);
+-        while (smokeVFX && smokeVFX.isActiveAndEnabled && isActiveAndEnabled)
++        bool seen = false;
++        var poll = new WaitForSeconds(.08f);
++        while (Time.time - began < MaxCloudTime)
+         {
+-            float now = Time.time;
+-            float age = now - began;
+-            if (age >= MaxCloudTime) yield break;
+-            // Allow for asynchronous particle readback and short zero-count gaps.
+-            if (smokeVFX.aliveParticleCount > 0)
++            float age = Time.time - began;
++            bool graph = smokeVFX && smokeVFX.isActiveAndEnabled && smokeVFX.visualEffectAsset
++                && SystemInfo.supportsComputeShaders && smokeVFX.aliveParticleCount > 0;
++            if (graph && !backup)
++            {
++                if (!seen) { began = Time.time; age = 0f; }
++                lastAlive = Time.time;
++                seen = true;
++            }
++            // Start a local effect if the graph fails to report live particles.
++            if (!seen && !backup && (age >= .48f || !smokeVFX || !smokeVFX.isActiveAndEnabled ||
++                !smokeVFX.visualEffectAsset || !SystemInfo.supportsComputeShaders))
+             {
+-                seenParticles = true;
+-                lastAlive = now;
++                if (!CreateBackup(origin)) break;
++                if (smokeVFX) smokeVFX.enabled = false;
++                began = Time.time;
++                age = 0;
+             }
+-            else if (seenParticles && now - lastAlive > 0.16f)
++            if (backup)
+             {
+-                yield break;
++                if (age < 15f) EmitPuffs(age);
++                else if (backup.particleCount == 0) break;
+             }
+-            if (seenParticles || age < 1f)
+-                SmokeCoughResponse.CheckCloud(smokeVFX.transform.position, cloudRadius);
++            else if (seen && Time.time - lastAlive > .32f) break;
++
++            // Each grenade has its own clock. No queued exposure for early crossings.
++            if (age >= spreadDelay && (backup ? backup.particleCount > 0 : graph))
++                SmokeCoughResponse.CheckCloud(backup ? origin : smokeVFX.transform.position, cloudRadius);
+             yield return poll;
+         }
++        ClearSmoke();
+     }
+ 
+-    private void AlignSmokeVFXToGround()
++    private bool CreateBackup(Vector3 origin)
+     {
+-        Transform vfxTransform = smokeVFX.transform;
++        var shader = Resources.Load<Shader>("CellarMist");
++        if (!shader || !shader.isSupported)
++        {
++            Debug.LogWarning("Grenade smoke shader unavailable.", this);
++            return false;
++        }
++        var host = new GameObject("Grenade smoke");
++        host.transform.position = origin;
++        backup = host.AddComponent<ParticleSystem>();
++        backup.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
++        var main = backup.main;
++        main.playOnAwake = false;
++        main.simulationSpace = ParticleSystemSimulationSpace.World;
++        main.maxParticles = 144;
++        main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
++        var emission = backup.emission; emission.enabled = false;
++        var shape = backup.shape; shape.enabled = false;
++        var size = backup.sizeOverLifetime; size.enabled = true;
++        size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0,.3f,1,1.5f));
++        var spin = backup.rotationOverLifetime; spin.enabled = true;
++        spin.z = new ParticleSystem.MinMaxCurve(-.7f,.7f);
++        var color = backup.colorOverLifetime; color.enabled = true;
++        var gradient = new Gradient();
++        gradient.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(Color.white,1)},
++            new[]{new GradientAlphaKey(0,0),new GradientAlphaKey(1,.12f),
++                  new GradientAlphaKey(.8f,.58f),new GradientAlphaKey(0,1)});
++        color.color = new ParticleSystem.MinMaxGradient(gradient);
++        const int n = 64;
++        cloud = new Texture2D(n,n,TextureFormat.RGBA32,true,true);
++        var pixels = new Color32[n*n];
++        for (int i=0;i<pixels.Length;i++)
++        {
++            float x=(i%n+.5f)/n, y=(i/n+.5f)/n;
++            float noise=.67f*Mathf.PerlinNoise(x*5,y*5)+.33f*Mathf.PerlinNoise(x*14,y*14);
++            float edge=Mathf.Clamp01(1f-2f*Vector2.Distance(new Vector2(x,y),new Vector2(.5f,.5f)));
++            pixels[i]=new Color(noise,noise,noise,Mathf.SmoothStep(0,1,edge*noise*2.2f));
++        }
++        cloud.SetPixels32(pixels); cloud.Apply(true,true);
++        mist = new Material(shader){mainTexture=cloud};
++        host.GetComponent<ParticleSystemRenderer>().sharedMaterial=mist;
++        backup.Play();
++        return true;
++    }
++
++    private void EmitPuffs(float age)
++    {
++        float fill=Mathf.Clamp01(age/Mathf.Max(.1f,spreadDelay));
++        for (int i=0;i<3;i++)
++        {
++            var offset=Random.insideUnitCircle;
++            var radial=new Vector3(offset.x,0,offset.y);
++            var puff=new ParticleSystem.EmitParams {
++                position=backup.transform.position+radial*(cloudRadius*.52f*fill),
++                velocity=radial*.38f+Vector3.up*Random.Range(.36f,.77f),
++                startSize=Random.Range(1.6f,2.35f), startLifetime=Random.Range(2.3f,3.5f),
++                rotation=Random.Range(0f,360f), startColor=new Color(.72f,.74f,.75f,.45f)
++            };
++            backup.Emit(puff,1);
++        }
++    }
+ 
++    private void ClearSmoke()
++    {
++        if (backup) Destroy(backup.gameObject);
++        if (mist) Destroy(mist);
++        if (cloud) Destroy(cloud);
++        if (smokeVFX && smokeVFX.transform != transform && !smokeVFX.transform.parent)
++            Destroy(smokeVFX.gameObject);
++        backup=null; mist=null; cloud=null;
++    }
++
++    private Vector3 SmokeOrigin()
++    {
+         // IMPORTANT:
+         // Never use the grenade's rotation to decide the smoke direction.
+         // The grenade can roll and stop on any side, but smoke must always
+@@ -283,38 +371,21 @@ public class ThrownSmokeGrenade : MonoBehaviour
+ 
+         Vector3 upDirection = -downDirection;
+ 
+-        if (detachVFXOnSmokeStart)
+-            vfxTransform.SetParent(null, true);
+ 
+         Vector3 rayOrigin =
+             transform.position +
+             upDirection * groundRayStartHeight;
+ 
+-        if (Physics.Raycast(
+-                rayOrigin,
+-                downDirection,
+-                out RaycastHit hit,
+-                groundRayDistance,
+-                groundMask,
+-                QueryTriggerInteraction.Ignore))
++        float best=groundRayDistance;
++        Vector3 ground=transform.position;
++        foreach(var h in Physics.RaycastAll(rayOrigin,downDirection,groundRayDistance,groundMask,QueryTriggerInteraction.Ignore))
+         {
+-            // Put the emitter slightly ABOVE the detected floor.
+-            // We intentionally do not use hit.normal for direction because
+-            // a slope could tilt the VFX and send part of the smoke downward.
+-            vfxTransform.position =
+-                hit.point + upDirection * smokeHeightOffset;
++            if(h.collider.transform.IsChildOf(transform) || h.distance>best ||
++               Vector3.Dot(h.normal,upDirection)<minimumFloorNormalY)continue;
++            best=h.distance;
++            ground=h.point;
+         }
+-        else
+-        {
+-            vfxTransform.position =
+-                transform.position +
+-                upDirection * smokeHeightOffset;
+-        }
+-
+-        // Force the VFX local +Y axis to point opposite gravity.
+-        // This completely ignores whatever rotation the grenade ended with.
+-        vfxTransform.rotation =
+-            Quaternion.FromToRotation(Vector3.up, upDirection);
++        return ground+upDirection*smokeHeightOffset;
+     }
+ 
+     private void PlayImpactSound()
+@@ -369,6 +440,7 @@ public class ThrownSmokeGrenade : MonoBehaviour
+     private void OnDisable()
+     {
+         StopAllCoroutines();
++        if (smokeStarted) ClearSmoke();
+         if (fuseRoutine != null)
+         {
+             StopCoroutine(fuseRoutine);

@@ -13,6 +13,7 @@ public sealed class CellarEntrance : MonoBehaviour
     NavMeshAgent guard;
     ShrekChaseTrigger chase;
     CellarRoom room;
+    CellarSceneLayout cellarAudio;
     AudioSource timber,wind;
     ParticleSystem fog;
     Texture2D cloud;
@@ -53,7 +54,8 @@ public sealed class CellarEntrance : MonoBehaviour
         seal=new CellarSeal(lid,hero.GetComponent<SmokeGrenadeInventory>().EquipmentSaw);
         kneel=new SawKneel(hero,seal);
         if(owner.EnableCorridorFog && !GetComponent<CorridorVeil>())gameObject.AddComponent<CorridorVeil>();
-        room=new CellarRoom(lid.parent.GetComponentInChildren<CellarSceneLayout>(true));
+        cellarAudio=lid.parent.GetComponentInChildren<CellarSceneLayout>(true);
+        room=new CellarRoom(cellarAudio);
         // Keep the player on the reachable side of the prompt when the hatch is shut.
         lowerGate=room.Root.gameObject.AddComponent<BoxCollider>();
         lowerGate.center=new Vector3(0,1.43f,3.56f);
@@ -301,6 +303,8 @@ public sealed class CellarEntrance : MonoBehaviour
     void Update()
     {
         focus=false;hint="E";
+        if(cellarAudio)cellarAudio.TickHaunting(below && !crossing && hero && !hero.IsDead &&
+            !CardboardEscapeController.EndingInProgress, hero ? hero.Feet : Vector3.zero);
         if(room==null || !hero || !guard || Time.timeScale<=0f)return;
         if(!view)view=Camera.main;
         if(!opening)
@@ -412,6 +416,7 @@ public sealed class CellarEntrance : MonoBehaviour
     }
     void OnDisable()
     {
+        if(cellarAudio)cellarAudio.StopHaunting();
         kneel?.Stop();
         seal?.Stop();
         if(clearing && hero && hero.Player!=null)hero.Player.IsControllable=true;

@@ -23,13 +23,12 @@ public sealed class SmokeCoughResponse : MonoBehaviour
     [SerializeField] private NavMeshAgent agent;
     [SerializeField] private ShrekChaseTrigger chase;
     [SerializeField] private Behaviour look, ik;
-    [SerializeField] private AudioSource runAudio;
     [SerializeField, Range(0, 55)] private float bendDegrees = 31f;
     [SerializeField] private AudioClip cough;
     [SerializeField] private LayerMask walls = Physics.DefaultRaycastLayers;
 
     private AudioSource voice;
-    private float started, savedSpeed, runVolume;
+    private float started, savedSpeed;
     private bool bent, wasLooking, wasSolving, wasRotating;
     private Quaternion basePose, upperPose;
     private Vector3 upperPosition;
@@ -51,7 +50,7 @@ public sealed class SmokeCoughResponse : MonoBehaviour
         if (chase && body && agent)
         {
             combat = gameObject.AddComponent<HammerEncounter>();
-            combat.Bind(chase, agent, body, spine, upperRig, look, ik, runAudio);
+            combat.Bind(chase, agent, body, spine, upperRig, look, ik);
         }
     }
 
@@ -108,7 +107,6 @@ public sealed class SmokeCoughResponse : MonoBehaviour
         if (wasLooking) look.enabled = false;
         if (wasSolving) ik.enabled = false;
         if (body) { savedSpeed = body.speed; body.speed = 0f; }
-        if (runAudio) { runVolume = runAudio.volume; runAudio.volume *= .1f; }
         voice.volume = 1f;
         PlayBout();
     }
@@ -143,7 +141,6 @@ public sealed class SmokeCoughResponse : MonoBehaviour
             float u = Mathf.SmoothStep(0f, 1f, (Time.time - resumeAt) / Mathf.Max(.1f, accelerationTime));
             if (agent) agent.speed = originalSpeed * u;
             if (body) body.speed = savedSpeed * Mathf.Lerp(.16f, 1f, u);
-            if (runAudio) runAudio.volume = runVolume * Mathf.Lerp(.1f, 1f, u);
             if (u >= 1f)
             {
                 FinishRamp();
@@ -162,7 +159,6 @@ public sealed class SmokeCoughResponse : MonoBehaviour
             ramping = true;
             resumeAt = Time.time + (combat ? HammerEncounter.RageLength : 0f);
             if (!combat && body) body.speed = savedSpeed * .16f;
-            if (!combat && runAudio) runAudio.volume = runVolume * .1f;
             return;
         }
         if (Time.timeScale <= 0f) return;
@@ -175,7 +171,6 @@ public sealed class SmokeCoughResponse : MonoBehaviour
         if (!ramping) return;
         if (agent) agent.speed = originalSpeed;
         if (body) body.speed = savedSpeed;
-        if (runAudio) runAudio.volume = runVolume;
         ramping = false;
     }
 
@@ -221,7 +216,6 @@ public sealed class SmokeCoughResponse : MonoBehaviour
         if (!IsCoughing) return;
         RestorePose();
         if (voice) voice.Stop();
-        if (runAudio) runAudio.volume = runVolume;
         if (body) body.speed = savedSpeed;
         if (ik) ik.enabled = wasSolving;
         if (look) look.enabled = wasLooking;

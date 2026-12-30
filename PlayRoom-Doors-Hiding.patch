@@ -1,0 +1,338 @@
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/CardboardEscapeController.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/CardboardEscapeController.cs
+index 5f3e924..d5422de 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/CardboardEscapeController.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/CardboardEscapeController.cs	
+@@ -35,6 +35,30 @@ public sealed class CardboardEscapeController : MonoBehaviour
+     Character hero;
+     Camera view;
+     EquipmentRoomDoor exitDoor;
++    MainMenuController menu;
++    HammerEncounter combat;
++    readonly List<EquipmentRoomDoor> lockedLeaves = new List<EquipmentRoomDoor>();
++    readonly List<Renderer> concealed = new List<Renderer>();
++    internal static void ConcealBox(bool inside)
++    {
++        if(active)active.SetConcealed(inside);
++    }
++    void SetConcealed(bool inside)
++    {
++        if(!inside)
++        {
++            foreach(var r in concealed)if(r)r.forceRenderingOff=false;
++            concealed.Clear();
++            return;
++        }
++        if(held==null || !held.root || concealed.Count>0)return;
++        foreach(var r in held.root.GetComponentsInChildren<Renderer>(true))
++        {
++            if(r.forceRenderingOff)continue;
++            concealed.Add(r);
++            r.forceRenderingOff=true;
++        }
++    }
+     Crate held;
+     BoxCollider hatchCollider;
+     Transform hatchPanel;
+@@ -114,8 +138,13 @@ public sealed class CardboardEscapeController : MonoBehaviour
+                 if(!nested)found.Add(t);
+             }
+             if(!finalHatch && HatchName(t))finalHatch=t;
+-            if(!exitDoor && t.TryGetComponent<EquipmentRoomDoor>(out var door) && door.IsCloseOnly)
+-                exitDoor=door;
++            if(!menu && t.TryGetComponent<MainMenuController>(out var ui))menu=ui;
++            if(!combat && t.TryGetComponent<HammerEncounter>(out var encounter))combat=encounter;
++            if(t.TryGetComponent<EquipmentRoomDoor>(out var door))
++            {
++                if(door.IsCloseOnly)exitDoor=door;
++                else if(door.LockedLeaf)lockedLeaves.Add(door);
++            }
+         }
+         // Prefer the actual named pair, never copy or reposition the boxes.
+         found.Sort((a,b)=>string.CompareOrdinal(Normalized(a.name),Normalized(b.name)));
+@@ -217,13 +246,16 @@ public sealed class CardboardEscapeController : MonoBehaviour
+             if(Normalized(t.name)=="trapdoor" && Normalized(t.parent.name)=="trapdoor1")return true;
+         return false;
+     }
++    readonly RaycastHit[] lookBuffer=new RaycastHit[32];
+     bool Look(float length,out RaycastHit hit)
+     {
+         hit=default;
+         var ray=view.ViewportPointToRay(new Vector3(.5f,.5f,0));
+         float nearest=length+.001f;
+-        foreach(var h in Physics.RaycastAll(ray,length,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
++        int count=Physics.RaycastNonAlloc(ray,lookBuffer,length,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
++        for(int i=0;i<count;i++)
+         {
++            var h=lookBuffer[i];
+             if(!h.collider || Own(h.collider) || h.distance>=nearest ||
+                (held!=null && h.collider.transform.IsChildOf(held.root)))continue;
+             nearest=h.distance;hit=h;
+@@ -297,8 +329,21 @@ public sealed class CardboardEscapeController : MonoBehaviour
+             foreach(var c in crates)
+                 if(Vector3.Distance(c.Bounds.center,hero.Feet)<3.25f){hero.Motion.Jump();break;}
+         }
+-        // The focused handle takes priority over putting down a carried box.
+-        if(exitDoor && exitDoor.ExitHandleFocused(view))
++        // The carry controller runs before the wardrobe input pass. Leave E available.
++        if(held!=null && combat && combat.isActiveAndEnabled && !combat.Busy &&
++           combat.Corridor!=null && combat.Corridor.CanEnter(view))return;
++        bool aimed=Look(3f,out var leaf);
++        foreach(var locked in lockedLeaves)
++        {
++            if(!locked || !locked.isActiveAndEnabled || !locked.doorTransform)continue;
++            if(!(aimed && leaf.distance<=2f && leaf.collider.transform.IsChildOf(locked.doorTransform))
++                && !locked.LockedHandleFocused(view))continue;
++            prompt="E   LOCKED";
++            if(pressed && menu){Consume();menu.PlayLockedDoorInteractionSound();}
++            return;
++        }
++        if(exitDoor && (exitDoor.ExitHandleFocused(view) ||
++           (aimed && exitDoor.doorTransform && leaf.collider.transform.IsChildOf(exitDoor.doorTransform))))
+         {
+             if(exitDoor.FullyClosed)prompt="E   OPEN DOOR";
+             else if(exitDoor.FullyOpen)prompt="E   CLOSE DOOR";
+@@ -543,6 +588,7 @@ public sealed class CardboardEscapeController : MonoBehaviour
+         Time.timeScale=1f;AudioListener.pause=false;EndingInProgress=false;
+         SceneManager.LoadScene(gameObject.scene.name);
+     }
++    void OnDisable(){SetConcealed(false);}
+     void OnDestroy(){if(active==this)active=null;if(ending)EndingInProgress=false;}
+     void OnGUI()
+     {
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/EquipmentRoomDoor.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/EquipmentRoomDoor.cs
+index 88fea74..ace69fd 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/EquipmentRoomDoor.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/EquipmentRoomDoor.cs	
+@@ -68,6 +68,9 @@ public class EquipmentRoomDoor : MonoBehaviour
+             Interact();
+     }
+ 
++    internal bool LockedLeaf => doorTransform &&
++        (doorTransform.name == "Door Enter (4)" || doorTransform.name == "Door Enter (5)");
++
+     internal bool ExitHandleFocused(Camera cam)
+     {
+         return closeOnly && allowInteraction && isActiveAndEnabled && IsHandleFocused(cam);
+@@ -79,13 +82,15 @@ public class EquipmentRoomDoor : MonoBehaviour
+         return Quaternion.Euler(localAngles.x, closeAngleY, localAngles.z);
+     }
+ 
+-    private bool IsHandleFocused(Camera cam)
++    internal bool LockedHandleFocused(Camera cam) => LockedLeaf && IsHandleFocused(cam,2f);
++
++    private bool IsHandleFocused(Camera cam,float range=0f)
+     {
+         if (cam == null || doorTransform == null || !TryGetComponent(out BoxCollider handle) || !handle.enabled)
+             return false;
+ 
+         Ray ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+-        if (!handle.Raycast(ray, out RaycastHit handleHit, interactionDistance))
++        if (!handle.Raycast(ray, out RaycastHit handleHit, range>0f ? range : interactionDistance))
+             return false;
+ 
+         // The handle overlaps the door leaf. Only other solid objects block use.
+@@ -106,13 +111,21 @@ public class EquipmentRoomDoor : MonoBehaviour
+             doorTransform = transform;
+ 
+         initialOpenRotation = doorTransform.localRotation;
++        if (closeOnly && doorTransform.name == "Door Enter (3)")
++        {
++            // The final door is authored closed. Its room coordinates use the open axes.
++            closeAngleY = 90f;
++            initialOpenRotation = Quaternion.identity;
++            closeRequested = Quaternion.Angle(doorTransform.localRotation, CloseTarget()) <
++                             Quaternion.Angle(doorTransform.localRotation, initialOpenRotation);
++        }
+         closedRotation = doorTransform.localRotation;
+         openRotation = closedRotation * Quaternion.Euler(0, openAngle, 0);
+     }
+ 
+     public void Interact()
+     {
+-        if (moving || doorTransform == null) return;
++        if (moving || doorTransform == null || LockedLeaf) return;
+ 
+         Quaternion targetRotation;
+         if (closeOnly)
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeDirector.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeDirector.cs
+index 96933d4..b4a9cf3 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeDirector.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeDirector.cs	
+@@ -314,6 +314,7 @@ internal sealed class WardrobeDirector
+             timer=Time.time+1f;
+     }
+ 
++    internal bool CanEnter(Camera cam) => step==Step.Free && !finalVisit && Looking(cam)!=null;
+     WardrobeModel Looking(Camera cam)
+     {
+         if(!cam || Time.time<nextUse || !player.Player.IsControllable) return null;
+@@ -348,7 +349,17 @@ internal sealed class WardrobeDirector
+         if(inventory) inventory.enabled=true;
+         inventory=null; locked=false;
+     }
+-    void State(Step next){ step=next; since=Time.time; latched=false; }
++    readonly WardrobeVision vision=new WardrobeVision();
++    void State(Step next)
++    {
++        step=next; since=Time.time; latched=false;
++        if(next==Step.Enter)CardboardEscapeController.ConcealBox(true);
++        if(next==Step.Free || next==Step.Dead)
++        {
++            CardboardEscapeController.ConcealBox(false);
++            vision.Clear();
++        }
++    }
+     void Enter(Camera cam)
+     {
+         current=focus; focus=null; feet=player.Feet;
+@@ -404,6 +415,8 @@ internal sealed class WardrobeDirector
+         focus=null;
+         if(down || !player || player.IsDead || CardboardEscapeController.EndingInProgress)
+         {
++            vision.Clear();
++            CardboardEscapeController.ConcealBox(false);
+             if(finalVisit){EndFinalVisit();StopSearch();}
+             if(finalDoorLink.valid && (!agent || !agent.isActiveAndEnabled || !agent.isOnNavMesh || !agent.isOnOffMeshLink))
+                 RemoveFinalDoorLink();
+@@ -421,6 +434,9 @@ internal sealed class WardrobeDirector
+         {
+             player.Player.IsControllable=false;
+             float t=Age;
++            float shade=step==Step.Enter ? S((t-.55f)/.95f) :
++                step==Step.Leave ? 1-S(t/.75f) : step==Step.Hide ? 1 : 0;
++            vision.Frame(shade,step==Step.Hide);
+             if(step==Step.Enter)
+             {
+                 current.Open(S(t/.59f)*(1-S((t-1.26f)/.56f)));
+@@ -729,6 +745,8 @@ internal sealed class WardrobeDirector
+     }
+     internal void Dispose()
+     {
++        vision.Dispose();
++        CardboardEscapeController.ConcealBox(false);
+         RemoveFinalDoorLink();
+         // Wardrobes, their materials and meshes belong to the scene.
+         // Do not destroy scene-authored objects or move the player at teardown.
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeSceneLayout.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeSceneLayout.cs
+index 57d6f10..4a3c592 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeSceneLayout.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeSceneLayout.cs	
+@@ -9,4 +9,19 @@ public sealed class WardrobeSceneLayout : MonoBehaviour
+     public Transform right;
+     public BoxCollider front;
+     public AudioSource source;
++
++    void Awake()
++    {
++        // Absolute width keeps the gap at 1 cm even if the older editor tool was run.
++        if(gameObject.scene.name!="Shrek Play Room")return;
++        Fit(left);
++        Fit(right);
++    }
++    static void Fit(Transform leaf)
++    {
++        if(!leaf)return;
++        var scale=leaf.localScale;
++        scale.x=.585f/.55f;
++        leaf.localScale=scale;
++    }
+ }
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeVision.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeVision.cs
+new file mode 100644
+index 0000000..81f6d04
+--- /dev/null
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeVision.cs	
+@@ -0,0 +1,72 @@
++using UnityEngine;
++using UnityEngine.Rendering;
++using UnityEngine.Rendering.Universal;
++
++// Own a temporary override; never mutate the level's shared volume profile.
++internal sealed class WardrobeVision
++{
++    Volume volume;
++    VolumeProfile profile;
++    DepthOfField blur;
++    float nextPulse, start, duration;
++    readonly System.Random timing = new System.Random();
++    float Wait() => 4f + (float)timing.NextDouble()*5f;
++
++    void Create()
++    {
++        var host=new GameObject("Wardrobe vision");
++        host.layer=0;
++        volume=host.AddComponent<Volume>();
++        volume.isGlobal=true;
++        volume.priority=500f;
++        volume.weight=0;
++        profile=ScriptableObject.CreateInstance<VolumeProfile>();
++        volume.sharedProfile=profile;
++        var color=profile.Add<ColorAdjustments>();
++        color.postExposure.Override(-.43f);
++        var vignette=profile.Add<Vignette>();
++        vignette.intensity.Override(.32f);
++        vignette.smoothness.Override(.58f);
++        blur=profile.Add<DepthOfField>();
++        blur.mode.Override(DepthOfFieldMode.Gaussian);
++        blur.gaussianStart.Override(.24f);
++        blur.gaussianEnd.Override(1.65f);
++        blur.active=false;
++    }
++    internal void Frame(float shade,bool inside)
++    {
++        if(shade<=0){Clear();return;}
++        if(!volume)Create();
++        volume.enabled=true;
++        volume.weight=Mathf.Clamp01(shade);
++        blur.active=false;
++        if(!inside){duration=0;nextPulse=0;return;}
++        float now=Time.time;
++        if(nextPulse==0)nextPulse=now+Wait();
++        if(now>=nextPulse)
++        {
++            start=now;
++            duration=.8f+(float)timing.NextDouble()*.55f;
++            nextPulse=now+duration+Wait();
++        }
++        if(duration<=0 || now-start>=duration)return;
++        float pulse=Mathf.Sin(Mathf.PI*(now-start)/duration);
++        blur.gaussianMaxRadius.Override(1.05f*pulse*pulse);
++        blur.active=pulse>.15f;
++    }
++    internal void Clear()
++    {
++        if(volume){volume.weight=0;volume.enabled=false;}
++        nextPulse=duration=0;
++    }
++    internal void Dispose()
++    {
++        Clear();
++        if(volume)Object.Destroy(volume.gameObject);
++        if(profile)
++        {
++            foreach(var part in profile.components)if(part)Object.Destroy(part);
++            Object.Destroy(profile);
++        }
++    }
++}
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeVision.cs.meta b/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeVision.cs.meta
+new file mode 100644
+index 0000000..a8f4ba3
+--- /dev/null
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeVision.cs.meta	
+@@ -0,0 +1,2 @@
++fileFormatVersion: 2
++guid: 437741150d9a4e29976bf1585ac71e89
+diff --git a/Assets/UI/MainMenuController.cs b/Assets/UI/MainMenuController.cs
+index 35a9bc6..094ab3d 100644
+--- a/Assets/UI/MainMenuController.cs
++++ b/Assets/UI/MainMenuController.cs
+@@ -1231,7 +1231,7 @@ public class MainMenuController : MonoBehaviour
+             );
+     }
+ 
+-    private void PlayLockedDoorInteractionSound()
++    internal void PlayLockedDoorInteractionSound()
+     {
+         if (lockedDoorInteractionAudioSource == null ||
+             lockedDoorInteractionSound == null)

@@ -1,0 +1,40 @@
+diff --git a/Assets/Puzzle And Mechanics/Shrek/ShrekAnimationAudio.cs b/Assets/Puzzle And Mechanics/Shrek/ShrekAnimationAudio.cs
+index 21a9ee4..fbc1097 100644
+--- a/Assets/Puzzle And Mechanics/Shrek/ShrekAnimationAudio.cs	
++++ b/Assets/Puzzle And Mechanics/Shrek/ShrekAnimationAudio.cs	
+@@ -23,6 +23,18 @@ public class ShrekAnimationAudio : MonoBehaviour
+     [Tooltip("Distance at which the run loop becomes silent. The quiet tail reaches the far corridors.")]
+     [SerializeField, Min(2f)] private float silentDistance = 40f;
+ 
++    [Header("3D stereo width")]
++    [Tooltip("Stereo spread in degrees. Try 75-120 for side listening. Set to 0 for the previous point source.")]
++    [SerializeField, Range(0f, 180f)] private float chaseSpread = 90f;
++    private float appliedSpread = -1f;
++
++    private void ApplySpread()
++    {
++        if (Mathf.Approximately(appliedSpread, chaseSpread)) return;
++        horrorAudioSource.spread = chaseSpread;
++        appliedSpread = chaseSpread;
++    }
++
+     private int targetShortNameHash;
+ 
+     private void Awake()
+@@ -53,7 +65,7 @@ public class ShrekAnimationAudio : MonoBehaviour
+         // Never scale AudioSource.volume here: combat and coughing own that gain.
+         horrorAudioSource.spatialBlend = 1f;
+         horrorAudioSource.dopplerLevel = 0f;
+-        horrorAudioSource.spread = 0f;
++        ApplySpread();
+         horrorAudioSource.panStereo = 0f;
+         horrorAudioSource.priority = 80;
+         horrorAudioSource.minDistance = near;
+@@ -94,6 +106,7 @@ public class ShrekAnimationAudio : MonoBehaviour
+         if (animator == null || horrorAudioSource == null || horrorSound == null)
+             return;
+ 
++        ApplySpread();
+         bool isTargetAnimationPlaying = IsTargetStateActive();
+ 
+         if (isTargetAnimationPlaying)

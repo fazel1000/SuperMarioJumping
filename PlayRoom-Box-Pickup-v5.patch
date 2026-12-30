@@ -1,0 +1,28 @@
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/CardboardEscapeController.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/CardboardEscapeController.cs
+index ca260fc..c48fe31 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/CardboardEscapeController.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/CardboardEscapeController.cs	
+@@ -365,7 +365,7 @@ public sealed class CardboardEscapeController : MonoBehaviour
+         }
+         if(!Look(pickupDistance,out var look))return;
+         var box=LookedCrate(look);
+-        if(box==null || OnCrate(box) || UpperOn(box) || !CanLift(box))return;
++        if(box==null || OnCrate(box) || UpperOn(box))return;
+         prompt="E   PICK UP";
+         if(pressed){Consume();Pick(box);}
+     }
+@@ -452,14 +452,6 @@ public sealed class CardboardEscapeController : MonoBehaviour
+         return new Vector3(f.x,Mathf.Max(f.y+half.y+.055f,eye.y-half.y-.26f),f.z);
+     }
+ 
+-    bool CanLift(Crate c)
+-    {
+-        var half=HalfSize(c);
+-        // Allow for tiny contact errors on the authored floor.
+-        var start=Center(c)+Vector3.up*.009f;
+-        return Route(c,start,Chest(half),c.root.rotation,half-Vector3.one*.002f);
+-    }
+-
+     bool CanPlace(Vector3 center,Quaternion rot)
+     {
+         var half=HalfSize(held);
