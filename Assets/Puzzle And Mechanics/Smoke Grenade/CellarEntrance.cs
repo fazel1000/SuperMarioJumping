@@ -52,7 +52,7 @@ public sealed class CellarEntrance : MonoBehaviour
         door.enabled=true;
         seal=new CellarSeal(lid);
         kneel=new SawKneel(hero,seal);
-        if(!GetComponent<CorridorVeil>())gameObject.AddComponent<CorridorVeil>();
+        if(owner.EnableCorridorFog && !GetComponent<CorridorVeil>())gameObject.AddComponent<CorridorVeil>();
         room=new CellarRoom(lid.parent.GetComponentInChildren<CellarSceneLayout>(true));
         // Keep the player on the reachable side of the prompt when the hatch is shut.
         lowerGate=room.Root.gameObject.AddComponent<BoxCollider>();

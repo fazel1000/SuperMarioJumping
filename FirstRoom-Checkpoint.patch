@@ -1,0 +1,268 @@
+diff --git a/Assets/Puzzle And Mechanics/Door Keyboard/Keyboard.cs b/Assets/Puzzle And Mechanics/Door Keyboard/Keyboard.cs
+index c67d273..662febc 100644
+--- a/Assets/Puzzle And Mechanics/Door Keyboard/Keyboard.cs	
++++ b/Assets/Puzzle And Mechanics/Door Keyboard/Keyboard.cs	
+@@ -27,11 +27,80 @@ public class Keyboard : MonoBehaviour
+ 
+     public TMPro.TextMeshPro textOnCube;
+ 
++    [Header("First Room Checkpoint")]
++    [Tooltip("Place this transform on the floor by the door, with its blue axis facing forward.")]
++    [SerializeField] private Transform firstRoomCheckpoint;
++
+     private bool doorIsOpening;
++    private bool unlocked;
++
++    // Only a lethal hit requests a restore. Ordinary menu loads start fresh.
++    internal sealed class Checkpoint
++    {
++        internal Vector3 feet;
++        internal Quaternion facing, doorRotation;
++        internal string code, playerName, country;
++        internal Vector3[] cardPositions;
++    }
++
++    private static Checkpoint saved;
++    private static bool retry;
++    internal static Checkpoint Restoring { get; private set; }
++
++    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
++    private static void ClearSession()
++    {
++        saved = Restoring = null;
++        retry = false;
++    }
++
++    internal static void BeginRoom()
++    {
++        if (!retry) saved = null;
++        Restoring = saved;
++        retry = false;
++    }
++
++    internal static bool RequestRetry()
++    {
++        if (saved == null || retry) return false;
++        retry = true;
++        return true;
++    }
++
++    private void SaveCheckpoint()
++    {
++        if (gameObject.scene.name != "Shrek Play Room" || saved != null) return;
++        var cards = FindObjectOfType<CardGameManager>();
++        if (!cards || !cards.Solved || !PickupAndPlaceWithEffect.OnionPlaced) return;
++
++        var hero = GameObject.FindGameObjectWithTag("Player");
++        var character = hero ? hero.GetComponent<GameCreator.Runtime.Characters.Character>() : null;
++        if (!firstRoomCheckpoint && !character) return;
++        if (!firstRoomCheckpoint)
++            Debug.LogWarning("First Room Checkpoint is empty. Using the player's current feet.", this);
++
++        saved = new Checkpoint
++        {
++            feet = firstRoomCheckpoint ? firstRoomCheckpoint.position : character.Feet,
++            facing = Quaternion.Euler(0f, (firstRoomCheckpoint ? firstRoomCheckpoint : character.transform).eulerAngles.y, 0f),
++            doorRotation = Object.transform.rotation,
++            code = lockde,
++            playerName = MainMenuController.playerName,
++            country = MainMenuController.playerCountry,
++            cardPositions = cards.CaptureLayout()
++        };
++    }
+ 
+     private void Start()
+     {
+-        lockde = GenerateRandomCode(4);
++        if (Restoring != null && Object && gameObject.scene.name == "Shrek Play Room")
++        {
++            lockde = toch = Restoring.code;
++            Object.transform.rotation = Restoring.doorRotation;
++            unlocked = true;
++        }
++        else lockde = GenerateRandomCode(4);
+ 
+         if (textOnCube != null)
+         {
+@@ -74,7 +143,7 @@ public class Keyboard : MonoBehaviour
+ 
+     public void enter()
+     {
+-        if (doorIsOpening)
++        if (doorIsOpening || unlocked)
+         {
+             return;
+         }
+@@ -165,6 +234,8 @@ public class Keyboard : MonoBehaviour
+             targetRotation;
+ 
+         doorIsOpening = false;
++        unlocked = true;
++        SaveCheckpoint();
+     }
+ 
+     private string GenerateRandomCode(
+diff --git a/Assets/Puzzle And Mechanics/Matching Card/CardGameManager.cs b/Assets/Puzzle And Mechanics/Matching Card/CardGameManager.cs
+index b969d23..ca3992c 100644
+--- a/Assets/Puzzle And Mechanics/Matching Card/CardGameManager.cs	
++++ b/Assets/Puzzle And Mechanics/Matching Card/CardGameManager.cs	
+@@ -72,9 +72,36 @@ public class CardGameManager : MonoBehaviour
+             OnTapAwayPuzzleReset;
+     }
+ 
++    internal bool Solved => gameOver && allCards.Count > 0 && CheckAllMatched();
++
++    internal Vector3[] CaptureLayout()
++    {
++        var layout = new Vector3[allCards.Count];
++        for (int i = 0; i < allCards.Count; ++i)
++            layout[i] = allCards[i].transform.position;
++        return layout;
++    }
++
+     private void Start()
+     {
+         FindAllCards();
++        if (Keyboard.Restoring != null && gameObject.scene.name == "Shrek Play Room")
++        {
++            gameOver = true;
++            canClick = timerRunning = false;
++            if (timerText) timerText.gameObject.SetActive(false);
++            var layout = Keyboard.Restoring.cardPositions;
++            for (int i = 0; i < allCards.Count; ++i)
++            {
++                var card = allCards[i].GetComponent<CardBehaviour>();
++                if (layout.Length == allCards.Count) card.transform.position = layout[i];
++                card.transform.rotation *= Quaternion.Euler(0, 180, 0);
++                card.isFlipped = true;
++                card.Lock();
++            }
++            if (rewardCube) rewardCube.transform.rotation *= Quaternion.Euler(0, 0, 180);
++            return;
++        }
+         ShuffleCardPositions();
+ 
+         canClick =
+@@ -196,12 +223,18 @@ public class CardGameManager : MonoBehaviour
+                 cardObject.GetComponent<CardBehaviour>() != null)
+             {
+                 allCards.Add(cardObject);
+-
+-                originalPositions.Add(
+-                    cardObject.transform.position
+-                );
+             }
+         }
++
++        // Sort only the cards by their original scene positions before shuffling.
++        allCards.Sort((a, b) =>
++        {
++            Vector3 x = a.transform.position, y = b.transform.position;
++            int order = x.x.CompareTo(y.x);
++            if (order == 0) order = x.y.CompareTo(y.y);
++            return order != 0 ? order : x.z.CompareTo(y.z);
++        });
++        foreach (var card in allCards) originalPositions.Add(card.transform.position);
+     }
+ 
+     private void OnFirstTapAwayCellRemoved()
+diff --git a/Assets/Puzzle And Mechanics/Shrek/ShrekPuzzleDialogue.cs b/Assets/Puzzle And Mechanics/Shrek/ShrekPuzzleDialogue.cs
+index 0c61802..abcd83f 100644
+--- a/Assets/Puzzle And Mechanics/Shrek/ShrekPuzzleDialogue.cs	
++++ b/Assets/Puzzle And Mechanics/Shrek/ShrekPuzzleDialogue.cs	
+@@ -106,6 +106,25 @@ public class ShrekPuzzleDialogue : MonoBehaviour
+ 
+     private Coroutine guideSelectionRoutine;
+ 
++    private void Start()
++    {
++        if (Keyboard.Restoring == null || gameObject.scene.name != "Shrek Play Room") return;
++        SetObjectActive(tapAwayObject, false);
++        SetObjectActive(tapAwayPuzzleLocationObject, false);
++        SetObjectActive(onionObject, true);
++        var pickup = onionObject.GetComponent<PickupAndPlaceWithEffect>();
++        if (pickup && pickup.slotPoint)
++        {
++            var onion = onionObject.transform;
++            onion.SetPositionAndRotation(pickup.slotPoint.position, pickup.slotPoint.rotation);
++            onion.SetParent(pickup.slotPoint, true);
++            if (onion.TryGetComponent<Rigidbody>(out var body)) body.isKinematic = true;
++            pickup.enabled = false;
++        }
++        PickupAndPlaceWithEffect.OnionPlaced = true;
++        PickupAndPlaceWithEffect.OnOnionPlaced?.Invoke();
++    }
++
+     private void Awake()
+     {
+         // ترتیب واقعی دکمه‌های پنل اصلی:
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/HammerEncounter.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/HammerEncounter.cs
+index e5bea40..1d24d9e 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/HammerEncounter.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/HammerEncounter.cs	
+@@ -487,6 +487,8 @@ public sealed class HammerEncounter : MonoBehaviour
+         pulse.pitch = Mathf.Lerp(1f, .6f, Ease(elapsed / 3f));
+         pulse.volume = .38f * (1 - Ease(elapsed / 5f));
+         if (elapsed > 5f && pulse.isPlaying) { pulse.Stop(); breath.Stop(); }
++        if (elapsed >= 5f && gameObject.scene.name == "Shrek Play Room" && Keyboard.RequestRetry())
++            UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
+     }
+ 
+     private void SwingPose()
+diff --git a/Assets/UI/MainMenuController.cs b/Assets/UI/MainMenuController.cs
+index 0bc28ae..35a9bc6 100644
+--- a/Assets/UI/MainMenuController.cs
++++ b/Assets/UI/MainMenuController.cs
+@@ -210,6 +210,11 @@ public class MainMenuController : MonoBehaviour
+         }
+     }
+ 
++    private void Awake()
++    {
++        if (gameObject.scene.name == "Shrek Play Room") Keyboard.BeginRoom();
++    }
++
+     private void Start()
+     {
+         SetupUiFeedback();
+@@ -223,6 +228,22 @@ public class MainMenuController : MonoBehaviour
+             introDirector.extrapolationMode = DirectorWrapMode.None;
+         }
+ 
++        if (Keyboard.Restoring != null && gameObject.scene.name == "Shrek Play Room")
++        {
++            var checkpoint = Keyboard.Restoring;
++            if (playerNameInput) playerNameInput.SetTextWithoutNotify(checkpoint.playerName);
++            if (countryInput) countryInput.SetTextWithoutNotify(checkpoint.country);
++            introHasStartedThisSession = true;
++            ResumeGame();
++            playerCharacter.Driver.ResetVerticalVelocity();
++            playerCharacter.Driver.SetPosition(checkpoint.feet);
++            playerCharacter.Driver.SetRotation(checkpoint.facing);
++            playerCharacter.Player.IsControllable = true;
++            if (Camera.main) Camera.main.transform.rotation = checkpoint.facing;
++            CompleteIntroCinematic(false);
++            return;
++        }
++
+         SetPanelActive(mainMenuPanel, true);
+         SetPanelActive(optionsPanel, false);
+         SetCursorUiVisible(false);
+@@ -861,7 +882,7 @@ public class MainMenuController : MonoBehaviour
+         CompleteIntroCinematic();
+     }
+ 
+-    private async void CompleteIntroCinematic()
++    private async void CompleteIntroCinematic(bool playLockSound = true)
+     {
+         if (introCompletionStarted)
+         {
+@@ -875,7 +896,7 @@ public class MainMenuController : MonoBehaviour
+ 
+         StopIntroDoorRoutine();
+         StopIntroFootsteps();
+-        CloseEntranceDoorImmediately(true);
++        CloseEntranceDoorImmediately(playLockSound);
+ 
+         try
+         {

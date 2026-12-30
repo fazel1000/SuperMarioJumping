@@ -26,6 +26,8 @@ public sealed class HammerEncounter : MonoBehaviour
     private AudioSource run, world, close, breath, pulse;
     private AudioClip roar, wind, slam, hit, fall;
     private float nextAttack, start, boostUntil, normalSpeed, animSpeed, runLevel, lastHit;
+    private float swingSpeed, swingAcceleration;
+    private bool trackingSwing;
     private float shakeAt = -20f, shakePower, shakeDuration, tiltSign;
     private bool rotated, looking, solving, swung, struck, posed, boosted, controlled, fallen;
     private int wounds;
@@ -105,7 +107,11 @@ public sealed class HammerEncounter : MonoBehaviour
 
     private void ClearBoost()
     {
-        if (boosted && agent) agent.speed = normalSpeed;
+        if (boosted && agent)
+        {
+            if (trackingSwing) swingSpeed = normalSpeed;
+            agent.speed = normalSpeed;
+        }
         boosted = false;
     }
 
@@ -128,7 +134,17 @@ public sealed class HammerEncounter : MonoBehaviour
     {
         if (haunt) haunt.Stop();
         savedStop = agent.stoppingDistance;
-        if (action == Phase.Attack) agent.stoppingDistance = .94f;
+        if (action == Phase.Attack)
+        {
+            agent.stoppingDistance = .94f;
+            if (!execution && !finalRoomExecution)
+            {
+                swingSpeed = agent.speed;
+                swingAcceleration = agent.acceleration;
+                trackingSwing = true;
+                agent.acceleration = Mathf.Max(swingAcceleration, 14f);
+            }
+        }
         phase = action; start = Time.time; struck = swung = false;
         rotated = agent.updateRotation;
         agent.updateRotation = false;
@@ -157,8 +173,18 @@ public sealed class HammerEncounter : MonoBehaviour
         }
     }
 
+    private void EndTracking()
+    {
+        if (!trackingSwing) return;
+        trackingSwing = false;
+        if (!agent) return;
+        agent.speed = swingSpeed;
+        agent.acceleration = swingAcceleration;
+    }
+
     private void Release()
     {
+        EndTracking();
         RestoreBones();
         if (agent)
         {
@@ -235,20 +261,26 @@ public sealed class HammerEncounter : MonoBehaviour
         float at = rage ? SlamAt : HitAt;
         if (!rage && !struck && !execution)
         {
-            // Track lateral movement during the wind-up, commit just before contact.
-            if (t < HitAt - .14f)
+            // Close the gap along the NavMesh through contact. Lead only the aim,
+            // never the destination, so a turn around a wall can still dodge a hit.
+            if (trackingSwing && !agent.isOnOffMeshLink)
+            {
+                Vector3 offset = Vector3.ProjectOnPlane(target.position - transform.position, Vector3.up);
+                float away = Vector3.Dot(velocity, offset.normalized);
+                agent.speed = swingSpeed + Mathf.Clamp(away, 0f, chase.AttackExtraSpeed);
+                agent.SetDestination(target.position);
+            }
+            if (t < HitAt - .045f)
             {
                 Vector3 lead = Vector3.ClampMagnitude(velocity * Mathf.Min(.23f, HitAt-t), .46f);
                 Vector3 aim = Vector3.ProjectOnPlane(target.position + lead - transform.position, Vector3.up);
                 if (aim.sqrMagnitude > .001f) attackForward = aim.normalized;
-                if(hiding==null || !hiding.FinalRoomBlocksCombat)
-                    agent.SetDestination(target.position);
                 transform.rotation = Quaternion.RotateTowards(transform.rotation,
                     Quaternion.LookRotation(attackForward), 480f * Time.deltaTime);
             }
             else
             {
-                agent.isStopped = true;
+                if (!trackingSwing) agent.isStopped = true;
                 attackForward = Vector3.RotateTowards(transform.forward,attackForward,.52f,0f);
             }
         }
@@ -260,6 +292,8 @@ public sealed class HammerEncounter : MonoBehaviour
         if (!struck && t >= at)
         {
             struck = true;
+            EndTracking();
+            if (!rage && !agent.isOnOffMeshLink) agent.isStopped = true;
             if (rage)
             {
                 Play(world, slam, .95f);
@@ -487,6 +521,8 @@ public sealed class HammerEncounter : MonoBehaviour
         pulse.pitch = Mathf.Lerp(1f, .6f, Ease(elapsed / 3f));
         pulse.volume = .38f * (1 - Ease(elapsed / 5f));
         if (elapsed > 5f && pulse.isPlaying) { pulse.Stop(); breath.Stop(); }
+        if (elapsed >= 5f && gameObject.scene.name == "Shrek Play Room" && Keyboard.RequestRetry())
+            UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
     }
 
     private void SwingPose()

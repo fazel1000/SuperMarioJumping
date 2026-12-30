@@ -210,6 +210,11 @@ public class MainMenuController : MonoBehaviour
         }
     }
 
+    private void Awake()
+    {
+        if (gameObject.scene.name == "Shrek Play Room") Keyboard.BeginRoom();
+    }
+
     private void Start()
     {
         SetupUiFeedback();
@@ -221,6 +226,22 @@ public class MainMenuController : MonoBehaviour
         {
             introDirector.playOnAwake = false;
             introDirector.extrapolationMode = DirectorWrapMode.None;
+        }
+
+        if (Keyboard.Restoring != null && gameObject.scene.name == "Shrek Play Room")
+        {
+            var checkpoint = Keyboard.Restoring;
+            if (playerNameInput) playerNameInput.SetTextWithoutNotify(checkpoint.playerName);
+            if (countryInput) countryInput.SetTextWithoutNotify(checkpoint.country);
+            introHasStartedThisSession = true;
+            ResumeGame();
+            playerCharacter.Driver.ResetVerticalVelocity();
+            playerCharacter.Driver.SetPosition(checkpoint.feet);
+            playerCharacter.Driver.SetRotation(checkpoint.facing);
+            playerCharacter.Player.IsControllable = true;
+            if (Camera.main) Camera.main.transform.rotation = checkpoint.facing;
+            CompleteIntroCinematic(false);
+            return;
         }
 
         SetPanelActive(mainMenuPanel, true);
@@ -861,7 +882,7 @@ public class MainMenuController : MonoBehaviour
         CompleteIntroCinematic();
     }
 
-    private async void CompleteIntroCinematic()
+    private async void CompleteIntroCinematic(bool playLockSound = true)
     {
         if (introCompletionStarted)
         {
@@ -875,7 +896,7 @@ public class MainMenuController : MonoBehaviour
 
         StopIntroDoorRoutine();
         StopIntroFootsteps();
-        CloseEntranceDoorImmediately(true);
+        CloseEntranceDoorImmediately(playLockSound);
 
         try
         {

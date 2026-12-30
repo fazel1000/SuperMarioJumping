@@ -27,11 +27,80 @@ public class Keyboard : MonoBehaviour
 
     public TMPro.TextMeshPro textOnCube;
 
+    [Header("First Room Checkpoint")]
+    [Tooltip("Place this transform on the floor by the door, with its blue axis facing forward.")]
+    [SerializeField] private Transform firstRoomCheckpoint;
+
     private bool doorIsOpening;
+    private bool unlocked;
+
+    // Only a lethal hit requests a restore. Ordinary menu loads start fresh.
+    internal sealed class Checkpoint
+    {
+        internal Vector3 feet;
+        internal Quaternion facing, doorRotation;
+        internal string code, playerName, country;
+        internal Vector3[] cardPositions;
+    }
+
+    private static Checkpoint saved;
+    private static bool retry;
+    internal static Checkpoint Restoring { get; private set; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ClearSession()
+    {
+        saved = Restoring = null;
+        retry = false;
+    }
+
+    internal static void BeginRoom()
+    {
+        if (!retry) saved = null;
+        Restoring = saved;
+        retry = false;
+    }
+
+    internal static bool RequestRetry()
+    {
+        if (saved == null || retry) return false;
+        retry = true;
+        return true;
+    }
+
+    private void SaveCheckpoint()
+    {
+        if (gameObject.scene.name != "Shrek Play Room" || saved != null) return;
+        var cards = FindObjectOfType<CardGameManager>();
+        if (!cards || !cards.Solved || !PickupAndPlaceWithEffect.OnionPlaced) return;
+
+        var hero = GameObject.FindGameObjectWithTag("Player");
+        var character = hero ? hero.GetComponent<GameCreator.Runtime.Characters.Character>() : null;
+        if (!firstRoomCheckpoint && !character) return;
+        if (!firstRoomCheckpoint)
+            Debug.LogWarning("First Room Checkpoint is empty. Using the player's current feet.", this);
+
+        saved = new Checkpoint
+        {
+            feet = firstRoomCheckpoint ? firstRoomCheckpoint.position : character.Feet,
+            facing = Quaternion.Euler(0f, (firstRoomCheckpoint ? firstRoomCheckpoint : character.transform).eulerAngles.y, 0f),
+            doorRotation = Object.transform.rotation,
+            code = lockde,
+            playerName = MainMenuController.playerName,
+            country = MainMenuController.playerCountry,
+            cardPositions = cards.CaptureLayout()
+        };
+    }
 
     private void Start()
     {
-        lockde = GenerateRandomCode(4);
+        if (Restoring != null && Object && gameObject.scene.name == "Shrek Play Room")
+        {
+            lockde = toch = Restoring.code;
+            Object.transform.rotation = Restoring.doorRotation;
+            unlocked = true;
+        }
+        else lockde = GenerateRandomCode(4);
 
         if (textOnCube != null)
         {
@@ -74,7 +143,7 @@ public class Keyboard : MonoBehaviour
 
     public void enter()
     {
-        if (doorIsOpening)
+        if (doorIsOpening || unlocked)
         {
             return;
         }
@@ -165,6 +234,8 @@ public class Keyboard : MonoBehaviour
             targetRotation;
 
         doorIsOpening = false;
+        unlocked = true;
+        SaveCheckpoint();
     }
 
     private string GenerateRandomCode(

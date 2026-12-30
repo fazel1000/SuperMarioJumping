@@ -106,6 +106,25 @@ public class ShrekPuzzleDialogue : MonoBehaviour
 
     private Coroutine guideSelectionRoutine;
 
+    private void Start()
+    {
+        if (Keyboard.Restoring == null || gameObject.scene.name != "Shrek Play Room") return;
+        SetObjectActive(tapAwayObject, false);
+        SetObjectActive(tapAwayPuzzleLocationObject, false);
+        SetObjectActive(onionObject, true);
+        var pickup = onionObject.GetComponent<PickupAndPlaceWithEffect>();
+        if (pickup && pickup.slotPoint)
+        {
+            var onion = onionObject.transform;
+            onion.SetPositionAndRotation(pickup.slotPoint.position, pickup.slotPoint.rotation);
+            onion.SetParent(pickup.slotPoint, true);
+            if (onion.TryGetComponent<Rigidbody>(out var body)) body.isKinematic = true;
+            pickup.enabled = false;
+        }
+        PickupAndPlaceWithEffect.OnionPlaced = true;
+        PickupAndPlaceWithEffect.OnOnionPlaced?.Invoke();
+    }
+
     private void Awake()
     {
         // ترتیب واقعی دکمه‌های پنل اصلی:

@@ -52,6 +52,18 @@ public class ShrekChaseTrigger : MonoBehaviour
     [Tooltip("Rigidbody های پتک هنگام گرفتن Kinematic می‌شوند تا Physics با دست شرک درگیر نشود")]
     [SerializeField] private bool makeWeaponKinematicOnAttach = true;
 
+    [Header("Play Room Movement")]
+    [Tooltip("Applied to the NavMeshAgent's original speed when the scene starts.")]
+    [SerializeField, Min(.1f)] private float movementSpeedMultiplier = 1.5f;
+    [Tooltip("Preferred distance between patrol stops relative to the randomly chosen leg.")]
+    [SerializeField, Range(.5f, 3f)] private float patrolDistanceMultiplier = 1.5f;
+    [Tooltip("Maximum extra speed while closing on a fleeing player during a swing (m/s).")]
+    [SerializeField, Range(0f, 4f)] private float attackExtraSpeed = 1.8f;
+    [SerializeField] private bool enableCorridorFog = false;
+    internal float PatrolDistanceMultiplier => patrolDistanceMultiplier;
+    internal float AttackExtraSpeed => attackExtraSpeed;
+    internal bool EnableCorridorFog => enableCorridorFog;
+
     [Header("Chase")]
     [SerializeField, Min(0.05f)] private float destinationUpdateInterval = 0.1f;
     [SerializeField, Min(0f)] private float stoppingDistance = 1.5f;
@@ -89,6 +101,11 @@ public class ShrekChaseTrigger : MonoBehaviour
         {
             shrekAgent.stoppingDistance = stoppingDistance;
             shrekAgent.updateRotation = true;
+            if (gameObject.scene.name == "Shrek Play Room")
+            {
+                shrekAgent.speed *= movementSpeedMultiplier;
+                shrekAgent.acceleration *= movementSpeedMultiplier;
+            }
         }
     }
 

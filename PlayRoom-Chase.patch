@@ -1,0 +1,180 @@
+diff --git a/Assets/Puzzle And Mechanics/Shrek/ShrekChaseTrigger.cs b/Assets/Puzzle And Mechanics/Shrek/ShrekChaseTrigger.cs
+index ece0ee6..1f79c46 100644
+--- a/Assets/Puzzle And Mechanics/Shrek/ShrekChaseTrigger.cs	
++++ b/Assets/Puzzle And Mechanics/Shrek/ShrekChaseTrigger.cs	
+@@ -52,6 +52,18 @@ public class ShrekChaseTrigger : MonoBehaviour
+     [Tooltip("Rigidbody های پتک هنگام گرفتن Kinematic می‌شوند تا Physics با دست شرک درگیر نشود")]
+     [SerializeField] private bool makeWeaponKinematicOnAttach = true;
+ 
++    [Header("Play Room Movement")]
++    [Tooltip("Applied to the NavMeshAgent's original speed when the scene starts.")]
++    [SerializeField, Min(.1f)] private float movementSpeedMultiplier = 1.5f;
++    [Tooltip("Preferred distance between patrol stops relative to the randomly chosen leg.")]
++    [SerializeField, Range(.5f, 3f)] private float patrolDistanceMultiplier = 1.5f;
++    [Tooltip("Maximum extra speed while closing on a fleeing player during a swing (m/s).")]
++    [SerializeField, Range(0f, 4f)] private float attackExtraSpeed = 1.8f;
++    [SerializeField] private bool enableCorridorFog = false;
++    internal float PatrolDistanceMultiplier => patrolDistanceMultiplier;
++    internal float AttackExtraSpeed => attackExtraSpeed;
++    internal bool EnableCorridorFog => enableCorridorFog;
++
+     [Header("Chase")]
+     [SerializeField, Min(0.05f)] private float destinationUpdateInterval = 0.1f;
+     [SerializeField, Min(0f)] private float stoppingDistance = 1.5f;
+@@ -89,6 +101,11 @@ public class ShrekChaseTrigger : MonoBehaviour
+         {
+             shrekAgent.stoppingDistance = stoppingDistance;
+             shrekAgent.updateRotation = true;
++            if (gameObject.scene.name == "Shrek Play Room")
++            {
++                shrekAgent.speed *= movementSpeedMultiplier;
++                shrekAgent.acceleration *= movementSpeedMultiplier;
++            }
+         }
+     }
+ 
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/CellarEntrance.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/CellarEntrance.cs
+index e3bc830..039e6bc 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/CellarEntrance.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/CellarEntrance.cs	
+@@ -52,7 +52,7 @@ public sealed class CellarEntrance : MonoBehaviour
+         door.enabled=true;
+         seal=new CellarSeal(lid);
+         kneel=new SawKneel(hero,seal);
+-        if(!GetComponent<CorridorVeil>())gameObject.AddComponent<CorridorVeil>();
++        if(owner.EnableCorridorFog && !GetComponent<CorridorVeil>())gameObject.AddComponent<CorridorVeil>();
+         room=new CellarRoom(lid.parent.GetComponentInChildren<CellarSceneLayout>(true));
+         // Keep the player on the reachable side of the prompt when the hatch is shut.
+         lowerGate=room.Root.gameObject.AddComponent<BoxCollider>();
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/HammerEncounter.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/HammerEncounter.cs
+index 1d24d9e..84206e0 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/HammerEncounter.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/HammerEncounter.cs	
+@@ -26,6 +26,8 @@ public sealed class HammerEncounter : MonoBehaviour
+     private AudioSource run, world, close, breath, pulse;
+     private AudioClip roar, wind, slam, hit, fall;
+     private float nextAttack, start, boostUntil, normalSpeed, animSpeed, runLevel, lastHit;
++    private float swingSpeed, swingAcceleration;
++    private bool trackingSwing;
+     private float shakeAt = -20f, shakePower, shakeDuration, tiltSign;
+     private bool rotated, looking, solving, swung, struck, posed, boosted, controlled, fallen;
+     private int wounds;
+@@ -105,7 +107,11 @@ public sealed class HammerEncounter : MonoBehaviour
+ 
+     private void ClearBoost()
+     {
+-        if (boosted && agent) agent.speed = normalSpeed;
++        if (boosted && agent)
++        {
++            if (trackingSwing) swingSpeed = normalSpeed;
++            agent.speed = normalSpeed;
++        }
+         boosted = false;
+     }
+ 
+@@ -128,7 +134,17 @@ public sealed class HammerEncounter : MonoBehaviour
+     {
+         if (haunt) haunt.Stop();
+         savedStop = agent.stoppingDistance;
+-        if (action == Phase.Attack) agent.stoppingDistance = .94f;
++        if (action == Phase.Attack)
++        {
++            agent.stoppingDistance = .94f;
++            if (!execution && !finalRoomExecution)
++            {
++                swingSpeed = agent.speed;
++                swingAcceleration = agent.acceleration;
++                trackingSwing = true;
++                agent.acceleration = Mathf.Max(swingAcceleration, 14f);
++            }
++        }
+         phase = action; start = Time.time; struck = swung = false;
+         rotated = agent.updateRotation;
+         agent.updateRotation = false;
+@@ -157,8 +173,18 @@ public sealed class HammerEncounter : MonoBehaviour
+         }
+     }
+ 
++    private void EndTracking()
++    {
++        if (!trackingSwing) return;
++        trackingSwing = false;
++        if (!agent) return;
++        agent.speed = swingSpeed;
++        agent.acceleration = swingAcceleration;
++    }
++
+     private void Release()
+     {
++        EndTracking();
+         RestoreBones();
+         if (agent)
+         {
+@@ -235,20 +261,26 @@ public sealed class HammerEncounter : MonoBehaviour
+         float at = rage ? SlamAt : HitAt;
+         if (!rage && !struck && !execution)
+         {
+-            // Track lateral movement during the wind-up, commit just before contact.
+-            if (t < HitAt - .14f)
++            // Close the gap along the NavMesh through contact. Lead only the aim,
++            // never the destination, so a turn around a wall can still dodge a hit.
++            if (trackingSwing && !agent.isOnOffMeshLink)
++            {
++                Vector3 offset = Vector3.ProjectOnPlane(target.position - transform.position, Vector3.up);
++                float away = Vector3.Dot(velocity, offset.normalized);
++                agent.speed = swingSpeed + Mathf.Clamp(away, 0f, chase.AttackExtraSpeed);
++                agent.SetDestination(target.position);
++            }
++            if (t < HitAt - .045f)
+             {
+                 Vector3 lead = Vector3.ClampMagnitude(velocity * Mathf.Min(.23f, HitAt-t), .46f);
+                 Vector3 aim = Vector3.ProjectOnPlane(target.position + lead - transform.position, Vector3.up);
+                 if (aim.sqrMagnitude > .001f) attackForward = aim.normalized;
+-                if(hiding==null || !hiding.FinalRoomBlocksCombat)
+-                    agent.SetDestination(target.position);
+                 transform.rotation = Quaternion.RotateTowards(transform.rotation,
+                     Quaternion.LookRotation(attackForward), 480f * Time.deltaTime);
+             }
+             else
+             {
+-                agent.isStopped = true;
++                if (!trackingSwing) agent.isStopped = true;
+                 attackForward = Vector3.RotateTowards(transform.forward,attackForward,.52f,0f);
+             }
+         }
+@@ -260,6 +292,8 @@ public sealed class HammerEncounter : MonoBehaviour
+         if (!struck && t >= at)
+         {
+             struck = true;
++            EndTracking();
++            if (!rage && !agent.isOnOffMeshLink) agent.isStopped = true;
+             if (rage)
+             {
+                 Play(world, slam, .95f);
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeDirector.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeDirector.cs
+index 4bf8ab8..96933d4 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeDirector.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeDirector.cs	
+@@ -548,6 +548,22 @@ internal sealed class WardrobeDirector
+         // circuit, not by constantly issuing destinations near the hatch.
+         while(patrolCursor<patrolOrder.Length)
+         {
++            // Keep the special departure choice and visit each sector once per circuit.
++            if(!departCellar && !departFinalRoom && chase.PatrolDistanceMultiplier!=1f)
++            {
++                float first=Range(patrol[patrolOrder[patrolCursor]],guard.position);
++                float desired=first*chase.PatrolDistanceMultiplier;
++                float error=Mathf.Abs(first-desired);
++                int best=patrolCursor;
++                for(int i=patrolCursor+1;i<patrolOrder.Length;i++)
++                {
++                    float d=Range(patrol[patrolOrder[i]],guard.position);
++                    if(d<=2f || Mathf.Abs(d-desired)>=error)continue;
++                    best=i;
++                    error=Mathf.Abs(d-desired);
++                }
++                if(best!=patrolCursor)SwapPatrol(best,patrolCursor);
++            }
+             int index=patrolOrder[patrolCursor++];
+             if(Range(patrol[index],guard.position)<=2f || !Plan(patrol[index],true))continue;
+             lastPatrol=index;

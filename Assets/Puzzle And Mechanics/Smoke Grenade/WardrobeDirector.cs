@@ -548,6 +548,22 @@ internal sealed class WardrobeDirector
         // circuit, not by constantly issuing destinations near the hatch.
         while(patrolCursor<patrolOrder.Length)
         {
+            // Keep the special departure choice and visit each sector once per circuit.
+            if(!departCellar && !departFinalRoom && chase.PatrolDistanceMultiplier!=1f)
+            {
+                float first=Range(patrol[patrolOrder[patrolCursor]],guard.position);
+                float desired=first*chase.PatrolDistanceMultiplier;
+                float error=Mathf.Abs(first-desired);
+                int best=patrolCursor;
+                for(int i=patrolCursor+1;i<patrolOrder.Length;i++)
+                {
+                    float d=Range(patrol[patrolOrder[i]],guard.position);
+                    if(d<=2f || Mathf.Abs(d-desired)>=error)continue;
+                    best=i;
+                    error=Mathf.Abs(d-desired);
+                }
+                if(best!=patrolCursor)SwapPatrol(best,patrolCursor);
+            }
             int index=patrolOrder[patrolCursor++];
             if(Range(patrol[index],guard.position)<=2f || !Plan(patrol[index],true))continue;
             lastPatrol=index;

@@ -72,9 +72,36 @@ public class CardGameManager : MonoBehaviour
             OnTapAwayPuzzleReset;
     }
 
+    internal bool Solved => gameOver && allCards.Count > 0 && CheckAllMatched();
+
+    internal Vector3[] CaptureLayout()
+    {
+        var layout = new Vector3[allCards.Count];
+        for (int i = 0; i < allCards.Count; ++i)
+            layout[i] = allCards[i].transform.position;
+        return layout;
+    }
+
     private void Start()
     {
         FindAllCards();
+        if (Keyboard.Restoring != null && gameObject.scene.name == "Shrek Play Room")
+        {
+            gameOver = true;
+            canClick = timerRunning = false;
+            if (timerText) timerText.gameObject.SetActive(false);
+            var layout = Keyboard.Restoring.cardPositions;
+            for (int i = 0; i < allCards.Count; ++i)
+            {
+                var card = allCards[i].GetComponent<CardBehaviour>();
+                if (layout.Length == allCards.Count) card.transform.position = layout[i];
+                card.transform.rotation *= Quaternion.Euler(0, 180, 0);
+                card.isFlipped = true;
+                card.Lock();
+            }
+            if (rewardCube) rewardCube.transform.rotation *= Quaternion.Euler(0, 0, 180);
+            return;
+        }
         ShuffleCardPositions();
 
         canClick =
@@ -196,12 +223,18 @@ public class CardGameManager : MonoBehaviour
                 cardObject.GetComponent<CardBehaviour>() != null)
             {
                 allCards.Add(cardObject);
-
-                originalPositions.Add(
-                    cardObject.transform.position
-                );
             }
         }
+
+        // Sort only the cards by their original scene positions before shuffling.
+        allCards.Sort((a, b) =>
+        {
+            Vector3 x = a.transform.position, y = b.transform.position;
+            int order = x.x.CompareTo(y.x);
+            if (order == 0) order = x.y.CompareTo(y.y);
+            return order != 0 ? order : x.z.CompareTo(y.z);
+        });
+        foreach (var card in allCards) originalPositions.Add(card.transform.position);
     }
 
     private void OnFirstTapAwayCellRemoved()
