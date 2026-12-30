@@ -10,6 +10,11 @@ public class SmokeGrenadeInventory : MonoBehaviour
     [SerializeField] private LayerMask pickupMask = ~0;
     [SerializeField] private KeyCode pickupKey = KeyCode.E;
 
+    [Header("Equipment Room")]
+    [SerializeField] private Transform equipmentSaw;
+    [SerializeField] private Sprite sawIcon;
+    internal Transform EquipmentSaw => equipmentSaw;
+
     [Header("UI")]
     [SerializeField] private GameObject smokeGrenadePanel;
     [SerializeField] private TMP_Text smokeGrenadeCountText;
@@ -224,7 +229,6 @@ public class SmokeGrenadeInventory : MonoBehaviour
     }
 
     private GameObject sawPanel;
-    private Sprite sawSprite;
     private bool carryingSaw;
 
     internal void SetHacksaw(bool held)
@@ -233,28 +237,25 @@ public class SmokeGrenadeInventory : MonoBehaviour
         if (held && !sawPanel && smokeGrenadePanel)
         {
             var source = (RectTransform)smokeGrenadePanel.transform;
-            var texture = Resources.Load<Texture2D>("Seal/HacksawHUD");
-            if (!texture || !source.Find("SmokeGrenadeIcon") ||
+            if (!sawIcon || !source.Find("SmokeGrenadeIcon") ||
                 !source.Find("SmokeGrenadeIcon").GetComponent<UnityEngine.UI.Image>())
             {
-                Debug.LogWarning("Missing HacksawHUD texture or SmokeGrenadeIcon.", this);
+                Debug.LogWarning("Missing Saw Icon or SmokeGrenadeIcon.", this);
                 return;
             }
 
             // A sibling survives RefreshUI hiding an empty grenade stack.
             var row = Instantiate(source, source.parent, false);
             sawPanel = row.gameObject;
-            sawPanel.name = "HacksawPanel";
+            sawPanel.name = "SawPanel";
             row.anchoredPosition += Vector2.up * (source.rect.height + 8f);
             var icon = row.Find("SmokeGrenadeIcon").GetComponent<UnityEngine.UI.Image>();
-            icon.name = "HacksawIcon";
-            sawSprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height),
-                new Vector2(.5f, .5f), 100f, 0, SpriteMeshType.FullRect);
-            icon.sprite = sawSprite;
+            icon.name = "SawIcon";
+            icon.sprite = sawIcon;
             icon.preserveAspect = true;
             icon.rectTransform.sizeDelta = new Vector2(120f, 100f);
             var count = row.GetComponentInChildren<TMP_Text>(true);
-            if (count) { count.name = "HacksawCount"; count.text = "1"; }
+            if (count) { count.name = "SawCount"; count.text = "1"; }
             foreach (var graphic in row.GetComponentsInChildren<UnityEngine.UI.Graphic>(true))
                 graphic.raycastTarget = false;
         }
@@ -266,7 +267,6 @@ public class SmokeGrenadeInventory : MonoBehaviour
     private void OnDestroy()
     {
         if (sawPanel) Destroy(sawPanel);
-        if (sawSprite) Destroy(sawSprite);
     }
 
     private void RefreshUI()

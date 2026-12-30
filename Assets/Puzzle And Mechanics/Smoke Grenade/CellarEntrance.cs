@@ -50,7 +50,7 @@ public sealed class CellarEntrance : MonoBehaviour
         door=lid.GetComponent<BoxCollider>();
         lid.localRotation=Quaternion.identity;
         door.enabled=true;
-        seal=new CellarSeal(lid);
+        seal=new CellarSeal(lid,hero.GetComponent<SmokeGrenadeInventory>().EquipmentSaw);
         kneel=new SawKneel(hero,seal);
         if(owner.EnableCorridorFog && !GetComponent<CorridorVeil>())gameObject.AddComponent<CorridorVeil>();
         room=new CellarRoom(lid.parent.GetComponentInChildren<CellarSceneLayout>(true));
@@ -419,7 +419,7 @@ public sealed class CellarEntrance : MonoBehaviour
     }
     void OnDestroy()
     {
-        Restore();room?.Dispose();
+        Restore();seal?.Dispose();room?.Dispose();
         if(fog)Destroy(fog.gameObject);
         if(mist)Destroy(mist);if(cloud)Destroy(cloud);
     }

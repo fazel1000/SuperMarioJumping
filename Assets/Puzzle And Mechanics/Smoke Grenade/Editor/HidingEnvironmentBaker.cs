@@ -554,9 +554,8 @@ public static class HidingEnvironmentBaker
             mat.DisableKeyword(keyword);
         return new[]{SaveAsset(mat,"Wardrobe Material 0",".mat")};
     }
-    static void BuildWardrobes(Transform container,Scene scene)
+    internal static Mesh[] LightWardrobe()
     {
-        var finishes=WardrobeFinishes();
         var pieces=new Mesh[3];
         // This source geometry is editor-only; it need not be packed into the player.
         const string joineryPath="Assets/Puzzle And Mechanics/Smoke Grenade/Editor/WardrobeJoinery.bytes";
@@ -565,11 +564,21 @@ public static class HidingEnvironmentBaker
             for(int i=0;i<3;i++)
             {
                 var parts=new[]{ReadVertices(b)};
-                pieces[i]=MeshAsset("Wardrobe mesh "+i,parts,Vector3.zero);
+                pieces[i]=MeshAsset("Wardrobe Lite "+i,parts,Vector3.zero);
             }
             if(b.BaseStream.Position!=b.BaseStream.Length)
                 throw new InvalidDataException("Unexpected wardrobe joinery data.");
         }
+        int triangles=0;
+        foreach(var mesh in pieces)triangles+=(int)mesh.GetIndexCount(0)/3;
+        if(triangles>3000)throw new InvalidDataException("Wardrobe triangle budget exceeded.");
+        return pieces;
+    }
+
+    static void BuildWardrobes(Transform container,Scene scene)
+    {
+        var finishes=WardrobeFinishes();
+        var pieces=LightWardrobe();
         // Preserve the exact positions from the former runtime placement. Raycast
         // against colliders in this scene only, including an additive editor load.
         Physics.SyncTransforms();

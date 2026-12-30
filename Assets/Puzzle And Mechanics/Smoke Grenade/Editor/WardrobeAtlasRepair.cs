@@ -115,7 +115,7 @@ public static class WardrobeAtlasRepair
             var filter=r.GetComponent<MeshFilter>();
             if(!filter || !filter.sharedMesh || filter.sharedMesh.subMeshCount!=1)return false;
             string p=AssetDatabase.GetAssetPath(filter.sharedMesh);
-            return p==Folder+"Wardrobe mesh 0.asset" || p==Folder+"Wardrobe mesh 1.asset" || p==Folder+"Wardrobe mesh 2.asset";
+            return p.StartsWith(Folder+"Wardrobe mesh ") || p.StartsWith(Folder+"Wardrobe Lite ");
         }).Cast<Renderer>().ToArray();
 
     static bool Bound(Material mat, Texture2D texture) => mat && mat.HasProperty("_BaseMap") && mat.GetTexture("_BaseMap")==texture &&
@@ -129,7 +129,7 @@ public static class WardrobeAtlasRepair
         var mat=AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
         if(renderers.Length!=layouts.Length*3 || !mat || !mat.HasProperty("_BaseMap"))return false;
         var texture=mat.GetTexture("_BaseMap") as Texture2D;
-        return IsAtlas(texture) && Bound(mat,texture) && renderers.All(r=>r.sharedMaterials.Length==1 && r.sharedMaterial==mat);
+        return IsAtlas(texture) && Bound(mat,texture) && renderers.All(r=>r.GetComponent<MeshFilter>().sharedMesh.name.StartsWith("Wardrobe Lite ") && r.sharedMaterials.Length==1 && r.sharedMaterial==mat);
     }
 
     [MenuItem("Tools/Shrek/Repair wardrobe base color")]
@@ -173,6 +173,19 @@ public static class WardrobeAtlasRepair
                 if(mat.IsKeywordEnabled(k)){mat.DisableKeyword(k);changed=true;}
             if(changed){EditorUtility.SetDirty(mat);AssetDatabase.SaveAssets();}
             bool wasDirty=scene.isDirty, sceneChanged=false;
+            var pieces=HidingEnvironmentBaker.LightWardrobe();
+            foreach(var layout in layouts)
+            {
+                var parts=new[]{layout.transform.Find("Carcass"),layout.left,layout.right};
+                for(int i=0;i<parts.Length;i++)
+                {
+                    var filter=parts[i].GetComponent<MeshFilter>();
+                    if(filter.sharedMesh==pieces[i])continue;
+                    filter.sharedMesh=pieces[i];
+                    EditorUtility.SetDirty(filter);
+                    sceneChanged=true;
+                }
+            }
             foreach(var renderer in renderers)
                 if(renderer.sharedMaterials.Length!=1 || renderer.sharedMaterial!=mat)
                 {
