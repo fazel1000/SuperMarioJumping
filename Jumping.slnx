@@ -1,0 +1,11 @@
+﻿<Solution>
+  <Project Path="GameCreator.Runtime.Core.csproj" />
+  <Project Path="GameCreator.Editor.Core.csproj" />
+  <Project Path="UltimateEditorEnhancer-Editor.csproj" />
+  <Project Path="Assembly-CSharp-firstpass.csproj" />
+  <Project Path="Assembly-CSharp.csproj" />
+  <Project Path="UltimateEditorEnhancer.csproj" />
+  <Project Path="GameCreator.Tests.Core.csproj" />
+  <Project Path="Assembly-CSharp-Editor-firstpass.csproj" />
+  <Project Path="Assembly-CSharp-Editor.csproj" />
+</Solution>

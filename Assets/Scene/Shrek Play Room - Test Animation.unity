@@ -93,7 +93,7 @@ LightmapSettings:
     m_ExportTrainingData: 0
     m_TrainingDataDestination: TrainingData
     m_LightProbeSampleCountMultiplier: 4
-  m_LightingDataAsset: {fileID: 112000000, guid: d31c44e68b139bb44ba18acaf989f697, type: 2}
+  m_LightingDataAsset: {fileID: 112000000, guid: 3c5c133b8a6254d4b828379fe86e3902, type: 2}
   m_LightingSettings: {fileID: 4890085278179872738, guid: f859273c56cb20949ac5bcce0b4d288c, type: 2}
 --- !u!196 &4
 NavMeshSettings:
@@ -1669,7 +1669,7 @@ MonoBehaviour:
   lowestSubdivLevelOverride: 0
   highestSubdivLevelOverride: 3
   overridesSubdivLevels: 0
-  mightNeedRebaking: 0
+  mightNeedRebaking: 1
   cachedTransform:
     e00: 1
     e01: 0
@@ -8007,56 +8007,6 @@ Transform:
   - {fileID: 123257742}
   m_Father: {fileID: 462661391}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &750503167
-GameObject:
-  m_ObjectHideFlags: 1
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 750503169}
-  - component: {fileID: 750503168}
-  m_Layer: 0
-  m_Name: ProbeVolumePerSceneData
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &750503168
-MonoBehaviour:
-  m_ObjectHideFlags: 1
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 750503167}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a83d2f7ae04ab6f4f99b0d85377be998, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  serializedBakingSet: {fileID: 11400000, guid: aec917a662d03ea49a59ed19ad527573, type: 2}
-  sceneGUID: 35066f8b885f53a46872026373aa7830
-  obsoleteAsset: {fileID: 0}
-  obsoleteCellSharedDataAsset: {fileID: 0}
-  obsoleteCellSupportDataAsset: {fileID: 0}
-  obsoleteSerializedScenarios: []
---- !u!4 &750503169
-Transform:
-  m_ObjectHideFlags: 1
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 750503167}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &750749926
 GameObject:
   m_ObjectHideFlags: 0
@@ -8445,36 +8395,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0fe5412fc19644f40ade5054a140ea41, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  content: {fileID: 1212761083}
-  leaderboardTitle: GLOBAL CARD MATCHING PUZZLE LEADERBOARD
-  titleHeight: 110
-  titleFontSize: 38
-  titleBackgroundColor: {r: 0.38892835, g: 0.5239946, b: 0.59748423, a: 0.98}
-  titleTextColor: {r: 0.94249004, g: 0.9433962, b: 0.08603289, a: 1}
-  rankHeader: Rank
-  nameHeader: Name
-  countryHeader: Country
-  timeHeader: Time
-  rankColumnWidth: 130
-  nameColumnRatio: 1.4
-  countryColumnRatio: 1
-  timeColumnRatio: 0.9
-  headerHeight: 100
-  rowHeight: 80
-  rowSpacing: 6
-  contentPadding: 20
-  headerColor: {r: 0.11743164, g: 0, b: 1, a: 1}
-  firstRowColor: {r: 0.043894764, g: 0.044025064, b: 0.041948408, a: 1}
-  secondRowColor: {r: 0.08158293, g: 0.08158293, b: 0.34591186, a: 1}
-  font: {fileID: 11400000, guid: 2a936c6c37e2c8b43b3546092af40230, type: 2}
-  headerFontSize: 60
-  rowFontSize: 60
-  headerTextColor: {r: 0.72694755, g: 0.8867924, b: 0.7111071, a: 1}
-  rowTextColor: {r: 1, g: 1, b: 1, a: 1}
-  showRowStroke: 0
-  rowStrokeColor: {r: 0.9532608, g: 1, b: 0, a: 0.55}
-  rowStrokeDistance: {x: 0.1, y: -0.1}
-  requestLimit: 10000
+  leaderboardContent: {fileID: 0}
+  leaderboardRowTemplate: {fileID: 0}
+  serverRequestLimit: 10000
   proxyClient: {fileID: 537927480}
 --- !u!1 &784783966
 GameObject:
@@ -13926,11 +13849,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e78bb0e0ac4503441b9460ed1a121bc0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  graphicRaycaster: {fileID: 1239500668}
+  playerCamera: {fileID: 0}
   leaderboardScrollRect: {fileID: 1932323182}
-  verticalScrollbar: {fileID: 1940366920}
-  wheelScrollSpeed: 0.238
-  dragSpeed: 0.1
+  leaderboardHitbox: {fileID: 0}
+  maxRayDistance: 8
+  scrollSpeed: 0.12
+  enableCenterDrag: 1
+  dragSensitivity: 1
+  autoFitBoxCollider: 1
+  hitboxDepth: 20
 --- !u!1 &1239555834
 GameObject:
   m_ObjectHideFlags: 0
@@ -20829,8 +20756,20 @@ MonoBehaviour:
   playButtonText: {fileID: 0}
   optionsPanel: {fileID: 50177157}
   sensitivitySlider: {fileID: 295545639}
+  volumeSlider: {fileID: 0}
   qualityDropdown: {fileID: 1072812809}
   backButton: {fileID: 1797552620}
+  uiAudioSource: {fileID: 0}
+  playButtonSound: {fileID: 0}
+  settingsButtonSound: {fileID: 0}
+  exitButtonSound: {fileID: 0}
+  backButtonSound: {fileID: 0}
+  buttonClickVolume: 1
+  typingSound: {fileID: 0}
+  typingSoundVolume: 0.65
+  buttonPressedScale: 0.9
+  buttonShrinkDuration: 0.07
+  buttonRestoreDuration: 0.09
   cursorUiObject: {fileID: 0}
   introDirector: {fileID: 0}
   playerCharacter: {fileID: 0}
@@ -20858,6 +20797,7 @@ MonoBehaviour:
   pauseAllAudio: 1
   gameSettingsVariables: {fileID: 11400000, guid: 93c4a3ed3c2752a4ea46ddf24f1000e5, type: 2}
   defaultSensitivity: 0.5
+  defaultVolume: 1
 --- !u!114 &1435888991
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -26646,8 +26586,20 @@ MonoBehaviour:
   playButtonText: {fileID: 0}
   optionsPanel: {fileID: 50177157}
   sensitivitySlider: {fileID: 295545639}
+  volumeSlider: {fileID: 0}
   qualityDropdown: {fileID: 1072812809}
   backButton: {fileID: 1797552620}
+  uiAudioSource: {fileID: 0}
+  playButtonSound: {fileID: 0}
+  settingsButtonSound: {fileID: 0}
+  exitButtonSound: {fileID: 0}
+  backButtonSound: {fileID: 0}
+  buttonClickVolume: 1
+  typingSound: {fileID: 0}
+  typingSoundVolume: 0.65
+  buttonPressedScale: 0.9
+  buttonShrinkDuration: 0.07
+  buttonRestoreDuration: 0.09
   cursorUiObject: {fileID: 1646177302}
   introDirector: {fileID: 124874636}
   playerCharacter: {fileID: 1565439953}
@@ -26675,6 +26627,7 @@ MonoBehaviour:
   pauseAllAudio: 1
   gameSettingsVariables: {fileID: 11400000, guid: 93c4a3ed3c2752a4ea46ddf24f1000e5, type: 2}
   defaultSensitivity: 0.15
+  defaultVolume: 1
 --- !u!114 &1970016808
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -31432,6 +31385,7 @@ MonoBehaviour:
   animationTrigger: PlayRandomAnimation
   idleStateName: Idle
   animationDuration: 21
+  smokingController: {fileID: 0}
   tapAwayObject: {fileID: 4069683568905687237}
   onionObject: {fileID: 2144955404}
   shrekCollider: {fileID: 919132149596256069}
@@ -51590,7 +51544,6 @@ SceneRoots:
   - {fileID: 1718437814}
   - {fileID: 1272053220}
   - {fileID: 125107307}
-  - {fileID: 750503169}
   - {fileID: 124874635}
   - {fileID: 1929933168}
   - {fileID: 1689983931}

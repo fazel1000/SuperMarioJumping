@@ -1,0 +1,1295 @@
+diff --git a/Assets/Puzzle And Mechanics/Shrek/ShrekChaseTrigger.cs b/Assets/Puzzle And Mechanics/Shrek/ShrekChaseTrigger.cs
+index 1f79c46bf7a5e629df2a95f656bae5cf50fef066..5e2e09bc9698a317718728811d5bec4ae980c95b 100644
+--- a/Assets/Puzzle And Mechanics/Shrek/ShrekChaseTrigger.cs	
++++ b/Assets/Puzzle And Mechanics/Shrek/ShrekChaseTrigger.cs	
+@@ -310,7 +310,10 @@ public class ShrekChaseTrigger : MonoBehaviour
+         nextDestinationUpdateTime =
+             Time.time + destinationUpdateInterval;
+ 
+-        if (!shrekAgent.isOnOffMeshLink)
+-            shrekAgent.SetDestination(Cellar ? Cellar.Goal : player.position);
++        if (shrekAgent.isOnOffMeshLink)return;
++        var combat=shrekAgent.GetComponent<HammerEncounter>();
++        var corridor=combat ? combat.Corridor : null;
++        if(corridor!=null && !corridor.AllowsDirectPursuit)return;
++        shrekAgent.SetDestination(Cellar ? Cellar.Goal : player.position);
+     }
+ }
+\ No newline at end of file
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/CardboardEscapeController.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/CardboardEscapeController.cs
+index c48fe316201981daea5257adf3a8887805ab9970..d01acfc3c445241aa84ef090907979fb7e29007b 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/CardboardEscapeController.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/CardboardEscapeController.cs	
+@@ -589,6 +589,7 @@ public sealed class CardboardEscapeController : MonoBehaviour
+         for(int i=0;i<c.colliders.Length;i++)if(c.colliders[i])c.colliders[i].enabled=c.enabled[i];
+         c.box.enabled=true;
+         Physics.SyncTransforms();
++        ShrekNoise.Emit(position,7f);
+     }
+ 
+     void DisablePursuit()
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/CellarEntrance.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/CellarEntrance.cs
+index 5a10fc8bd4f9b62ebee90d55bef6dfd7def5e801..4bfac51208c391d7d14daa4fe0999b3449cd3d33 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/CellarEntrance.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/CellarEntrance.cs	
+@@ -136,6 +136,7 @@ public sealed class CellarEntrance : MonoBehaviour
+     bool OnLink => ActiveGuard && guard.isOnOffMeshLink &&
+         (guard.transform.position-room.Root.TransformPoint(0,1.9f,2)).sqrMagnitude<18f;
+     internal bool Concealed => below && safe && lidTarget==0;
++    internal bool WitnessedVisit => sawEntry && (below || crossing);
+     internal bool Sealed => below && (lidTarget==0 || lidAmount<1);
+     bool settled => lidAmount==lidTarget;
+     string hint;
+@@ -163,6 +164,7 @@ public sealed class CellarEntrance : MonoBehaviour
+         pullAt=-1f;focus=false;
+         timber.pitch=forced ? .8f : open ? 1 : 1.22f;
+         timber.Play();
++        if(!forced)ShrekNoise.Emit(hero.Feet,7f);
+         if(forced && latch)timber.PlayOneShot(latch,.9f);
+     }
+     float lidSpeed=1;
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/EquipmentRoomDoor.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/EquipmentRoomDoor.cs
+index 00056278368f1ed7f159942fbcf591bfe044b283..02a8e9e48be16eaf39e92b1c3f4e330709dd2a4f 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/EquipmentRoomDoor.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/EquipmentRoomDoor.cs	
+@@ -142,6 +142,7 @@ public class EquipmentRoomDoor : MonoBehaviour
+             targetRotation = isOpen ? openRotation : closedRotation;
+         }
+ 
++        ShrekNoise.Emit(transform.position,8f);
+         PlayAndRotate(targetRotation);
+     }
+ 
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/HammerEncounter.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/HammerEncounter.cs
+index e6736004779b57bc1f0fc212e9487e63d1a4c002..9f51d0fbfc5aa4037e91ec488c6ed47880ad9adc 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/HammerEncounter.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/HammerEncounter.cs	
+@@ -54,6 +54,14 @@ public sealed class HammerEncounter : MonoBehaviour
+     private Vector3 cameraPosition;
+     private Quaternion cameraRotation;
+ 
++    // Render-only shoulder lean. Q/R do not change movement, the player's
++    // collision capsule, nor any of the interaction rays used in Update.
++    private bool cornerPeekEnabled;
++    private float cornerLean;
++    private readonly RaycastHit[] leanHits = new RaycastHit[32];
++    private readonly Collider[] leanOverlaps = new Collider[32];
++    private const float LeanReach = .34f, LeanRoll = 6f;
++
+     public void Bind(ShrekChaseTrigger owner, NavMeshAgent mover, Animator animator,
+         Transform lumbar, Transform torso, Behaviour gaze, Behaviour solver)
+     {
+@@ -78,7 +86,8 @@ public sealed class HammerEncounter : MonoBehaviour
+         breath.loop = pulse.loop = true;
+         view = Camera.main;
+         stains = BuildStains();
+-        if (player && gameObject.scene.name == "Shrek Play Room")
++        cornerPeekEnabled = player && gameObject.scene.name == "Shrek Play Room";
++        if (cornerPeekEnabled)
+             hiding = new WardrobeDirector(player,chase,agent);
+     }
+ 
+@@ -457,6 +466,7 @@ public sealed class HammerEncounter : MonoBehaviour
+ 
+     private void Update()
+     {
++        TickCornerPeek();
+ 
+         // Continue recovery even while smoke keeps the pursuer occupied.
+         if (wounds == 1)
+@@ -668,6 +678,71 @@ public sealed class HammerEncounter : MonoBehaviour
+         if (hand) hand.localRotation = handRot;
+     }
+ 
++    private bool CanCornerPeek()
++    {
++        return cornerPeekEnabled && player && player.Player != null &&
++            player.Player.IsControllable && !player.IsDead && !Busy && wounds < 2 &&
++            Time.timeScale > 0f && Cursor.lockState == CursorLockMode.Locked &&
++            !CardboardEscapeController.EndingInProgress &&
++            (hiding == null || !hiding.Occupied) &&
++            (!chase || !chase.Cellar || (!chase.Cellar.Duck && !chase.Cellar.Sealed));
++    }
++
++    private void TickCornerPeek()
++    {
++        if (!CanCornerPeek())
++        {
++            cornerLean = 0f;
++            return;
++        }
++        float goal = (Input.GetKey(KeyCode.R) ? 1f : 0f) -
++                     (Input.GetKey(KeyCode.Q) ? 1f : 0f);
++        cornerLean = Mathf.MoveTowards(cornerLean, goal, Time.deltaTime * 5.5f);
++    }
++
++    private bool LeanSolid(Collider collider)
++        => collider && !collider.transform.IsChildOf(player.transform);
++
++    // Fail closed if overlapping a solid or the nonalloc buffer is full.
++    private bool LeanClear(Vector3 point, float radius)
++    {
++        int count = Physics.OverlapSphereNonAlloc(point, radius, leanOverlaps,
++            ~0, QueryTriggerInteraction.Ignore);
++        if (count >= leanOverlaps.Length) return false;
++        for (int i = 0; i < count; i++)
++            if (LeanSolid(leanOverlaps[i])) return false;
++        return true;
++    }
++
++    private void ApplyCornerPeek(Camera cam, ref Vector3 pos, ref Quaternion rot)
++    {
++        if (!CanCornerPeek() || Mathf.Abs(cornerLean) < .001f) return;
++
++        Vector3 right = Vector3.ProjectOnPlane(rot * Vector3.right, Vector3.up);
++        if (right.sqrMagnitude < .001f) return;
++        Vector3 side = right.normalized * Mathf.Sign(cornerLean);
++        float distance = Mathf.Abs(cornerLean) * LeanReach;
++        // Enclose the near plane in the swept sphere. Even at a wide FOV,
++        // the rendered camera corner cannot poke through a thin wall.
++        float near = Mathf.Max(.01f, cam.nearClipPlane);
++        float half = near * Mathf.Tan(cam.fieldOfView * .5f * Mathf.Deg2Rad);
++        float radius = Mathf.Max(.09f,
++            Mathf.Sqrt(near * near + half * half * (1f + cam.aspect * cam.aspect)) + .02f);
++        if (!LeanClear(pos, radius)) return;
++        int count = Physics.SphereCastNonAlloc(pos, radius, side, leanHits,
++            distance, ~0, QueryTriggerInteraction.Ignore);
++        if (count >= leanHits.Length) return;
++        for (int i = 0; i < count; i++)
++            if (LeanSolid(leanHits[i].collider))
++                distance = Mathf.Min(distance, Mathf.Max(0f, leanHits[i].distance - .015f));
++        if (distance <= .001f) return;
++        Vector3 leaned = pos + side * distance;
++        if (!LeanClear(leaned, radius)) return;
++        pos = leaned;
++        // Roll proportionally to the movement actually permitted by collision.
++        rot *= Quaternion.Euler(0f, 0f, -Mathf.Sign(cornerLean) * LeanRoll * distance / LeanReach);
++    }
++
+     // Apply camera offsets for rendering only, without feeding them back to Game Creator.
+     private void OnEnable()
+     {
+@@ -682,7 +757,8 @@ public sealed class HammerEncounter : MonoBehaviour
+     {
+         if (!view) view = Camera.main;
+         var cellar=chase ? chase.Cellar : null;
+-        if (cam != view || cameraChanged || ((!cellar || !cellar.Duck) && wounds == 0 && Time.time >= shakeAt + shakeDuration && (hiding==null || !hiding.Occupied))) return;
++        bool peeking = Mathf.Abs(cornerLean) >= .001f && CanCornerPeek();
++        if (cam != view || cameraChanged || (!peeking && (!cellar || !cellar.Duck) && wounds == 0 && Time.time >= shakeAt + shakeDuration && (hiding==null || !hiding.Occupied))) return;
+         cameraChanged = true;
+         cameraPosition = cam.transform.position;
+         cameraRotation = cam.transform.rotation;
+@@ -706,6 +782,7 @@ public sealed class HammerEncounter : MonoBehaviour
+         }
+         if (cellar) cellar.LowerView(ref pos);
+         if (hiding!=null) hiding.CameraPose(ref pos,ref rot);
++        if (peeking) ApplyCornerPeek(cam, ref pos, ref rot);
+         float age = Time.time - shakeAt;
+         float power = shakePower * (1f - Ease(age/Mathf.Max(.01f,shakeDuration)));
+         rot *= Quaternion.Euler(Mathf.Sin(age*69f)*2.7f*power,Mathf.Sin(age*88f)*1.2f*power,Mathf.Sin(age*49f)*2f*power);
+@@ -777,6 +854,7 @@ public sealed class HammerEncounter : MonoBehaviour
+ 
+     private void OnDisable()
+     {
++        cornerLean = 0f;
+         RestoreBodyContact();
+         ReleaseInput();
+         if (view) After(view);
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/ShrekCorridorEvents.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/ShrekCorridorEvents.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..006dd7abd2f3abeca4a8e4a4ec22f0c3b6444a9d
+--- /dev/null
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/ShrekCorridorEvents.cs	
+@@ -0,0 +1,434 @@
++using System;
++using System.Collections.Generic;
++using GameCreator.Runtime.Characters;
++using UnityEngine;
++using UnityEngine.Rendering;
++using UnityEngine.SceneManagement;
++
++// Quiet, local environmental incidents. Independent of Shrek's real proximity
++// audio, AI, puzzle state, physical objects and the corridor's baked lighting.
++[DisallowMultipleComponent]
++[DefaultExecutionOrder(4000)]
++internal sealed class ShrekCorridorEvents : MonoBehaviour
++{
++    const string PlayRoom = "Shrek Play Room";
++    const float GuardClearance = 13f;
++    const float HatchClearance = 5.2f;
++    enum Incident { Scrape, Pipe, Plaster }
++    readonly System.Random dice = new System.Random();
++    readonly List<Vector3> tiles = new List<Vector3>(80);
++    readonly RaycastHit[] hits = new RaycastHit[32];
++    readonly AudioClip[] sounds = new AudioClip[3];
++    ShrekChaseTrigger chase;
++    Character hero;
++    HammerEncounter combat;
++    Transform hatch;
++    SmokeGrenadeInventory inventory;
++    Camera eye;
++    AudioSource speaker;
++    ParticleSystem dust;
++    Material dustMaterial;
++    Texture2D dustTexture;
++    float remaining, nextFloorCheck, grace, stopAt;
++    bool wasEligible, onHall, active;
++    int lastKind=-1;
++    Vector3 lastSite;
++    bool hadSite;
++
++    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
++    static void ResetRegistration() => SceneManager.sceneLoaded -= InstallOnLoad;
++
++    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
++    static void Install()
++    {
++        SceneManager.sceneLoaded -= InstallOnLoad;
++        SceneManager.sceneLoaded += InstallOnLoad;
++        for(int i=0;i<SceneManager.sceneCount;i++)
++            InstallOnLoad(SceneManager.GetSceneAt(i),LoadSceneMode.Additive);
++    }
++
++    static void InstallOnLoad(Scene scene,LoadSceneMode mode)
++    {
++        if(!scene.isLoaded || scene.name!=PlayRoom)return;
++        foreach(var root in scene.GetRootGameObjects())
++            if(root.GetComponentInChildren<ShrekCorridorEvents>(true))return;
++        var events=new GameObject("Corridor atmosphere events");
++        SceneManager.MoveGameObjectToScene(events,scene);
++        events.AddComponent<ShrekCorridorEvents>();
++    }
++
++    float Pick(float low,float high) => Mathf.Lerp(low,high,(float)dice.NextDouble());
++    static float HorizontalSquared(Vector3 delta) => delta.x*delta.x+delta.z*delta.z;
++    static bool InHall(Transform t)
++    {
++        for(var p=t;p;p=p.parent)
++            if(p.name=="Enter Corridor" || p.name=="Exit Corridor")return true;
++        return false;
++    }
++
++    void Start()
++    {
++        foreach(var root in gameObject.scene.GetRootGameObjects())
++        {
++            if(!chase)chase=root.GetComponentInChildren<ShrekChaseTrigger>(true);
++            if(!combat)combat=root.GetComponentInChildren<HammerEncounter>(true);
++            foreach(var item in root.GetComponentsInChildren<Transform>(true))
++            {
++                if(item.name=="Trapdoor1")hatch=item;
++                if(!item.name.StartsWith("Floor Corridor",StringComparison.Ordinal) ||
++                    !item.gameObject.activeInHierarchy || !InHall(item))continue;
++                // The scene's prefab pivots are on a corner of a 2.4m tile.
++                var center=item.position+item.rotation*new Vector3(-1.2f,.05f,-1.2f);
++                var renderer=item.GetComponentInChildren<MeshRenderer>();
++                if(renderer && renderer.bounds.size.x>1.9f && renderer.bounds.size.x<2.9f &&
++                    renderer.bounds.size.z>1.9f && renderer.bounds.size.z<2.9f)
++                {
++                    center=renderer.bounds.center;center.y=renderer.bounds.max.y;
++                }
++                if(center.y>-.6f && center.y<.8f)AddTile(center);
++            }
++        }
++        if(!chase || !chase.PursuitTarget)
++        {
++            enabled=false;return;
++        }
++        hero=chase.PursuitTarget.GetComponent<Character>();
++        if(!hero){enabled=false;return;}
++        inventory=hero.GetComponent<SmokeGrenadeInventory>();
++        // Verified floor-grid fallback if some static prefab tiles are renamed.
++        // Each candidate is still checked against its real corridor collider.
++        for(int i=0;i<8;i++)AddTile(new Vector3(3.6f,.05f,1.2f+2.4f*i));
++        for(int i=0;i<12;i++)
++        {
++            AddTile(new Vector3(-6,.05f,20.4f+2.4f*i));
++            AddTile(new Vector3(13.2f,.05f,20.4f+2.4f*i));
++        }
++        for(int i=0;i<9;i++)
++            foreach(float z in new[]{18f,34.8f,49.2f})AddTile(new Vector3(-6+2.4f*i,.05f,z));
++        AddTile(new Vector3(3.6f,.05f,-10.8f));AddTile(new Vector3(3.6f,.05f,-8.4f));
++
++        var soundObject=new GameObject("Pipe and plaster sound");
++        soundObject.transform.SetParent(transform,false);
++        speaker=soundObject.AddComponent<AudioSource>();
++        speaker.playOnAwake=false;speaker.loop=false;speaker.spatialBlend=1;
++        speaker.rolloffMode=AudioRolloffMode.Linear;speaker.minDistance=3.4f;
++        speaker.maxDistance=15f;speaker.dopplerLevel=0;speaker.priority=210;
++        speaker.spread=12;
++        // Genuine, non-musical, original synthesized prop sounds; no external
++        // audio downloads and no reuse of the guard's footsteps or chase score.
++        for(int i=0;i<sounds.Length;i++)sounds[i]=MakeEffect((Incident)i);
++        BuildDust();
++        remaining=Pick(17f,29f);
++    }
++
++    void AddTile(Vector3 p)
++    {
++        foreach(var old in tiles)
++            if(HorizontalSquared(old-p)<.45f && Mathf.Abs(old.y-p.y)<.6f)return;
++        tiles.Add(p);
++    }
++
++    bool FindSurface(Vector3 origin,Vector3 direction,float range,out RaycastHit nearest)
++    {
++        nearest=default;
++        int count=Physics.RaycastNonAlloc(origin,direction,hits,range,
++            Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
++        // Saturation is ambiguous: do not pick an incidental interior object.
++        if(count==hits.Length)return false;
++        float distance=range+1;
++        for(int i=0;i<count;i++)
++        {
++            var h=hits[i];
++            if(!h.collider || h.collider.gameObject.scene!=gameObject.scene ||
++                (hero && h.transform.IsChildOf(hero.transform)) ||
++                (combat && h.transform.IsChildOf(combat.transform)) ||
++                !InHall(h.transform) || h.distance>=distance)continue;
++            nearest=h;distance=h.distance;
++        }
++        return nearest.collider;
++    }
++
++    bool FloorAt(Vector3 approximate,out Vector3 floor)
++    {
++        floor=default;
++        if(!FindSurface(approximate+Vector3.up*.8f,Vector3.down,1.6f,out var hit) ||
++            hit.normal.y<.65f || Mathf.Abs(hit.point.y-approximate.y)>.55f)return false;
++        floor=hit.point;return true;
++    }
++
++    bool OnCorridor(Vector3 feet)
++    {
++        // Don't run in the cellar, on final stairs, in the equipment room or
++        // inside the hatch's haunting radius. Only real corridor floor counts.
++        if(hatch && HorizontalSquared(feet-hatch.position)<HatchClearance*HatchClearance)return false;
++        foreach(var tile in tiles)
++        {
++            if(HorizontalSquared(tile-feet)>2.6f || Mathf.Abs(tile.y-feet.y)>.8f)continue;
++            var probe=new Vector3(feet.x,tile.y,feet.z);
++            if(FloorAt(probe,out var floor) && Mathf.Abs(feet.y-floor.y)<.75f)return true;
++        }
++        return false;
++    }
++
++    bool QuietWindow()
++    {
++        if(Time.timeScale<=0f || AudioListener.pause || !hero || hero.IsDead ||
++           hero.Player==null || !hero.Player.IsControllable || !chase ||
++           CardboardEscapeController.EndingInProgress ||
++           (inventory && inventory.IsChargingThrow))return false;
++        if(!combat)return !chase.IsChasing;
++        if(combat.Busy || combat.PlayerDown)return false;
++        var ward=combat.Corridor;
++        if(ward!=null && (ward.Occupied || ward.FinalRoomBlocksCombat))return false;
++        if(chase.Cellar && (chase.Cellar.Concealed || chase.Cellar.Sealed || chase.Cellar.Duck))return false;
++        // Environmental incidents must never cover a real pursuit or falsely
++        // sound as if Shrek moved. Allow them only during a quiet patrol.
++        if(chase.IsChasing && (!chase.Searching ||
++            (combat.transform.position-hero.Feet).sqrMagnitude<GuardClearance*GuardClearance))return false;
++        return true;
++    }
++
++    void LateUpdate()
++    {
++        if(!speaker || !hero)return;
++        var main=Camera.main;
++        if(main!=eye){eye=main;nextFloorCheck=0;onHall=false;}
++        bool eligible=eye && eye.gameObject.scene==gameObject.scene && QuietWindow();
++        if(!eligible)
++        {
++            onHall=false;nextFloorCheck=0;
++        }
++        if(eligible && Time.time>=nextFloorCheck)
++        {
++            nextFloorCheck=Time.time+.25f;
++            onHall=OnCorridor(hero.Feet);
++        }
++        eligible &= onHall;
++        if(!eligible)
++        {
++            if(active)Cancel();
++            if(wasEligible)grace=Pick(5.5f,9f);
++            wasEligible=false;return;
++        }
++        if(!wasEligible)
++        {
++            grace=Mathf.Max(grace,3.5f);
++            wasEligible=true;
++        }
++        if(active)
++        {
++            if(Time.time>=stopAt)Cancel();
++            return;
++        }
++        if(grace>0){grace-=Time.deltaTime;return;}
++        remaining-=Time.deltaTime;
++        if(remaining>0)return;
++        int kind=lastKind<0?dice.Next(3):(lastKind+1+dice.Next(2))%3;
++        if(TrySite((Incident)kind,out var location))
++        {
++            Begin((Incident)kind,location);
++            lastKind=kind;lastSite=location;hadSite=true;
++            remaining=Pick(23f,43f);
++        }
++        else remaining=Pick(5f,9f); // wait rather than place effects inside a wall
++    }
++
++    bool TrySite(Incident kind,out Vector3 location)
++    {
++        location=default;
++        if(tiles.Count==0 || !eye)return false;
++        int first=dice.Next(tiles.Count);
++        float max=kind==Incident.Plaster?11.5f:13f;
++        float min=kind==Incident.Plaster?4.5f:5.4f;
++        for(int n=0;n<tiles.Count;n++)
++        {
++            var tile=tiles[(first+n)%tiles.Count];
++            if(hatch && HorizontalSquared(tile-hatch.position)<HatchClearance*HatchClearance)continue;
++            if(combat && HorizontalSquared(tile-combat.transform.position)<11f*11f)continue;
++            float dist=HorizontalSquared(tile-hero.Feet);
++            if(dist<min*min || dist>max*max || Mathf.Abs(tile.y-hero.Feet.y)>.8f)continue;
++            if(hadSite && HorizontalSquared(lastSite-tile)<4.5f*4.5f)continue;
++            if(!FloorAt(tile,out var floor))continue;
++            if(kind==Incident.Scrape)
++            {
++                // Attach the noise to the inner face of a real wall, not a
++                // character, moving door, arbitrary grid point, or floor footstep.
++                int dir=dice.Next(4);
++                bool found=false;
++                for(int i=0;i<4;i++)
++                {
++                    var direction=Quaternion.Euler(0,90*((dir+i)%4),0)*Vector3.forward;
++                    if(!FindSurface(floor+Vector3.up*1.50f,direction,1.55f,out var wall) ||
++                        Mathf.Abs(wall.normal.y)>.35f || wall.distance<.58f)continue;
++                    // Do not make doors or cupboards sound interactive.
++                    bool fixture=false;
++                    for(var p=wall.transform;p && InHall(p);p=p.parent)
++                        if(p.name.IndexOf("door",StringComparison.OrdinalIgnoreCase)>=0 ||
++                           p.name.IndexOf("wardrobe",StringComparison.OrdinalIgnoreCase)>=0)
++                        {fixture=true;break;}
++                    if(fixture)continue;
++                    location=wall.point+wall.normal*.08f;found=true;break;
++                }
++                if(!found)continue;
++            }
++            else
++            {
++                if(!FindSurface(floor+Vector3.up*.4f,Vector3.up,4.2f,out var ceiling) ||
++                    ceiling.normal.y>-.6f || ceiling.distance<1.3f)continue;
++                location=ceiling.point+ceiling.normal*.10f;
++            }
++
++            // The small details are meant to be heard through the actual hall,
++            // not straight through intervening rooms or the cellar.
++            Vector3 lookPoint=kind==Incident.Plaster?location+Vector3.down*.9f:location;
++            if(Physics.Linecast(eye.transform.position,lookPoint,
++                Physics.DefaultRaycastLayers&~LayerMask.GetMask("Player"),QueryTriggerInteraction.Ignore))continue;
++            if(kind==Incident.Plaster && dust)
++            {
++                var screen=eye.WorldToViewportPoint(lookPoint);
++                if(screen.z<min*.65f || screen.x<.08f || screen.x>.92f ||
++                    screen.y<.10f || screen.y>.93f)continue;
++            }
++            return true;
++        }
++        location=default;return false;
++    }
++
++    void Begin(Incident incident,Vector3 position)
++    {
++        if(!speaker)return;
++        speaker.transform.position=position;
++        speaker.pitch=Pick(.94f,1.05f);
++        speaker.volume=incident==Incident.Scrape?.28f:
++            incident==Incident.Pipe?.25f:.22f;
++        speaker.clip=sounds[(int)incident];
++        if(!speaker.clip)return;
++        speaker.Play();
++        if(incident==Incident.Plaster && dust)DropDust(position);
++        active=true;stopAt=Time.time+2f;
++    }
++
++    void Cancel()
++    {
++        if(speaker)speaker.Stop();
++        if(dust)dust.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
++        active=false;
++    }
++
++    void BuildDust()
++    {
++        var shader=Resources.Load<Shader>("CellarMist");
++        if(!shader || !shader.isSupported)return; // sounds still work
++        var obj=new GameObject("Brief falling ceiling dust");
++        obj.transform.SetParent(transform,false);
++        dust=obj.AddComponent<ParticleSystem>();
++        dust.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
++        var main=dust.main;main.playOnAwake=false;main.loop=false;
++        main.simulationSpace=ParticleSystemSimulationSpace.World;
++        main.duration=1.8f;main.maxParticles=28;main.gravityModifier=.12f;
++        main.startLifetime=new ParticleSystem.MinMaxCurve(.75f,1.55f);
++        var emission=dust.emission;emission.enabled=false;
++        var shape=dust.shape;shape.enabled=false;
++        var color=dust.colorOverLifetime;color.enabled=true;
++        var gradient=new Gradient();
++        gradient.SetKeys(new[]{new GradientColorKey(Color.white,0),new GradientColorKey(Color.white,1)},
++            new[]{new GradientAlphaKey(0,0),new GradientAlphaKey(.85f,.12f),
++                new GradientAlphaKey(.6f,.7f),new GradientAlphaKey(0,1)});
++        color.color=new ParticleSystem.MinMaxGradient(gradient);
++        dustTexture=new Texture2D(16,16,TextureFormat.RGBA32,false,true);
++        dustTexture.wrapMode=TextureWrapMode.Clamp;
++        var pixels=new Color32[16*16];
++        for(int y=0;y<16;y++)for(int x=0;x<16;x++)
++        {
++            float r=Vector2.Distance(new Vector2(x+.5f,y+.5f),new Vector2(8,8))/7.5f;
++            pixels[y*16+x]=new Color(.85f,.85f,.85f,Mathf.SmoothStep(1,0,r));
++        }
++        dustTexture.SetPixels32(pixels);dustTexture.Apply(false,true);
++        dustMaterial=new Material(shader){mainTexture=dustTexture};
++        var renderer=dust.GetComponent<ParticleSystemRenderer>();
++        renderer.sharedMaterial=dustMaterial;
++        renderer.renderMode=ParticleSystemRenderMode.Billboard;
++        renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;
++    }
++
++    void DropDust(Vector3 point)
++    {
++        dust.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);dust.Play();
++        for(int i=0;i<24;i++)
++        {
++            var particle=new ParticleSystem.EmitParams
++            {
++                position=point+new Vector3(Pick(-.24f,.24f),Pick(-.14f,-.02f),Pick(-.24f,.24f)),
++                velocity=new Vector3(Pick(-.13f,.13f),Pick(-.42f,-.09f),Pick(-.13f,.13f)),
++                startSize=Pick(.018f,.042f),startLifetime=Pick(.85f,1.6f),
++                startColor=new Color(.66f,.64f,.58f,Pick(.35f,.62f))
++            };
++            dust.Emit(particle,1);
++        }
++    }
++
++    // Short inharmonic resonances and filtered noise, not music or guard sounds.
++    // Generated once, with bounded samples; never allocate audio per event/frame.
++    static AudioClip MakeEffect(Incident kind)
++    {
++        const int rate=24000;
++        float length=kind==Incident.Scrape?1.17f:kind==Incident.Pipe?1.18f:1.42f;
++        var data=new float[Mathf.CeilToInt(length*rate)];
++        var rng=new System.Random(9107+(int)kind*397);
++        double slow=0,fast=0;
++        float peak=0;
++        for(int i=0;i<data.Length;i++)
++        {
++            double t=(double)i/rate;
++            double noise=rng.NextDouble()*2-1;
++            slow+=.037*(noise-slow);fast+=.21*(noise-fast);
++            double band=fast-slow,sample=0;
++            if(kind==Incident.Scrape)
++            {
++                double env=Math.Min(1,t/.10)*Math.Min(1,Math.Max(0,length-t)/.27);
++                double rough=.72+.16*Math.Sin(2*Math.PI*13.1*t)+.12*Math.Sin(2*Math.PI*31.7*t);
++                double rasp=Math.Sin(2*Math.PI*(393*t+16*t*t))*.025+
++                    Math.Sin(2*Math.PI*(791*t+27*t*t))*.015;
++                sample=env*(band*rough*.78+rasp);
++            }
++            else if(kind==Incident.Pipe)
++            {
++                sample=Tap(t-.03,band,220,539,.57)+Tap(t-.32,band,259,821,.30)+
++                    Tap(t-.71,band,188,703,.37);
++            }
++            else
++            {
++                sample=Tap(t-.035,slow,113,276,.27)+Tap(t-.17,band,248,409,.095);
++                // Scattered grit tapering away, with no footsteps pattern.
++                double env=Math.Exp(-t*3.6)*Math.Min(1,t/.06);
++                sample+=band*env*(.42+.32*Math.Abs(Math.Sin(2*Math.PI*(9.3*t+8*t*t))));
++            }
++            // A declicking tail for all short effects.
++            sample*=Math.Min(1,Math.Max(0,length-t)/.045);
++            data[i]=(float)sample;peak=Mathf.Max(peak,Mathf.Abs(data[i]));
++        }
++        if(peak>0)
++            for(int i=0;i<data.Length;i++)data[i]*=.72f/peak;
++        var clip=AudioClip.Create("Original corridor "+kind,data.Length,1,rate,false);
++        clip.SetData(data,0);return clip;
++    }
++
++    static double Tap(double age,double noise,double low,double high,double gain)
++    {
++        if(age<0 || age>.48)return 0;
++        double attack=Math.Min(1,age/.003);
++        return gain*attack*(Math.Sin(2*Math.PI*low*age)*.55*Math.Exp(-age*17)+
++            Math.Sin(2*Math.PI*high*age)*.26*Math.Exp(-age*27)+
++            Math.Sin(2*Math.PI*(high*1.439)*age)*.10*Math.Exp(-age*35)+
++            noise*.95*Math.Exp(-age*95));
++    }
++
++    void OnDisable(){Cancel();}
++    void OnDestroy()
++    {
++        Cancel();
++        foreach(var clip in sounds)if(clip)Destroy(clip);
++        if(dustMaterial)Destroy(dustMaterial);
++        if(dustTexture)Destroy(dustTexture);
++    }
++}
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/ShrekCorridorEvents.cs.meta b/Assets/Puzzle And Mechanics/Smoke Grenade/ShrekCorridorEvents.cs.meta
+new file mode 100644
+index 0000000000000000000000000000000000000000..51cdc9dbfc0bfc4f17ababc98b2056ca8a82c227
+--- /dev/null
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/ShrekCorridorEvents.cs.meta	
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: cb48f4151d684e068c3170bd7cd56cdb
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData:
++  assetBundleName:
++  assetBundleVariant:
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/ShrekNoise.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/ShrekNoise.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..72297712631b4fe2d7fc8277f74ed7fe003cb3d7
+--- /dev/null
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/ShrekNoise.cs	
+@@ -0,0 +1,51 @@
++using System;
++using UnityEngine;
++using UnityEngine.SceneManagement;
++
++// Short-lived in-game sound evidence only. No microphone, AudioListener
++// capture, or persistent player location tracking.
++internal static class ShrekNoise
++{
++    struct Noise
++    {
++        internal Vector3 point;
++        internal float radius,time;
++        internal int scene,number;
++    }
++    const int Capacity=32;
++    static readonly Noise[] buffer=new Noise[Capacity];
++    static int serial;
++    internal static int Latest=>serial;
++
++    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
++    static void Reset()
++    {
++        serial=0;
++        Array.Clear(buffer,0,buffer.Length);
++    }
++    internal static void Emit(Vector3 position,float radius)
++    {
++        if(!Application.isPlaying || Time.timeScale<=0f ||
++           CardboardEscapeController.EndingInProgress || radius<=0f ||
++           SceneManager.GetActiveScene().name!="Shrek Play Room")return;
++        int id=++serial;
++        buffer[(id-1)%Capacity]=new Noise{point=position,radius=Mathf.Min(radius,20f),
++            time=Time.time,scene=SceneManager.GetActiveScene().handle,number=id};
++    }
++    internal static bool TryHear(ref int cursor,int scene,Func<Vector3,float,bool> audible,out Vector3 position)
++    {
++        int newest=serial;
++        int oldest=Mathf.Max(cursor+1,newest-Capacity+1);
++        cursor=newest;
++        for(int i=newest;i>=oldest;i--)
++        {
++            var n=buffer[(i-1)%Capacity];
++            if(n.number!=i || n.scene!=scene || Time.time-n.time>2f)continue;
++            if(!audible(n.point,n.radius))continue;
++            position=n.point;
++            return true;
++        }
++        position=Vector3.zero;
++        return false;
++    }
++}
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/ShrekNoise.cs.meta b/Assets/Puzzle And Mechanics/Smoke Grenade/ShrekNoise.cs.meta
+new file mode 100644
+index 0000000000000000000000000000000000000000..9038559e2c75ff4928951c0755abf42510ea5365
+--- /dev/null
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/ShrekNoise.cs.meta	
+@@ -0,0 +1,2 @@
++fileFormatVersion: 2
++guid: 908fe7fe53af407b89e354b4cfde0c78
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/ShrekPlayerStress.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/ShrekPlayerStress.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..9b581670686df91415825331f44b5388c8de486d
+--- /dev/null
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/ShrekPlayerStress.cs	
+@@ -0,0 +1,248 @@
++using GameCreator.Runtime.Characters;
++using UnityEngine;
++using UnityEngine.SceneManagement;
++
++// Player-only presentation and breath stamina. WardrobeDirector remains the
++// sole owner of hiding, sight, door animation and Shrek's pursuit decisions.
++[DefaultExecutionOrder(3100)]
++[DisallowMultipleComponent]
++public sealed class ShrekPlayerStress : MonoBehaviour
++{
++    const string PlayRoom = "Shrek Play Room";
++    const KeyCode BreathKey = KeyCode.H;
++    const float PanicThreshold = .80f;
++    Character hero;
++    ShrekChaseTrigger chase;
++    HammerEncounter encounter;
++    SmokeCoughResponse cough;
++    AudioSource[] existingBreathSources;
++    AudioSource gasp;
++    AudioClip gaspClip;
++    GUIStyle label;
++    float stress, breath=1f;
++    float nextResolve, nextSight, nextGasp, gaspUntil;
++    bool hidden, holding, exhausted, seen, display;
++
++    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
++    static void ResetStatics() => SceneManager.sceneLoaded-=InstallOnLoad;
++
++    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
++    static void Install()
++    {
++        SceneManager.sceneLoaded-=InstallOnLoad;
++        SceneManager.sceneLoaded+=InstallOnLoad;
++        InstallOnLoad(SceneManager.GetActiveScene(),LoadSceneMode.Single);
++    }
++
++    static void InstallOnLoad(Scene scene,LoadSceneMode mode)
++    {
++        if(scene.name!=PlayRoom || !scene.isLoaded)return;
++        // Use the actual serialized pursuit target, not an arbitrary Character
++        // found in the scene (which also contains other GameCreator characters).
++        foreach(var root in scene.GetRootGameObjects())
++        foreach(var trigger in root.GetComponentsInChildren<ShrekChaseTrigger>(true))
++        {
++            if(!trigger || !trigger.PursuitTarget || trigger.PursuitTarget.gameObject.scene!=scene)continue;
++            var player=trigger.PursuitTarget.GetComponent<Character>();
++            if(!player)continue;
++            var component=player.GetComponent<ShrekPlayerStress>();
++            if(!component)component=player.gameObject.AddComponent<ShrekPlayerStress>();
++            component.hero=player;component.chase=trigger;
++            component.ResolveGuard();
++            return;
++        }
++    }
++
++    void Awake()
++    {
++        hero=GetComponent<Character>();
++        // Reuse the player's existing breathing SFX rather than introduce an
++        // extra soundtrack/heartbeat. If unavailable, AI noise still works.
++        gaspClip=Resources.Load<AudioClip>("ImpactFX_Breath");
++    }
++
++    void ResolveGuard()
++    {
++        nextResolve=Time.time+1f;
++        if(encounter && encounter.Corridor!=null)return;
++        foreach(var root in gameObject.scene.GetRootGameObjects())
++        foreach(var candidate in root.GetComponentsInChildren<HammerEncounter>(true))
++        {
++            if(!candidate || candidate.Corridor==null)continue;
++            encounter=candidate;
++            cough=encounter.GetComponent<SmokeCoughResponse>();
++            existingBreathSources=encounter.GetComponents<AudioSource>();
++            return;
++        }
++    }
++
++    void Update()
++    {
++        if(gasp && gasp.isPlaying && Time.time>=gaspUntil)gasp.Stop();
++        display=false;
++        if(!hero || hero.IsDead || CardboardEscapeController.EndingInProgress || (encounter && encounter.PlayerDown))
++        {
++            StopGasp();holding=hidden=exhausted=false;return;
++        }
++        if(Time.timeScale<=0f)
++        {
++            StopGasp();return;
++        }
++        if((!encounter || encounter.Corridor==null) && Time.time>=nextResolve)ResolveGuard();
++        if(!chase || !encounter || !encounter.isActiveAndEnabled || encounter.Corridor==null)return;
++        var wardrobe=encounter.Corridor;
++        bool nowHidden=wardrobe.HiddenInWardrobe;
++        bool wasHidden=hidden;
++        hidden=nowHidden;
++        // Other locked inputs belong to dialogue, saw, climb, or cinematic
++        // systems. Freeze this overlay there; allow H only while actually hidden.
++        if(hero.Player==null || (!hero.Player.IsControllable && !hidden))
++        {
++            holding=false;
++            if(!hidden){breath=Mathf.Min(1f,breath+Time.deltaTime*.35f);exhausted=false;}
++            StopGasp();return;
++        }
++        if(!wasHidden && hidden)
++        {
++            nextGasp=Mathf.Max(nextGasp,Time.time+2f);
++            seen=false;
++        }
++        else if(wasHidden && !hidden)StopGasp();
++
++        float dt=Time.deltaTime;
++        // The closed wardrobe muffles the player; report a small sound at
++        // the outside threshold so AI can investigate without x-ray vision.
++        Vector3 origin=hidden ? wardrobe.WardrobeNoisePoint : hero.Feet;
++        float distance=Vector3.Distance(encounter.transform.position,hero.Feet);
++        float proximity=Mathf.Clamp01((15f-distance)/13f);
++        bool active=chase.IsChasing;
++        bool concealed=wardrobe.IsPlayerConcealed;
++        bool sightAllowed=active && !hidden && !concealed;
++        if(!sightAllowed)seen=false;
++        else if(Time.time>=nextSight)
++        {
++            nextSight=Time.time+.18f;
++            seen=wardrobe.SeesPlayer();
++        }
++        bool pursuing=active && !chase.Searching && !concealed && !hidden;
++        bool pressed=hidden && Input.GetKey(BreathKey);
++        if(!hidden)
++        {
++            breath=Mathf.Min(1f,breath+dt*.35f);
++            exhausted=holding=false;
++        }
++        else
++        {
++            if(exhausted && !pressed && breath>=.35f)exhausted=false;
++            holding=pressed && !exhausted && breath>0f;
++            if(holding)
++            {
++                // Roughly nine seconds at low stress, six at panic level.
++                breath=Mathf.Max(0f,breath-dt/Mathf.Lerp(9f,6f,stress));
++                if(breath<=0f)
++                {
++                    holding=false;exhausted=true;
++                    Gasp(origin,5.4f,active);
++                }
++            }
++            else breath=Mathf.Min(1f,breath+dt*.24f);
++        }
++
++        // Distance produces tension even behind a closed door. Pursuit and
++        // confirmed LOS add pressure; an unseen hiding player is not marked as
++        // detected, and stress itself NEVER writes to pursuit or hiding state.
++        float target=0f;
++        if(active)
++        {
++            target=proximity*(hidden?.98f:concealed?.76f:.70f);
++            if(pursuing)target=Mathf.Max(target,.27f+.66f*proximity);
++            if(seen)target=Mathf.Max(target,.58f+.42f*proximity);
++            if(holding)target*=.76f;
++        }
++        stress=Mathf.MoveTowards(stress,target,dt*(target>stress ? (seen?.24f:.16f) : (concealed?.16f:.13f)));
++        if(hidden && active && !holding && stress>=PanicThreshold && distance<=4.8f && Time.time>=nextGasp)
++            Gasp(origin,4.8f,true);
++        display=hidden || stress>.045f || (active && pursuing);
++    }
++
++    void Gasp(Vector3 origin,float radius,bool activeThreat)
++    {
++        bool offCooldown=Time.time>=nextGasp;
++        nextGasp=Mathf.Max(nextGasp,Time.time+5.5f);
++        // Only a nearby guard can react, and only via the normal hearing bus.
++        // Positive stress is NOT a witness flag or a forced wardrobe execution.
++        if(offCooldown && activeThreat && hidden && !encounter.Busy &&
++           (!cough || !cough.IsCoughing) && Vector3.Distance(encounter.transform.position,origin)<=radius)
++            ShrekNoise.Emit(origin,radius);
++        gaspUntil=Time.time+1.1f;
++        if(!gaspClip)return;
++        // HammerEncounter may already be playing its injury breathing loop.
++        // Avoid stacking the same SFX over that loop.
++        if(existingBreathSources!=null)
++            foreach(var source in existingBreathSources)
++                if(source && source.isPlaying && source.clip==gaspClip)return;
++        if(!gasp)
++        {
++            gasp=gameObject.AddComponent<AudioSource>();
++            gasp.playOnAwake=false;gasp.spatialBlend=0f;gasp.loop=false;
++            gasp.dopplerLevel=0f;gasp.clip=gaspClip;
++        }
++        gasp.volume=.40f;gasp.pitch=1.12f;
++        gasp.Play();
++    }
++
++    void StopGasp()
++    {
++        if(gasp && gasp.isPlaying)gasp.Stop();
++        gaspUntil=0f;
++    }
++
++    static void Fill(Rect r,Color c)
++    {
++        GUI.color=c;GUI.DrawTexture(r,Texture2D.whiteTexture);
++    }
++
++    void Meter(float x,float y,float w,float h,float amount,string text,Color color)
++    {
++        GUI.color=Color.white;
++        label.normal.textColor=new Color(.91f,.87f,.81f,.92f);
++        GUI.Label(new Rect(x,y,w,h),text,label);
++        Rect track=new Rect(x,y+h+2f,w,Mathf.Max(4f,h*.28f));
++        Fill(track,new Color(.06f,.05f,.045f,.84f));
++        track.width*=Mathf.Clamp01(amount);
++        Fill(track,color);
++    }
++
++    void OnGUI()
++    {
++        if(!display || !hero || hero.IsDead || CardboardEscapeController.EndingInProgress ||
++           Time.timeScale<=0f || (encounter && encounter.PlayerDown) || Event.current.type!=EventType.Repaint)return;
++        int h=Mathf.Clamp(Screen.height/48,14,23);
++        float w=Mathf.Min(Screen.width*.44f,Mathf.Max(180f,h*15f));
++        float x=Mathf.Max(12f,Screen.width*.023f),y=Mathf.Max(12f,Screen.height*.028f);
++        if(label==null)label=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleLeft};
++        label.fontSize=h;
++        var old=GUI.color;
++        // Keep it in one corner, away from the centered E/hatch/door prompts.
++        float panelH=hidden?h*4.7f:h*1.75f;
++        Fill(new Rect(x-7,y-4,w+14,panelH),new Color(.015f,.013f,.012f,.54f));
++        Color tension=Color.Lerp(new Color(.65f,.65f,.57f,.86f),new Color(.88f,.20f,.13f,.93f),stress);
++        Meter(x,y,w,h,stress,"STRESS  "+Mathf.RoundToInt(stress*100f)+"%",tension);
++        if(hidden)
++        {
++            float top=y+h*1.72f;
++            string hint=holding?"BREATH HELD":exhausted?"RELEASE H - RECOVER":"HOLD H TO HOLD BREATH";
++            if(Time.time<gaspUntil)hint="GASP! CATCH YOUR BREATH";
++            Meter(x,top,w,h,breath,"BREATH  "+Mathf.RoundToInt(breath*100f)+"%",new Color(.67f,.78f,.84f,.90f));
++            GUI.color=Color.white;
++            label.fontSize=Mathf.Max(12,h-1);
++            label.normal.textColor=Time.time<gaspUntil || stress>=PanicThreshold && !holding
++                ?new Color(1f,.69f,.40f,.96f):new Color(.91f,.87f,.81f,.9f);
++            GUI.Label(new Rect(x,top+h*1.66f,w,h),hint,label);
++        }
++        GUI.color=old;
++    }
++
++    void OnDisable(){StopGasp();display=hidden=holding=exhausted=false;}
++    void OnDestroy(){if(gasp)Destroy(gasp);}
++}
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/ShrekPlayerStress.cs.meta b/Assets/Puzzle And Mechanics/Smoke Grenade/ShrekPlayerStress.cs.meta
+new file mode 100644
+index 0000000000000000000000000000000000000000..be5bba13c0e2636830c6a1882676fc5ddfe8dbd9
+--- /dev/null
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/ShrekPlayerStress.cs.meta	
+@@ -0,0 +1,11 @@
++fileFormatVersion: 2
++guid: 30f31df870e04b5cafc406ef91197cf4
++MonoImporter:
++  externalObjects: {}
++  serializedVersion: 2
++  defaultReferences: []
++  executionOrder: 0
++  icon: {instanceID: 0}
++  userData:
++  assetBundleName:
++  assetBundleVariant:
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/ThrownSmokeGrenade.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/ThrownSmokeGrenade.cs
+index c5c88426101d2bafe9916416a438f29cfa2f2db8..533827b9b8f7854d781b6744c9bf9a3f190bb1e3 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/ThrownSmokeGrenade.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/ThrownSmokeGrenade.cs	
+@@ -119,6 +119,7 @@ public class ThrownSmokeGrenade : MonoBehaviour
+         landed = true;
+ 
+         PlayImpactSound();
++        ShrekNoise.Emit(transform.position,9f);
+ 
+         // Let the grenade keep a little of its throw energy for a natural roll/bounce.
+         if (freezeAfterLanding)
+diff --git a/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeDirector.cs b/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeDirector.cs
+index b4a9cf345fc7d8fd02b11b05249567543951b382..3ae0380408c881e35673ff7fd49b845dbe609cc3 100644
+--- a/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeDirector.cs	
++++ b/Assets/Puzzle And Mechanics/Smoke Grenade/WardrobeDirector.cs	
+@@ -23,6 +23,21 @@ internal sealed class WardrobeDirector
+     NavMeshLinkInstance finalDoorLink;
+     readonly NavMeshPath finalDoorPath=new NavMeshPath();
+     readonly NavMeshPath path = new NavMeshPath();
++    readonly NavMeshPath hearingPath=new NavMeshPath();
++    bool haveFeet, haveLastSeen, investigating, firstEvidence;
++    Vector3 previousFeet, lastSeen, evidence;
++    float footDistance, nextListen, pauseUntil;
++    int noiseCursor, nearbySearches;
++    internal bool HiddenInWardrobe => step==Step.Hide;
++    internal Vector3 WardrobeNoisePoint => current!=null ? Outside : player.Feet;
++    internal bool IsPlayerConcealed => HiddenInWardrobe || (chase.Cellar && chase.Cellar.Concealed) ||
++        (finalVisit && !finalWitness && exitDoor && exitDoor.ClosingOrClosed);
++    bool CellarWitness => chase.Cellar && chase.Cellar.WitnessedVisit;
++    // Only these existing scripted, witnessed visits may continue to track the
++    // actual player behind an obstruction. An ordinary hunt must have sight.
++    internal bool AllowsDirectPursuit => player && !player.IsDead && !CardboardEscapeController.EndingInProgress && !Occupied &&
++        (CellarWitness || (finalVisit && finalWitness && exitDoor && (exitDoor.FullyOpen || GuardInFinalRoom))
++         || (!finalVisit && SeesPlayer()));
+     readonly RaycastHit[] hits = new RaycastHit[40];
+     // One anchor per corridor sector, not a repeated sequence of nearby junctions.
+     // These are centres of the main floor grid in Shrek Play Room. NavMesh sampling
+@@ -58,8 +73,8 @@ internal sealed class WardrobeDirector
+     internal bool Executing => step==Step.Execute;
+     internal bool Searching => patrolActive;
+     float Age => Time.time-since;
+-    bool Navigable => chase.IsChasing && agent.isActiveAndEnabled && agent.isOnNavMesh;
+-    bool Blind => smoke.IsCoughing || (Navigable && agent.isStopped && step!=Step.Rip);
++    bool Navigable => chase && agent && chase.IsChasing && agent.isActiveAndEnabled && agent.isOnNavMesh;
++    bool Blind => (smoke && smoke.IsCoughing) || (Navigable && agent.isStopped && step!=Step.Rip);
+     static float S(float x) => Mathf.SmoothStep(0,1,x);
+     internal WardrobeDirector(Character hero,ShrekChaseTrigger owner,NavMeshAgent mover)
+     {
+@@ -91,6 +106,7 @@ internal sealed class WardrobeDirector
+     internal bool Clear(Vector3 a,Vector3 b)
+     {
+         Vector3 delta=b-a;
++        if(delta.sqrMagnitude<.0001f)return true;
+         int n=Physics.RaycastNonAlloc(a,delta.normalized,hits,delta.magnitude,~0,QueryTriggerInteraction.Ignore);
+         for(int i=0;i<n;i++)
+         {
+@@ -101,7 +117,7 @@ internal sealed class WardrobeDirector
+     }
+     internal bool SeesPlayer()
+     {
+-        if(!Navigable || Blind || (chase.Cellar && chase.Cellar.Concealed) ||
++        if(!player || !Navigable || Blind || (chase.Cellar && chase.Cellar.Concealed) ||
+            (finalVisit && !finalWitness && exitDoor.ClosingOrClosed)) return false;
+         return PlayerInSight();
+     }
+@@ -177,6 +193,9 @@ internal sealed class WardrobeDirector
+             if(haveRoomFeet && CrossedEntrance(priorRoomFeet,local))
+             {
+                 finalVisit=true;
++                CancelEvidence();
++                haveLastSeen=false;
++                noiseCursor=ShrekNoise.Latest;
+                 witnessed=false;
+                 // Previous visible threshold sample covers a last-frame turn
+                 // or occlusion as the player crosses the door.
+@@ -366,12 +385,17 @@ internal sealed class WardrobeDirector
+         cameraStart=cam.transform.position;initial=cam.transform.rotation;lean=0;
+         blockedFor=0;lastDistance=float.MaxValue;witnessed=SeesPlayer(); Lock(); State(Step.Enter);
+         current.Play(kit.hinge,.78f,1.13f);
++        CancelEvidence();
+         StartSearch(); heading=false; pass=true;
+         departCellar=false;
++        haveLastSeen=false;
+     }
+     internal void PatrolAfterHiding()
+     {
+         if(Occupied)return;
++        CancelEvidence();
++        haveLastSeen=false;
++        noiseCursor=ShrekNoise.Latest;
+         StartSearch();
+         heading=pass=witnessed=false;
+         past=Vector3.zero;
+@@ -399,6 +423,7 @@ internal sealed class WardrobeDirector
+     {
+         if(!patrolActive)return;
+         patrolActive=false; heading=false; pass=false; departCellar=departFinalRoom=false;
++        CancelEvidence();
+         if(chase) chase.Searching=false;
+         if(agent)agent.stoppingDistance=originalStop;
+     }
+@@ -421,9 +446,14 @@ internal sealed class WardrobeDirector
+             if(finalDoorLink.valid && (!agent || !agent.isActiveAndEnabled || !agent.isOnNavMesh || !agent.isOnOffMeshLink))
+                 RemoveFinalDoorLink();
+             haveRoomFeet=false;
++            haveFeet=haveLastSeen=false;
++            footDistance=0;
++            noiseCursor=ShrekNoise.Latest;
++            CancelEvidence();
+             return;
+         }
+         if(player.Player==null || player.Driver==null || Time.timeScale<=0f)return;
++        Footsteps();
+         if(step==Step.Free)
+         {
+             FinalRoomFrame();
+@@ -479,17 +509,48 @@ internal sealed class WardrobeDirector
+             }
+         }
+         if(step==Step.Hide && witnessed && !Navigable && Age>5f)witnessed=false;
+-        if(!patrolActive || !Navigable || busy || smoke.IsCoughing || agent.isStopped)return;
++        if(!Navigable || busy || (smoke && smoke.IsCoughing) || agent.isStopped)
++        {
++            if(!Navigable){haveLastSeen=false;noiseCursor=ShrekNoise.Latest;}
++            return;
++        }
++        if(CellarWitness && !Occupied && !finalVisit)
++        {
++            StopSearch();
++            return;
++        }
+         if(!finalVisit && (step==Step.Free || step==Step.Leave && Age>.74f) && SeesPlayer())
+         {
++            haveLastSeen=true;
++            lastSeen=player.Feet;
++            noiseCursor=ShrekNoise.Latest;
+             if(step==Step.Leave) { witnessed=true; return; }
+-            StopSearch();agent.SetDestination(player.transform.position);return;
++            bool reacquired=patrolActive;
++            StopSearch();
++            if(reacquired && !agent.isOnOffMeshLink)
++                agent.SetDestination(chase.Cellar ? chase.Cellar.Goal : player.Feet);
++            return;
+         }
+-        if(!finalVisit && step==Step.Free && witnessed)
++        if(step==Step.Free && !finalVisit)
+         {
+-            StopSearch();agent.SetDestination(player.transform.position);return;
++            witnessed=false;
++            if(!patrolActive)StartSearch();
++            if(haveLastSeen && !IsPlayerConcealed)
++                BeginEvidence(lastSeen);
++            haveLastSeen=false;
++        }
++        if(!patrolActive || step==Step.Execute || step==Step.Rip)return;
++        // A witnessed breach always has priority. Hearing is suspicion, never
++        // a witnessed entry, and cannot open any hiding-place door.
++        if(!(finalVisit && finalWitness) && !(Occupied && witnessed) &&
++           !departCellar && !departFinalRoom && !agent.isOnOffMeshLink &&
++           Time.time>=nextListen)
++        {
++            nextListen=Time.time+.55f;
++            if(ShrekNoise.TryHear(ref noiseCursor,guard.gameObject.scene.handle,CanHear,out var heard) &&
++               (!investigating || Vector3.Distance(heard,evidence)>1.4f))
++                BeginEvidence(heard);
+         }
+-        if(step==Step.Execute || step==Step.Rip)return;
+         if(Time.time>=timer)
+         {
+             timer=Time.time+.2f;
+@@ -497,7 +558,100 @@ internal sealed class WardrobeDirector
+         }
+     }
+ 
+-    bool Plan(Vector3 goal,bool patrolGoal=false,bool outsideFinal=false)
++    void Footsteps()
++    {
++        Vector3 now=player.Feet;
++        Vector3 delta=now-previousFeet;
++        previousFeet=now;
++        bool valid=haveFeet && step==Step.Free && player.Player.IsControllable &&
++                   player.Driver.IsGrounded && !IsPlayerConcealed && (!chase.Cellar || !chase.Cellar.Duck);
++        haveFeet=true;
++        float distance=Vector3.ProjectOnPlane(delta,Vector3.up).magnitude;
++        float speed=distance/Mathf.Max(.001f,Time.deltaTime);
++        // Ignore teleports, guided interactions, and airborne movement.
++        if(!valid || distance>1.1f || speed>8f || speed<.25f){footDistance=0;return;}
++        footDistance+=distance;
++        if(footDistance<.72f)return;
++        footDistance=0;
++        ShrekNoise.Emit(now,Mathf.Lerp(2.5f,10.5f,Mathf.InverseLerp(.35f,4.4f,speed)));
++    }
++    bool CanHear(Vector3 point,float radius)
++    {
++        if(Vector3.Distance(guard.position,point)>radius ||
++           Mathf.Abs(guard.position.y-point.y)>2.2f)return false;
++        var filter=new NavMeshQueryFilter{agentTypeID=agent.agentTypeID,areaMask=agent.areaMask};
++        if(!NavMesh.SamplePosition(point,out var sample,1.15f,filter) ||
++           Mathf.Abs(sample.position.y-point.y)>1.05f || InsideFinalRoom(sample.position))return false;
++        if(!agent.CalculatePath(sample.position,hearingPath) || hearingPath.status!=NavMeshPathStatus.PathComplete)return false;
++        // Require actual open corridor segments, not just a straight distance
++        // through walls (including baked paths through currently closed doors).
++        Vector3 from=guard.position;
++        float travelled=0;
++        foreach(var corner in hearingPath.corners)
++        {
++            travelled+=Vector3.Distance(from,corner);
++            if(travelled>radius || InsideFinalRoom(corner) ||
++               !Clear(from+Vector3.up*.72f,corner+Vector3.up*.72f))return false;
++            from=corner;
++        }
++        travelled+=Vector3.Distance(from,point);
++        return travelled<=radius &&
++            Clear(from+Vector3.up*.72f,point+Vector3.up*.72f);
++    }
++    void BeginEvidence(Vector3 point)
++    {
++        StartSearch();
++        evidence=point;investigating=firstEvidence=true;nearbySearches=3;
++        heading=pass=false;past=Vector3.zero;pauseUntil=0;
++        if(!agent.isOnOffMeshLink)agent.ResetPath();
++    }
++    void CancelEvidence()
++    {
++        investigating=firstEvidence=false;nearbySearches=0;pauseUntil=0;
++    }
++    bool NavigateEvidence()
++    {
++        if(!investigating)return false;
++        if(heading)
++        {
++            if(agent.pathPending)return true;
++            float distance=agent.remainingDistance;
++            blockedFor=distance<lastDistance-.035f?0:blockedFor+.2f;
++            lastDistance=distance;
++            if(agent.hasPath && !agent.isPathStale &&
++               agent.pathStatus==NavMeshPathStatus.PathComplete && Range(guard.position,waypoint)>.5f &&
++               blockedFor<3f)return true;
++            agent.ResetPath();heading=false;
++            pauseUntil=Time.time+Random.Range(.55f,1.15f);
++        }
++        if(Time.time<pauseUntil)
++        {
++            // Observable brief scan before continuing. Do not set isStopped:
++            // that flag also suppresses sight in the existing combat code.
++            guard.Rotate(0,22f,0);
++            return true;
++        }
++        if(firstEvidence)
++        {
++            firstEvidence=false;
++            if(Range(guard.position,evidence)>.6f && Plan(evidence,false,true,25f))return true;
++        }
++        if(nearbySearches>0)
++        {
++            nearbySearches--;
++            for(int i=0;i<9;i++)
++            {
++                Vector2 offset=Random.insideUnitCircle.normalized*Random.Range(2.4f,6.8f);
++                Vector3 target=evidence+new Vector3(offset.x,0,offset.y);
++                if(Plan(target,true,true,13f))return true;
++            }
++            return true;
++        }
++        CancelEvidence();
++        return false;
++    }
++
++    bool Plan(Vector3 goal,bool patrolGoal=false,bool outsideFinal=false,float maxPath=float.PositiveInfinity)
+     {
+         var filter=new NavMeshQueryFilter{agentTypeID=agent.agentTypeID,areaMask=agent.areaMask};
+         if(!NavMesh.SamplePosition(goal,out var sample,1.15f,filter)) return false;
+@@ -508,6 +662,13 @@ internal sealed class WardrobeDirector
+         if((patrolGoal || outsideFinal) && !InsideFinalRoom(guard.position))
+             foreach(var corner in path.corners)
+                 if(InsideFinalRoom(corner))return false;
++        if(!float.IsPositiveInfinity(maxPath))
++        {
++            float length=0;
++            Vector3 previous=guard.position;
++            foreach(var corner in path.corners){length+=Vector3.Distance(previous,corner);previous=corner;}
++            if(length>maxPath)return false;
++        }
+         if(!agent.SetPath(path))return false;
+         waypoint=sample.position; heading=true;
+         if(!witnessed){lastDistance=float.MaxValue;blockedFor=0;}
+@@ -634,6 +795,7 @@ internal sealed class WardrobeDirector
+             }
+             return;
+         }
++        if(NavigateEvidence())return;
+         if(heading)
+         {
+             if(agent.pathPending)return;
+@@ -739,7 +901,8 @@ internal sealed class WardrobeDirector
+         if(Occupied && player && player.Driver!=null)player.Driver.SetPosition(Outside);
+         if(current!=null)current.Open(0);
+         Unlock();EndFinalVisit();StopSearch();State(Step.Free);focus=null;witnessed=false;
+-        haveRoomFeet=false;entranceSeenAt=-100f;
++        haveRoomFeet=haveFeet=haveLastSeen=false;entranceSeenAt=-100f;
++        footDistance=0;noiseCursor=ShrekNoise.Latest;CancelEvidence();
+         if(!agent || !agent.isActiveAndEnabled || !agent.isOnNavMesh || !agent.isOnOffMeshLink)
+             RemoveFinalDoorLink();
+     }
