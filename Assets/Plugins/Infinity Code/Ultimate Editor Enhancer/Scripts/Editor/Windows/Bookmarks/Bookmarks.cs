@@ -468,7 +468,11 @@ namespace InfinityCode.UltimateEditorEnhancer.Windows
             {
                 if (item.target is GameObject)
                 {
+#if UNITY_6000_7_OR_NEWER
+                    bool isLoading = AssetPreview.IsLoadingAssetPreview(item.target.GetEntityId());
+#else
                     bool isLoading = AssetPreview.IsLoadingAssetPreview(item.target.GetInstanceID());
+#endif
                     if (isLoading)
                     {
                         item.preview = EditorResources.prefabTexture;

@@ -43,7 +43,11 @@ namespace GameCreator.Editor.VisualScripting
                 : string.Empty;
             
             ProjectWindowUtil.StartNameEditingIfProjectWindowExists(
+#if UNITY_6000_7_OR_NEWER
+                EntityId.None, nameEditScript, fileName,
+#else
                 0, nameEditScript, fileName,
+#endif
                 icon, templatePath
             );
 
@@ -69,11 +73,19 @@ namespace GameCreator.Editor.VisualScripting
         
         // EDIT NAME CLASS: -----------------------------------------------------------------------
 
+#if UNITY_6000_7_OR_NEWER
+        internal class NameEditScript : AssetCreationEndAction
+#else
         internal class NameEditScript : EndNameEditAction
+#endif
         {
             public string Namespace { private get; set; } = string.Empty;
             
+#if UNITY_6000_7_OR_NEWER
+            public override void Action(EntityId entityId, string filePath, string resourceFilePath)
+#else
             public override void Action(int instanceId, string filePath, string resourceFilePath)
+#endif
             {
                 string fullFilePath = Path.GetFullPath(filePath);
                 string content = File.ReadAllText(PathUtils.PathForOS(resourceFilePath));

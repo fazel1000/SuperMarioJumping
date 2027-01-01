@@ -23,12 +23,21 @@ namespace InfinityCode.UltimateEditorEnhancer
 
         static HierarchyItemDrawer()
         {
+#if UNITY_6000_7_OR_NEWER
+            EditorApplication.hierarchyWindowItemByEntityIdOnGUI -= OnHierarchyItemGUI;
+            EditorApplication.hierarchyWindowItemByEntityIdOnGUI += OnHierarchyItemGUI;
+#else
             EditorApplication.hierarchyWindowItemOnGUI -= OnHierarchyItemGUI;
             EditorApplication.hierarchyWindowItemOnGUI += OnHierarchyItemGUI;
+#endif
             item = new HierarchyItem();
         }
 
+#if UNITY_6000_7_OR_NEWER
+        private static void OnHierarchyItemGUI(EntityId id, Rect rect)
+#else
         private static void OnHierarchyItemGUI(int id, Rect rect)
+#endif
         {
             if (listeners == null) return;
 
@@ -45,6 +54,7 @@ namespace InfinityCode.UltimateEditorEnhancer
             }
 
             lastInteractedHierarchy = SceneHierarchyWindowRef.GetLastInteractedHierarchy();
+            if (lastInteractedHierarchy == null) return;
             searchFilter = SceneHierarchyWindowRef.GetSearchFilter(lastInteractedHierarchy);
             item.Set(id, rect);
 

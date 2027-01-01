@@ -198,7 +198,7 @@ namespace InfinityCode.UltimateEditorEnhancer.InspectorTools
             if (editor == null || editor.target == null) return;
             if (!Prefs.inspectorBarShowMaterials && editor.target is Material) return;
 
-            int id = editor.target.GetInstanceID();
+            int id = UEEObjectIds.Key(editor.target);
             ContentWrapper wrapper;
 
             GUIStyle normalStyle = EditorStyles.toolbarButton;
@@ -338,7 +338,7 @@ namespace InfinityCode.UltimateEditorEnhancer.InspectorTools
             else s.x = 25;
 
             wrapper.width = s.x;
-            contentCache.Add(editor.target.GetInstanceID(), wrapper);
+            contentCache.Add(UEEObjectIds.Key(editor.target), wrapper);
             return wrapper;
         }
 

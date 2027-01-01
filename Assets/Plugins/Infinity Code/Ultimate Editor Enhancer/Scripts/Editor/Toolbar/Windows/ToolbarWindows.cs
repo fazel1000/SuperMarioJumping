@@ -109,7 +109,11 @@ namespace InfinityCode.UltimateEditorEnhancer.Tools
                             {
                                 if (Selection.activeGameObject != null)
                                 {
+#if UNITY_6000_7_OR_NEWER
+                                    SceneHierarchyWindowRef.SetExpandedRecursive(newWindow, Selection.activeGameObject.GetEntityId(), true);
+#else
                                     SceneHierarchyWindowRef.SetExpandedRecursive(newWindow, Selection.activeGameObject.GetInstanceID(), true);
+#endif
                                 }
                                 else
                                 {

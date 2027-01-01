@@ -125,14 +125,10 @@ namespace InfinityCode.UltimateEditorEnhancer
             rectTransforms.Clear();
             hasBounds = false;
 
-            int[] instanceIDs = Selection.instanceIDs;
-
             bool isFirst = true;
 
-            foreach (int instanceID in instanceIDs)
+            foreach (GameObject gameObject in Selection.gameObjects)
             {
-                GameObject gameObject = EditorUtility.InstanceIDToObject(instanceID) as GameObject;
-
                 if (gameObject == null || gameObject.scene.name == null) continue;
 
                 Renderer[] rs = gameObject.GetComponentsInChildren<Renderer>();

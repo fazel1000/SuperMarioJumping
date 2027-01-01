@@ -86,7 +86,7 @@ namespace InfinityCode.UltimateEditorEnhancer.SceneTools
             if (view == null) return null;
             
             SceneViewItem r;
-            return sceneViewItems.TryGetValue(view.GetInstanceID(), out r) ? r : null;
+            return sceneViewItems.TryGetValue(UEEObjectIds.Key(view), out r) ? r : null;
         }
 
         public static void Highlight(GameObject go)
@@ -116,7 +116,7 @@ namespace InfinityCode.UltimateEditorEnhancer.SceneTools
         private static void OnSceneGUI(SceneView view)
         {
             SceneViewItem sceneViewItem = null;
-            sceneViewItems.TryGetValue(view.GetInstanceID(), out sceneViewItem);
+            sceneViewItems.TryGetValue(UEEObjectIds.Key(view), out sceneViewItem);
 
             if (sceneViewItem != null && WindowsHelper.mouseOverWindow != view)
             {
@@ -135,7 +135,7 @@ namespace InfinityCode.UltimateEditorEnhancer.SceneTools
             if (sceneViewItem == null)
             {
                 sceneViewItem = new SceneViewItem();
-                sceneViewItems.Add(view.GetInstanceID(), sceneViewItem);
+                sceneViewItems.Add(UEEObjectIds.Key(view), sceneViewItem);
             }
 
             Event e = Event.current;

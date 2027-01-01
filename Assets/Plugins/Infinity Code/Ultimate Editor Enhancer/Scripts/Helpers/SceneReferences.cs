@@ -29,7 +29,7 @@ namespace InfinityCode.UltimateEditorEnhancer
             {
                 if (_bookmarkIDs == null)
                 {
-                    IEnumerable<int> ids = bookmarks.Where(b => b.target != null).Select(b => b.target.GetInstanceID());
+                    IEnumerable<int> ids = bookmarks.Where(b => b.target != null).Select(b => UEEObjectIds.Key(b.target));
                     _bookmarkIDs = new HashSet<int>(ids);
                 }
 

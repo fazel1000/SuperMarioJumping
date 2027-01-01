@@ -233,8 +233,8 @@ namespace InfinityCode.UltimateEditorEnhancer.JSON
 #if UNITY_EDITOR
             else if (t.IsSubclassOf(typeof(UnityEngine.Object)))
             {
-                int id = (int)(long)item;
-                if (id != 0) cv = UnityEditor.EditorUtility.InstanceIDToObject(id);
+                long id = (long)item;
+                if (id != 0) cv = UEEObjectIds.Decode(id);
                 else cv = null;
             }
 #endif
@@ -765,7 +765,7 @@ namespace InfinityCode.UltimateEditorEnhancer.JSON
             if (obj.GetType().IsEnum) return new JsonValue(Enum.GetName(obj.GetType(), obj));
             if (obj is Object)
             {
-                if (!includeChildren || !(obj is Component || obj is ScriptableObject)) return new JsonValue((obj as Object).GetInstanceID());
+                if (!includeChildren || !(obj is Component || obj is ScriptableObject)) return new JsonValue(UEEObjectIds.Encode(obj as Object));
             }
 
             if (obj is IDictionary)

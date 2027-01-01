@@ -274,7 +274,11 @@ namespace InfinityCode.UltimateEditorEnhancer.Windows
         {
             Rect r1 = new Rect(r.x + 6, r.y + 6, 32, 32);
 
+#if UNITY_6000_7_OR_NEWER
+            bool isLoadingAssetPreview = AssetPreview.IsLoadingAssetPreview(component.GetEntityId());
+#else
             bool isLoadingAssetPreview = AssetPreview.IsLoadingAssetPreview(component.GetInstanceID());
+#endif
             Texture2D texture2D = AssetPreview.GetAssetPreview(component);
             if (texture2D == null)
             {
@@ -345,7 +349,11 @@ namespace InfinityCode.UltimateEditorEnhancer.Windows
                     destroyAnyway = true;
                     editor = Editor.CreateEditor(component);
                     TerrainInspectorRef.SetActiveTerrainInspectorInstance(editor);
+#if UNITY_6000_7_OR_NEWER
+                    TerrainInspectorRef.SetActiveTerrainInspector(editor.GetEntityId());
+#else
                     TerrainInspectorRef.SetActiveTerrainInspector(editor.GetInstanceID());
+#endif
                 }
             }
             else

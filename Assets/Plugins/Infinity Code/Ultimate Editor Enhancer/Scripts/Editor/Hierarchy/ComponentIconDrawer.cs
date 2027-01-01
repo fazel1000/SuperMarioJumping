@@ -138,10 +138,10 @@ namespace InfinityCode.UltimateEditorEnhancer.HierarchyTools
 
             List<Item> cachedItems;
             if (cache == null) cache = new Dictionary<int, List<Item>>();
-            else if (cache.TryGetValue(target.GetInstanceID(), out cachedItems)) return cachedItems;
+            else if (cache.TryGetValue(UEEObjectIds.Key(target), out cachedItems)) return cachedItems;
             cachedItems = new List<Item>();
             UpdateItems(rect, target, cachedItems);
-            cache.Add(target.GetInstanceID(), cachedItems);
+            cache.Add(UEEObjectIds.Key(target), cachedItems);
             return cachedItems;
         }
 

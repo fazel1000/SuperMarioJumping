@@ -227,11 +227,11 @@ namespace InfinityCode.UltimateEditorEnhancer.SceneTools
 
             samePositionX = samePositionY = samePositionZ = sameRotationX = sameRotationY = sameRotationZ = sameScaleX = sameScaleY = sameScaleZ = true;
 
-            int[] instanceIDs = Selection.instanceIDs;
+            GameObject[] selectedObjects = Selection.gameObjects;
 
-            for (int i = 0; i < instanceIDs.Length; i++)
+            for (int i = 0; i < selectedObjects.Length; i++)
             {
-                GameObject go = EditorUtility.InstanceIDToObject(instanceIDs[i]) as GameObject;
+                GameObject go = selectedObjects[i];
                 if (go == null || go.scene.name == null) continue;
 
                 if (firstTransform == null)

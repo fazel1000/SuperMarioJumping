@@ -628,7 +628,11 @@ namespace GameCreator.Editor.Common
             
             return string.Format(
                 KEY_EXPANDED, 
+#if UNITY_6000_7_OR_NEWER
+                property.serializedObject.targetObject.GetEntityId(),
+#else
                 property.serializedObject.targetObject.GetInstanceID(),
+#endif
                 property.propertyPath
             );
         }

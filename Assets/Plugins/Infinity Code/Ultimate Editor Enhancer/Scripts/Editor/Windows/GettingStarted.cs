@@ -10,6 +10,11 @@ using System.Text;
 using InfinityCode.UltimateEditorEnhancer.JSON;
 using UnityEditor;
 using UnityEditor.IMGUI.Controls;
+#if UNITY_6000_7_OR_NEWER
+using TreeView = UnityEditor.IMGUI.Controls.TreeView<int>;
+using TreeViewState = UnityEditor.IMGUI.Controls.TreeViewState<int>;
+using TreeViewItem = UnityEditor.IMGUI.Controls.TreeViewItem<int>;
+#endif
 using UnityEngine;
 
 namespace InfinityCode.UltimateEditorEnhancer.Windows

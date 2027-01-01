@@ -4,6 +4,9 @@
 using System;
 using System.Reflection;
 using UnityEditor.IMGUI.Controls;
+#if UNITY_6000_7_OR_NEWER
+using TreeViewState = UnityEditor.IMGUI.Controls.TreeViewState<UnityEngine.EntityId>;
+#endif
 using Object = UnityEngine.Object;
 
 namespace InfinityCode.UltimateEditorEnhancer.UnityTypes

@@ -80,7 +80,7 @@ namespace InfinityCode.UltimateEditorEnhancer.ComponentHeader
             if (target == null) return;
             if (target.gameObject.scene.name == null) return;
 
-            int instanceID = target.GetInstanceID();
+            long instanceID = UEEObjectIds.Encode(target);
             string path = property.propertyPath;
 
             SerializedProperty prop = property.Copy();
@@ -122,15 +122,15 @@ namespace InfinityCode.UltimateEditorEnhancer.ComponentHeader
             foreach (KeyValuePair<string, object> pair in savedFields)
             {
                 string[] parts = pair.Key.Split(new[]{FieldSeparator}, StringSplitOptions.None);
-                int id;
-                if (!int.TryParse(parts[0], out id)) continue;
+                if (parts.Length != 2 || !long.TryParse(parts[0], out long id)) continue;
 
-                Object obj = EditorUtility.InstanceIDToObject(id);
+                Object obj = UEEObjectIds.Decode(id);
                 if (obj == null) continue;
 
                 Undo.RecordObject(obj, "Set saved state");
                 SerializedObject so = new SerializedObject(obj);
                 SerializedProperty prop = so.FindProperty(parts[1]);
+                if (prop == null) continue;
                 so.Update();
                 SerializedPropertyHelper.SetBoxedValue(prop, pair.Value);
                 so.ApplyModifiedProperties();
@@ -149,7 +149,7 @@ namespace InfinityCode.UltimateEditorEnhancer.ComponentHeader
             {
                 do
                 {
-                    savedFields[component.GetInstanceID() + FieldSeparator + p.propertyPath] = SerializedPropertyHelper.GetBoxedValue(p.Copy());
+                    savedFields[UEEObjectIds.Encode(component) + FieldSeparator + p.propertyPath] = SerializedPropertyHelper.GetBoxedValue(p.Copy());
                 } while (p.NextVisible(true));
             }
 

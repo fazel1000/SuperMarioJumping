@@ -4,24 +4,34 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
 
+#if UNITY_6000_7_OR_NEWER
+using PropertyTargetId = UnityEngine.EntityId;
+#else
+using PropertyTargetId = System.Int32;
+#endif
+
 namespace GameCreator.Editor.Common
 {
     public abstract class PropertyEditor : PropertyDrawer
     {
         public struct PropertyKey : IEqualityComparer<PropertyKey> 
         {
-            private readonly int instanceId;
+            private readonly PropertyTargetId instanceId;
             private readonly string propertyPath;
             
             // CONSTRUCTORS: ----------------------------------------------------------------------
 
             public PropertyKey(SerializedProperty property)
             {
+#if UNITY_6000_7_OR_NEWER
+                this.instanceId = property.serializedObject.targetObject.GetEntityId();
+#else
                 this.instanceId = property.serializedObject.targetObject.GetInstanceID();
+#endif
                 this.propertyPath = property.propertyPath;
             }
 
-            public PropertyKey(int instanceId, string propertyPath)
+            public PropertyKey(PropertyTargetId instanceId, string propertyPath)
             {
                 this.instanceId = instanceId;
                 this.propertyPath = propertyPath;

@@ -1,0 +1,676 @@
+diff --git a/Assets/Plugins/GameCreator/Packages/Core/Runtime/Characters/Features/Interaction/Components/InteractionTracker.cs b/Assets/Plugins/GameCreator/Packages/Core/Runtime/Characters/Features/Interaction/Components/InteractionTracker.cs
+index cf71390..506f7c2 100644
+--- a/Assets/Plugins/GameCreator/Packages/Core/Runtime/Characters/Features/Interaction/Components/InteractionTracker.cs
++++ b/Assets/Plugins/GameCreator/Packages/Core/Runtime/Characters/Features/Interaction/Components/InteractionTracker.cs
+@@ -37,7 +37,7 @@ namespace GameCreator.Runtime.Characters
+         private void Awake()
+         {
+             this.hideFlags = FLAGS;
+-            this.m_InstanceID = this.gameObject.GetInstanceID();
++            this.m_InstanceID = GameCreator.Runtime.Common.GCSessionIds.Key(this.gameObject);
+         }
+ 
+         private void OnEnable()
+diff --git a/Assets/Plugins/GameCreator/Packages/Core/Runtime/Characters/Features/Props/Props.cs b/Assets/Plugins/GameCreator/Packages/Core/Runtime/Characters/Features/Props/Props.cs
+index 99e0a37..964f4b4 100644
+--- a/Assets/Plugins/GameCreator/Packages/Core/Runtime/Characters/Features/Props/Props.cs
++++ b/Assets/Plugins/GameCreator/Packages/Core/Runtime/Characters/Features/Props/Props.cs
+@@ -67,14 +67,14 @@ namespace GameCreator.Runtime.Characters
+         public bool HasInstance(GameObject instance)
+         {
+             if (instance == null) return false;
+-            int instanceID = instance.GetInstanceID();
++            int instanceID = GameCreator.Runtime.Common.GCSessionIds.Key(instance);
+             
+             foreach (KeyValuePair<int, List<IProp>> entry in this.m_Props)
+             {
+                 foreach (IProp prop in entry.Value)
+                 {
+                     if (prop.Instance == null) continue;
+-                    if (prop.Instance.GetInstanceID() == instanceID) return true;
++                    if (GameCreator.Runtime.Common.GCSessionIds.Key(prop.Instance) == instanceID) return true;
+                 }
+             }
+ 
+@@ -96,7 +96,7 @@ namespace GameCreator.Runtime.Characters
+         {
+             if (prefab == null) return null;
+             
+-            int instanceID = prefab.GetInstanceID();
++            int instanceID = GameCreator.Runtime.Common.GCSessionIds.Key(prefab);
+             if (!this.m_Props.TryGetValue(instanceID, out List<IProp> props))
+             {
+                 props = new List<IProp>();
+@@ -129,7 +129,7 @@ namespace GameCreator.Runtime.Characters
+         {
+             if (instance == null) return null;
+             
+-            int instanceID = instance.GetInstanceID();
++            int instanceID = GameCreator.Runtime.Common.GCSessionIds.Key(instance);
+             if (!this.m_Props.TryGetValue(instanceID, out List<IProp> props))
+             {
+                 props = new List<IProp>();
+@@ -157,7 +157,7 @@ namespace GameCreator.Runtime.Characters
+         public void RemovePrefab(GameObject prefab)
+         {
+             if (prefab == null) return;
+-            int instanceID = prefab.GetInstanceID();
++            int instanceID = GameCreator.Runtime.Common.GCSessionIds.Key(prefab);
+             
+             if (!this.m_Props.TryGetValue(instanceID, out List<IProp> props)) return;
+             if (props.Count <= 0) return;
+@@ -182,7 +182,7 @@ namespace GameCreator.Runtime.Characters
+         public void RemovePrefab(GameObject prefab, int instanceID)
+         {
+             if (prefab == null) return;
+-            int prefabInstanceID = prefab.GetInstanceID();
++            int prefabInstanceID = GameCreator.Runtime.Common.GCSessionIds.Key(prefab);
+ 
+             if (!this.m_Props.TryGetValue(prefabInstanceID, out List<IProp> props)) return;
+             if (props.Count <= 0) return;
+@@ -192,7 +192,7 @@ namespace GameCreator.Runtime.Characters
+                 IProp prop = props[i];
+                 
+                 if (prop.Instance == null) continue;
+-                if (prop.Instance.GetInstanceID() != instanceID) continue;
++                if (GameCreator.Runtime.Common.GCSessionIds.Key(prop.Instance) != instanceID) continue;
+ 
+                 Transform bone = prop.Bone;
+ 
+@@ -214,7 +214,7 @@ namespace GameCreator.Runtime.Characters
+         public void RemoveInstance(GameObject instance)
+         {
+             if (instance == null) return;
+-            int instanceID = instance.GetInstanceID();
++            int instanceID = GameCreator.Runtime.Common.GCSessionIds.Key(instance);
+             
+             if (!this.m_Props.TryGetValue(instanceID, out List<IProp> props)) return;
+             if (props.Count <= 0) return;
+@@ -240,7 +240,7 @@ namespace GameCreator.Runtime.Characters
+         public GameObject DropPrefab(GameObject prefab)
+         {
+             if (prefab == null) return null;
+-            int instanceID = prefab.GetInstanceID();
++            int instanceID = GameCreator.Runtime.Common.GCSessionIds.Key(prefab);
+ 
+             if (!this.m_Props.TryGetValue(instanceID, out List<IProp> props)) return null;
+             if (props.Count <= 0) return null;
+@@ -269,7 +269,7 @@ namespace GameCreator.Runtime.Characters
+         public GameObject DropPrefab(GameObject prefab, int instanceID)
+         {
+             if (prefab == null) return null;
+-            int prefabInstanceID = prefab.GetInstanceID();
++            int prefabInstanceID = GameCreator.Runtime.Common.GCSessionIds.Key(prefab);
+ 
+             if (!this.m_Props.TryGetValue(prefabInstanceID, out List<IProp> props)) return null;
+             if (props.Count <= 0) return null;
+@@ -279,7 +279,7 @@ namespace GameCreator.Runtime.Characters
+                 IProp prop = props[i];
+                 
+                 if (prop.Instance == null) continue;
+-                if (prop.Instance.GetInstanceID() != instanceID) continue;
++                if (GameCreator.Runtime.Common.GCSessionIds.Key(prop.Instance) != instanceID) continue;
+ 
+                 Transform bone = prop.Bone;
+                 GameObject instance = prop.Instance;
+@@ -304,7 +304,7 @@ namespace GameCreator.Runtime.Characters
+         public void DropInstance(GameObject instance)
+         {
+             if (instance == null) return;
+-            int instanceID = instance.GetInstanceID();
++            int instanceID = GameCreator.Runtime.Common.GCSessionIds.Key(instance);
+             
+             if (!this.m_Props.TryGetValue(instanceID, out List<IProp> props)) return;
+             if (props.Count <= 0) return;
+@@ -447,7 +447,7 @@ namespace GameCreator.Runtime.Characters
+         {
+             if (prefab == null) return null;
+             
+-            int instanceID = prefab.GetInstanceID();
++            int instanceID = GameCreator.Runtime.Common.GCSessionIds.Key(prefab);
+             if (!this.m_Props.TryGetValue(instanceID, out List<IProp> props))
+             {
+                 props = new List<IProp>();
+@@ -470,7 +470,7 @@ namespace GameCreator.Runtime.Characters
+         public void RemoveSkinMesh(GameObject prefab)
+         {
+             if (prefab == null) return;
+-            int instanceID = prefab.GetInstanceID();
++            int instanceID = GameCreator.Runtime.Common.GCSessionIds.Key(prefab);
+             
+             if (!this.m_Props.TryGetValue(instanceID, out List<IProp> props)) return;
+             if (props.Count <= 0) return;
+diff --git a/Assets/Plugins/GameCreator/Packages/Core/Runtime/Characters/Features/Ragdoll/Default/RagdollDefault.cs b/Assets/Plugins/GameCreator/Packages/Core/Runtime/Characters/Features/Ragdoll/Default/RagdollDefault.cs
+index 728269a..20c9df5 100644
+--- a/Assets/Plugins/GameCreator/Packages/Core/Runtime/Characters/Features/Ragdoll/Default/RagdollDefault.cs
++++ b/Assets/Plugins/GameCreator/Packages/Core/Runtime/Characters/Features/Ragdoll/Default/RagdollDefault.cs
+@@ -208,7 +208,7 @@ namespace GameCreator.Runtime.Characters
+             Skeleton skeleton = this.m_BoneRack.Skeleton;
+             if (skeleton == null) return;
+ 
+-            int modelID = character.Animim.Animator.gameObject.GetInstanceID();
++            int modelID = GameCreator.Runtime.Common.GCSessionIds.Key(character.Animim.Animator.gameObject);
+             if (modelID == this.m_CurrentModelID && !force) return;
+ 
+             this.m_Bones = skeleton.Refresh(character);
+diff --git a/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Pool/PoolData.cs b/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Pool/PoolData.cs
+index add2d6a..4d1cd2c 100644
+--- a/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Pool/PoolData.cs
++++ b/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Pool/PoolData.cs
+@@ -27,7 +27,7 @@ namespace GameCreator.Runtime.Common
+ 
+         public PoolData(GameObject prefab, int count)
+         {
+-            this.m_CollectionId = prefab.GetInstanceID();
++            this.m_CollectionId = GameCreator.Runtime.Common.GCSessionIds.Key(prefab);
+             this.m_Prefab = prefab;
+             this.m_Container = new GameObject(string.Format(CONTAINER_NAME, prefab.name)).transform;
+             
+@@ -64,7 +64,7 @@ namespace GameCreator.Runtime.Common
+             PoolInstance instance = this.m_ReadyInstances[0];
+             this.m_ReadyInstances.RemoveAt(0);
+             
+-            int instanceId = instance.GetInstanceID();
++            int instanceId = GameCreator.Runtime.Common.GCSessionIds.Key(instance);
+             this.m_RunningInstances[instanceId] = instance;
+             
+             instance.transform.SetPositionAndRotation(position, rotation);
+@@ -139,7 +139,7 @@ namespace GameCreator.Runtime.Common
+         
+         internal void OnDisableInstance(PoolInstance instance)
+         {
+-            int instanceId = instance.GetInstanceID();
++            int instanceId = GameCreator.Runtime.Common.GCSessionIds.Key(instance);
+             if (this.m_RunningInstances.Remove(instanceId))
+             {
+                 this.m_ReadyInstances.Add(instance);
+@@ -148,7 +148,7 @@ namespace GameCreator.Runtime.Common
+         
+         internal void OnDestroyInstance(PoolInstance instance)
+         {
+-            int instanceId = instance.GetInstanceID();
++            int instanceId = GameCreator.Runtime.Common.GCSessionIds.Key(instance);
+             
+             this.m_RunningInstances.Remove(instanceId);
+             this.m_ReadyInstances.Remove(instance);
+diff --git a/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Pool/PoolManager.cs b/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Pool/PoolManager.cs
+index 2b329a1..e78ec08 100644
+--- a/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Pool/PoolManager.cs
++++ b/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Pool/PoolManager.cs
+@@ -25,7 +25,7 @@ namespace GameCreator.Runtime.Common
+         public GameObject GetLastPicked(GameObject prefab)
+         {
+             if (prefab == null) return null;
+-            return this.Collection.TryGetValue(prefab.GetInstanceID(), out PoolData data)
++            return this.Collection.TryGetValue(GameCreator.Runtime.Common.GCSessionIds.Key(prefab), out PoolData data)
+                 ? data.LastGet
+                 : null;
+         }
+@@ -33,7 +33,7 @@ namespace GameCreator.Runtime.Common
+         public GameObject Pick(GameObject prefab, int count, float duration = -1f)
+         {
+             if (prefab == null) return null;
+-            int instanceID = prefab.GetInstanceID();
++            int instanceID = GameCreator.Runtime.Common.GCSessionIds.Key(prefab);
+ 
+             if (!this.Collection.ContainsKey(instanceID)) this.CreatePool(prefab, count);
+             return this.Collection[instanceID].Get(Vector3.zero, Quaternion.identity, duration);
+@@ -42,7 +42,7 @@ namespace GameCreator.Runtime.Common
+         public GameObject Pick(GameObject prefab, Vector3 position, Quaternion rotation, int count, float duration = -1f)
+         {
+             if (prefab == null) return null;
+-            int instanceID = prefab.GetInstanceID();
++            int instanceID = GameCreator.Runtime.Common.GCSessionIds.Key(prefab);
+ 
+             if (!this.Collection.ContainsKey(instanceID)) this.CreatePool(prefab, count);
+             return this.Collection[instanceID].Get(position, rotation, duration);
+@@ -57,7 +57,7 @@ namespace GameCreator.Runtime.Common
+         public void Prewarm(GameObject prefab, int count)
+         {
+             if (prefab == null) return;
+-            int instanceID = prefab.GetInstanceID();
++            int instanceID = GameCreator.Runtime.Common.GCSessionIds.Key(prefab);
+             
+             if (this.Collection.TryGetValue(instanceID, out PoolData pool))
+             {
+@@ -75,7 +75,7 @@ namespace GameCreator.Runtime.Common
+         public void Dispose(GameObject prefab)
+         {
+             if (prefab == null) return;
+-            int instanceID = prefab.GetInstanceID();
++            int instanceID = GameCreator.Runtime.Common.GCSessionIds.Key(prefab);
+             
+             if (this.Collection.TryGetValue(instanceID, out PoolData pool))
+             {
+@@ -86,7 +86,7 @@ namespace GameCreator.Runtime.Common
+         public void DontDestroyOnLoadPool(GameObject prefab)
+         {
+             if (prefab == null) return;
+-            int instanceID = prefab.GetInstanceID();
++            int instanceID = GameCreator.Runtime.Common.GCSessionIds.Key(prefab);
+             
+             if (this.Collection.TryGetValue(instanceID, out PoolData pool))
+             {
+@@ -98,7 +98,7 @@ namespace GameCreator.Runtime.Common
+ 
+         private void CreatePool(GameObject prefab, int count)
+         {
+-            int instanceID = prefab.GetInstanceID();
++            int instanceID = GameCreator.Runtime.Common.GCSessionIds.Key(prefab);
+             this.Collection.Add(instanceID, new PoolData(prefab, count));
+         }
+         
+diff --git a/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Structures/SpatialHash/Interfaces/ISpatialHash.cs b/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Structures/SpatialHash/Interfaces/ISpatialHash.cs
+index 53b4bf2..04e377c 100644
+--- a/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Structures/SpatialHash/Interfaces/ISpatialHash.cs
++++ b/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Structures/SpatialHash/Interfaces/ISpatialHash.cs
+@@ -6,6 +6,6 @@ namespace GameCreator.Runtime.Common
+     {
+         sealed Vector3 Position => ((Component) this).transform.position;
+ 
+-        sealed int UniqueCode => ((Component) this).transform.GetInstanceID();
++        sealed int UniqueCode => GameCreator.Runtime.Common.GCSessionIds.Key(((Component) this).transform);
+     }
+ }
+\ No newline at end of file
+diff --git a/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Utilities/Animation/Tween/Tween.cs b/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Utilities/Animation/Tween/Tween.cs
+index 7ef3e13..6395ea8 100644
+--- a/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Utilities/Animation/Tween/Tween.cs
++++ b/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Utilities/Animation/Tween/Tween.cs
+@@ -75,7 +75,7 @@ namespace GameCreator.Runtime.Common
+             string typeName = type.Name.ToLowerInvariant();
+             string memberName = member.ToLowerInvariant();
+             
+-            return $"{typeName}.{instance.GetInstanceID()}.{memberName}".GetHashCode();
++            return $"{typeName}.{GameCreator.Runtime.Common.GCSessionIds.Key(instance)}.{memberName}".GetHashCode();
+         }
+     }
+ }
+\ No newline at end of file
+diff --git a/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Utilities/Runners/Runners/TRunner.cs b/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Utilities/Runners/Runners/TRunner.cs
+index 4f20ba3..cfd8aa3 100644
+--- a/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Utilities/Runners/Runners/TRunner.cs
++++ b/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Utilities/Runners/Runners/TRunner.cs
+@@ -40,7 +40,7 @@ namespace GameCreator.Runtime.Common
+                 hideFlags = TEMPLATE_FLAGS
+             };
+ 
+-            container.name = container.GetInstanceID().ToString();
++            container.name = GameCreator.Runtime.Common.GCSessionIds.Key(container).ToString();
+             template.transform.SetParent(container.transform);
+             
+             TRunnerType runner = template.Add<TRunnerType>();
+@@ -63,7 +63,7 @@ namespace GameCreator.Runtime.Common
+                 rotation = config.Location.Parent.rotation * rotation;
+             }
+ 
+-            int templateHash = template.GetInstanceID();
++            int templateHash = GameCreator.Runtime.Common.GCSessionIds.Key(template);
+             if (!Pool.ContainsKey(templateHash))
+             {
+                 template.transform.parent.gameObject.name = config.Name;
+@@ -91,7 +91,7 @@ namespace GameCreator.Runtime.Common
+             if (runner == null) return;
+             if (runner.Template == null) Destroy(runner.gameObject);
+             
+-            if (Pool.TryGetValue(runner.Template.GetInstanceID(), out RunnerPool runnerPool))
++            if (Pool.TryGetValue(GameCreator.Runtime.Common.GCSessionIds.Key(runner.Template), out RunnerPool runnerPool))
+             {
+                 runnerPool.Restore(runner.gameObject);
+             }
+diff --git a/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Utilities/Utils/CacheUtils.cs b/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Utilities/Utils/CacheUtils.cs
+index 0b67f47..6c22f4c 100644
+--- a/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Utilities/Utils/CacheUtils.cs
++++ b/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Utilities/Utils/CacheUtils.cs
+@@ -80,7 +80,7 @@ namespace GameCreator.Runtime.Common
+         public static Component Get(this GameObject gameObject, Type type)
+         {
+             if (gameObject == null) return null;
+-            int instanceID = gameObject.GetInstanceID();
++            int instanceID = GameCreator.Runtime.Common.GCSessionIds.Key(gameObject);
+ 
+             if (!CACHE.TryGetValue(instanceID, out Cache cache))
+             {
+@@ -149,7 +149,7 @@ namespace GameCreator.Runtime.Common
+         public static Component Add(this GameObject gameObject, Type type)
+         {
+             if (gameObject == null) return null;
+-            int instanceID = gameObject.GetInstanceID();
++            int instanceID = GameCreator.Runtime.Common.GCSessionIds.Key(gameObject);
+ 
+             if (!CACHE.TryGetValue(instanceID, out Cache cache))
+             {
+@@ -211,7 +211,7 @@ namespace GameCreator.Runtime.Common
+         public static Component Require(this GameObject gameObject, Type type)
+         {
+             if (gameObject == null) return null;
+-            int instanceID = gameObject.GetInstanceID();
++            int instanceID = GameCreator.Runtime.Common.GCSessionIds.Key(gameObject);
+             
+             if (!CACHE.TryGetValue(instanceID, out Cache cache))
+             {
+diff --git a/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Utilities/Utils/GCSessionIds.cs b/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Utilities/Utils/GCSessionIds.cs
+new file mode 100644
+index 0000000..0a956f5
+--- /dev/null
++++ b/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Utilities/Utils/GCSessionIds.cs
+@@ -0,0 +1,35 @@
++using System.Collections.Generic;
++using UnityEngine;
++
++namespace GameCreator.Runtime.Common
++{
++    public static class GCSessionIds
++    {
++#if UNITY_6000_7_OR_NEWER
++        // Keep legacy int-facing APIs without truncating or hashing 64-bit identities.
++        // Valid for this scripting domain only. Never persist these keys.
++        private static readonly Dictionary<EntityId, int> Keys = new Dictionary<EntityId, int>();
++
++        public static int Key(EntityId id)
++        {
++            if (id == EntityId.None) return 0;
++            lock (Keys)
++            {
++                if (Keys.TryGetValue(id, out int existing)) return existing;
++                int next = checked(Keys.Count + 1);
++                Keys.Add(id, next);
++                return next;
++            }
++        }
++#endif
++
++        public static int Key(UnityEngine.Object obj)
++        {
++#if UNITY_6000_7_OR_NEWER
++            return Key(obj.GetEntityId());
++#else
++            return obj.GetInstanceID();
++#endif
++        }
++    }
++}
+diff --git a/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Utilities/Utils/GCSessionIds.cs.meta b/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Utilities/Utils/GCSessionIds.cs.meta
+new file mode 100644
+index 0000000..af902c6
+--- /dev/null
++++ b/Assets/Plugins/GameCreator/Packages/Core/Runtime/Common/Utilities/Utils/GCSessionIds.cs.meta
+@@ -0,0 +1,2 @@
++fileFormatVersion: 2
++guid: 73833e3d9f574a15b8de2c975d630495
+diff --git a/Assets/Plugins/GameCreator/Packages/Core/Runtime/VisualScripting/Events/Collection/Interaction/EventCharacterOnBlurInteractive.cs b/Assets/Plugins/GameCreator/Packages/Core/Runtime/VisualScripting/Events/Collection/Interaction/EventCharacterOnBlurInteractive.cs
+index e73bbda..e2947a9 100644
+--- a/Assets/Plugins/GameCreator/Packages/Core/Runtime/VisualScripting/Events/Collection/Interaction/EventCharacterOnBlurInteractive.cs
++++ b/Assets/Plugins/GameCreator/Packages/Core/Runtime/VisualScripting/Events/Collection/Interaction/EventCharacterOnBlurInteractive.cs
+@@ -40,7 +40,7 @@ namespace GameCreator.Runtime.VisualScripting
+             if (character.Interaction.Target == null) return;
+ 
+             int targetId = character.Interaction.Target.InstanceID;
+-            int triggerId = this.m_Trigger.gameObject.GetInstanceID(); 
++            int triggerId = GameCreator.Runtime.Common.GCSessionIds.Key(this.m_Trigger.gameObject);
+             if (targetId != triggerId) return;
+             
+             _ = this.m_Trigger.Execute(character.gameObject);
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Hierarchy/BestIconDrawer.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Hierarchy/BestIconDrawer.cs
+index 3017008..b27287c 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Hierarchy/BestIconDrawer.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Hierarchy/BestIconDrawer.cs	
+@@ -68,7 +68,8 @@ namespace InfinityCode.UltimateEditorEnhancer.HierarchyTools
+             if (e.type == EventType.Layout)
+             {
+                 EditorWindow lastHierarchyWindow = SceneHierarchyWindowRef.GetLastInteractedHierarchy();
+-                int wid = lastHierarchyWindow.GetInstanceID();
++                if (lastHierarchyWindow == null) return;
++                int wid = UEEObjectIds.Key(lastHierarchyWindow);
+                 if (!hierarchyWindows.Contains(wid)) InitWindow(lastHierarchyWindow, wid);
+                 return;
+             }
+@@ -87,12 +88,6 @@ namespace InfinityCode.UltimateEditorEnhancer.HierarchyTools
+             GUI.DrawTexture(iconRect, texture, ScaleMode.ScaleToFit);
+         }
+ 
+-        private static void FirstInit(int id, Rect rect)
+-        {
+-            EditorApplication.hierarchyWindowItemOnGUI -= FirstInit;
+-            Init();
+-        }
+-
+         private static Component GetBestComponent(GameObject go)
+         {
+             Component[] components = go.GetComponents<Component>();
+@@ -179,7 +174,7 @@ namespace InfinityCode.UltimateEditorEnhancer.HierarchyTools
+             Object[] windows = UnityEngine.Resources.FindObjectsOfTypeAll(SceneHierarchyWindowRef.type);
+             foreach (EditorWindow window in windows)
+             {
+-                int wid = window.GetInstanceID();
++                int wid = UEEObjectIds.Key(window);
+                 if (!hierarchyWindows.Contains(wid))
+                 {
+                     InitWindow(window, wid);
+@@ -192,7 +187,7 @@ namespace InfinityCode.UltimateEditorEnhancer.HierarchyTools
+             try
+             {
+                 IMGUIContainer container = window.rootVisualElement.parent.Query<IMGUIContainer>().First();
+-                container.onGUIHandler = (() => OnGUIBefore(wid)) + container.onGUIHandler;
++                container.onGUIHandler = (() => OnGUIBefore(window)) + container.onGUIHandler;
+                 HierarchyHelper.SetDefaultIconsSize(window);
+                 hierarchyWindows.Add(wid);
+             }
+@@ -202,12 +197,11 @@ namespace InfinityCode.UltimateEditorEnhancer.HierarchyTools
+             }
+         }
+ 
+-        private static void OnGUIBefore(int wid)
++        private static void OnGUIBefore(EditorWindow w)
+         {
+             if (!Prefs.hierarchyOverrideMainIcon) return;
+             if (Event.current.type != EventType.Layout) return;
+ 
+-            EditorWindow w = EditorUtility.InstanceIDToObject(wid) as EditorWindow;
+             if (w != null) HierarchyHelper.SetDefaultIconsSize(w);
+         }
+         
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Managers/HierarchyItem.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Managers/HierarchyItem.cs
+index 03081a3..8551512 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Managers/HierarchyItem.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Managers/HierarchyItem.cs	
+@@ -16,18 +16,30 @@ namespace InfinityCode.UltimateEditorEnhancer
+         public bool hovered;
+         public bool selected;
+ 
++#if UNITY_6000_7_OR_NEWER
++        public void Set(EntityId id, Rect rect)
++        {
++            this.id = UEEObjectIds.Key(id);
++            this.rect = rect;
++            target = EditorUtility.EntityIdToObject(id);
++#else
+         public void Set(int id, Rect rect)
+         {
+             this.id = id;
+             this.rect = rect;
+ 
+             target = EditorUtility.InstanceIDToObject(id);
++#endif
+             gameObject = target as GameObject;
+ 
+             Vector2 p = Event.current.mousePosition;
+             hovered = p.x >= 0 && p.x <= rect.xMax + 16 && p.y >= rect.y && p.y < rect.yMax;
+ 
++#if UNITY_6000_7_OR_NEWER
++            selected = target != null && Selection.Contains(target);
++#else
+             selected = Selection.instanceIDs.Contains(id);
++#endif
+         }
+     }
+ }
+\ No newline at end of file
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Managers/HierarchyItemDrawer.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Managers/HierarchyItemDrawer.cs
+index c439393..efd4371 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Managers/HierarchyItemDrawer.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Managers/HierarchyItemDrawer.cs	
+@@ -23,12 +23,21 @@ namespace InfinityCode.UltimateEditorEnhancer
+ 
+         static HierarchyItemDrawer()
+         {
++#if UNITY_6000_7_OR_NEWER
++            EditorApplication.hierarchyWindowItemByEntityIdOnGUI -= OnHierarchyItemGUI;
++            EditorApplication.hierarchyWindowItemByEntityIdOnGUI += OnHierarchyItemGUI;
++#else
+             EditorApplication.hierarchyWindowItemOnGUI -= OnHierarchyItemGUI;
+             EditorApplication.hierarchyWindowItemOnGUI += OnHierarchyItemGUI;
++#endif
+             item = new HierarchyItem();
+         }
+ 
++#if UNITY_6000_7_OR_NEWER
++        private static void OnHierarchyItemGUI(EntityId id, Rect rect)
++#else
+         private static void OnHierarchyItemGUI(int id, Rect rect)
++#endif
+         {
+             if (listeners == null) return;
+ 
+@@ -45,6 +54,7 @@ namespace InfinityCode.UltimateEditorEnhancer
+             }
+ 
+             lastInteractedHierarchy = SceneHierarchyWindowRef.GetLastInteractedHierarchy();
++            if (lastInteractedHierarchy == null) return;
+             searchFilter = SceneHierarchyWindowRef.GetSearchFilter(lastInteractedHierarchy);
+             item.Set(id, rect);
+ 
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Helpers/SceneReferences.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Helpers/SceneReferences.cs
+index 03dae48..54f096e 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Helpers/SceneReferences.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Helpers/SceneReferences.cs	
+@@ -29,7 +29,7 @@ namespace InfinityCode.UltimateEditorEnhancer
+             {
+                 if (_bookmarkIDs == null)
+                 {
+-                    IEnumerable<int> ids = bookmarks.Where(b => b.target != null).Select(b => b.target.GetInstanceID());
++                    IEnumerable<int> ids = bookmarks.Where(b => b.target != null).Select(b => UEEObjectIds.Key(b.target));
+                     _bookmarkIDs = new HashSet<int>(ids);
+                 }
+ 
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Helpers/UEEObjectIds.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Helpers/UEEObjectIds.cs
+new file mode 100644
+index 0000000..3d5b92b
+--- /dev/null
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Helpers/UEEObjectIds.cs	
+@@ -0,0 +1,57 @@
++using System.Collections.Generic;
++using UnityEngine;
++
++namespace InfinityCode.UltimateEditorEnhancer
++{
++    public static class UEEObjectIds
++    {
++#if UNITY_6000_7_OR_NEWER
++        // Keep legacy int-facing APIs without truncating or hashing 64-bit identities.
++        // Valid for this scripting domain only. Never persist these keys.
++        private static readonly Dictionary<EntityId, int> Keys = new Dictionary<EntityId, int>();
++
++        public static int Key(EntityId id)
++        {
++            if (id == EntityId.None) return 0;
++            lock (Keys)
++            {
++                if (Keys.TryGetValue(id, out int existing)) return existing;
++                int next = checked(Keys.Count + 1);
++                Keys.Add(id, next);
++                return next;
++            }
++        }
++#endif
++
++        public static int Key(UnityEngine.Object obj)
++        {
++#if UNITY_6000_7_OR_NEWER
++            return Key(obj.GetEntityId());
++#else
++            return obj.GetInstanceID();
++#endif
++        }
++
++        // JsonValue accepts signed Int64. Preserve all bits including the high bit.
++        public static long Encode(UnityEngine.Object obj)
++        {
++#if UNITY_6000_7_OR_NEWER
++            return unchecked((long)EntityId.ToULong(obj.GetEntityId()));
++#else
++            return obj.GetInstanceID();
++#endif
++        }
++
++#if UNITY_EDITOR
++        public static UnityEngine.Object Decode(long value)
++        {
++            if (value == 0) return null;
++#if UNITY_6000_7_OR_NEWER
++            return UnityEditor.EditorUtility.EntityIdToObject(EntityId.FromULong(unchecked((ulong)value)));
++#else
++            return UnityEditor.EditorUtility.InstanceIDToObject((int)value);
++#endif
++        }
++#endif
++    }
++}
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Helpers/UEEObjectIds.cs.meta b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Helpers/UEEObjectIds.cs.meta
+new file mode 100644
+index 0000000..fb85dbb
+--- /dev/null
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Helpers/UEEObjectIds.cs.meta	
+@@ -0,0 +1,2 @@
++fileFormatVersion: 2
++guid: af9358cec63d4149b1719b9e5a4e9941
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/JSON/Json.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/JSON/Json.cs
+index 6af6a91..a540909 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/JSON/Json.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/JSON/Json.cs	
+@@ -233,8 +233,8 @@ namespace InfinityCode.UltimateEditorEnhancer.JSON
+ #if UNITY_EDITOR
+             else if (t.IsSubclassOf(typeof(UnityEngine.Object)))
+             {
+-                int id = (int)(long)item;
+-                if (id != 0) cv = UnityEditor.EditorUtility.InstanceIDToObject(id);
++                long id = (long)item;
++                if (id != 0) cv = UEEObjectIds.Decode(id);
+                 else cv = null;
+             }
+ #endif
+@@ -765,7 +765,7 @@ namespace InfinityCode.UltimateEditorEnhancer.JSON
+             if (obj.GetType().IsEnum) return new JsonValue(Enum.GetName(obj.GetType(), obj));
+             if (obj is Object)
+             {
+-                if (!includeChildren || !(obj is Component || obj is ScriptableObject)) return new JsonValue((obj as Object).GetInstanceID());
++                if (!includeChildren || !(obj is Component || obj is ScriptableObject)) return new JsonValue(UEEObjectIds.Encode(obj as Object));
+             }
+ 
+             if (obj is IDictionary)
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/JSON/JsonObject.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/JSON/JsonObject.cs
+index e606989..3791b03 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/JSON/JsonObject.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/JSON/JsonObject.cs	
+@@ -69,7 +69,7 @@ namespace InfinityCode.UltimateEditorEnhancer.JSON
+             if (value is string || value is bool || value is int || value is long || value is short || value is float || value is double) _table[name] = new JsonValue(value);
+             else if (value is UnityEngine.Object)
+             {
+-                _table[name] = new JsonValue((value as UnityEngine.Object).GetInstanceID());
++                _table[name] = new JsonValue(UEEObjectIds.Encode(value as UnityEngine.Object));
+             }
+             else _table[name] = Json.Serialize(value, BindingFlags.Instance | BindingFlags.Public);
+         }
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/JSON/JsonValue.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/JSON/JsonValue.cs
+index bf41831..b71d9ba 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/JSON/JsonValue.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/JSON/JsonValue.cs	
+@@ -162,7 +162,7 @@ namespace InfinityCode.UltimateEditorEnhancer.JSON
+ #if UNITY_EDITOR
+                 if (t.IsSubclassOf(typeof(UnityEngine.Object)))
+                 {
+-                    return UnityEditor.EditorUtility.InstanceIDToObject((int) (long) _value);
++                    return UEEObjectIds.Decode((long)_value);
+                 }
+ #endif
+ 

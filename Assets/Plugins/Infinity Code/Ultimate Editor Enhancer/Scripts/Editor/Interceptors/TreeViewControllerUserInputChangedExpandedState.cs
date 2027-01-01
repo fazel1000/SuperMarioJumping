@@ -4,6 +4,9 @@
 using System.Reflection;
 using InfinityCode.UltimateEditorEnhancer.UnityTypes;
 using UnityEditor.IMGUI.Controls;
+#if UNITY_6000_7_OR_NEWER
+using TreeViewItem = UnityEditor.IMGUI.Controls.TreeViewItem<UnityEngine.EntityId>;
+#endif
 using UnityEngine;
 
 namespace InfinityCode.UltimateEditorEnhancer.Interceptors

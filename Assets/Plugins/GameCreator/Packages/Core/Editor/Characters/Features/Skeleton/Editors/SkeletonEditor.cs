@@ -49,9 +49,17 @@ namespace GameCreator.Editor.Characters
         }
 
         [OnOpenAsset]
+#if UNITY_6000_7_OR_NEWER
+        public static bool OpenSkeletonExecute(EntityId instanceID, int line)
+#else
         public static bool OpenSkeletonExecute(int instanceID, int line)
+#endif
         {
+#if UNITY_6000_7_OR_NEWER
+            Skeleton skeleton = EditorUtility.EntityIdToObject(instanceID) as Skeleton;
+#else
             Skeleton skeleton = EditorUtility.InstanceIDToObject(instanceID) as Skeleton;
+#endif
             if (skeleton == null) return false;
 
             if (SkeletonConfigurationStage.InStage) StageUtility.GoToMainStage();

@@ -81,7 +81,7 @@ namespace InfinityCode.UltimateEditorEnhancer
             return rect;
 #else
 
-            int id = view.GetInstanceID();
+            int id = UEEObjectIds.Key(view);
             VisualElement el;
             if (rectElements.TryGetValue(id, out el)) return el.contentRect;
 

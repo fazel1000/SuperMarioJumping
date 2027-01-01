@@ -4,6 +4,9 @@
 using System;
 using System.Reflection;
 using UnityEditor.IMGUI.Controls;
+#if UNITY_6000_7_OR_NEWER
+using TreeViewItem = UnityEditor.IMGUI.Controls.TreeViewItem<UnityEngine.EntityId>;
+#endif
 using UnityEngine;
 
 namespace InfinityCode.UltimateEditorEnhancer.UnityTypes
@@ -77,7 +80,13 @@ namespace InfinityCode.UltimateEditorEnhancer.UnityTypes
         {
             get
             {
+#if UNITY_6000_7_OR_NEWER
+                if (_type == null) _type = typeof(TreeViewItem).Assembly
+                    .GetType("UnityEditor.IMGUI.Controls.TreeViewController`1", true)
+                    .MakeGenericType(typeof(EntityId));
+#else
                 if (_type == null) _type = Reflection.GetEditorType("IMGUI.Controls.TreeViewController");
+#endif
                 return _type;
             }
         }

@@ -39,7 +39,7 @@ namespace InfinityCode.UltimateEditorEnhancer.SceneTools
             bool sizeChanged = false;
             if (Event.current.type == EventType.Layout && DragAndDrop.objectReferences.Length == 0)
             {
-                int id = sceneView.GetInstanceID();
+                int id = UEEObjectIds.Key(sceneView);
                 Rect viewRect = SceneViewManager.GetRect(sceneView);
 
                 Rect rect;

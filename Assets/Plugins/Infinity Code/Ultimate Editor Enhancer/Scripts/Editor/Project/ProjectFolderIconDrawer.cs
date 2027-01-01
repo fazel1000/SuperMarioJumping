@@ -7,6 +7,9 @@ using System.IO;
 using InfinityCode.UltimateEditorEnhancer.UnityTypes;
 using UnityEditor;
 using UnityEditor.IMGUI.Controls;
+#if UNITY_6000_7_OR_NEWER
+using TreeViewState = UnityEditor.IMGUI.Controls.TreeViewState<UnityEngine.EntityId>;
+#endif
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -142,7 +145,11 @@ namespace InfinityCode.UltimateEditorEnhancer.ProjectTools
         internal class FolderItem
         {
             public string path;
+#if UNITY_6000_7_OR_NEWER
+            public EntityId instanceID;
+#else
             public int instanceID;
+#endif
 
             private bool _isEmpty;
             private ProjectFolderRule _rule;
@@ -157,6 +164,7 @@ namespace InfinityCode.UltimateEditorEnhancer.ProjectTools
                     if (EditorApplication.timeSinceStartup - lastCheckContentTime > CheckContentTime)
                     {
                         if (!Directory.Exists(path)) path = AssetDatabase.GetAssetPath(instanceID);
+                        if (!Directory.Exists(path)) return true;
                         
                         _isEmpty = Directory.GetDirectories(path).Length == 0 && Directory.GetFiles(path).Length == 0;
                         lastCheckContentTime = EditorApplication.timeSinceStartup;
@@ -184,7 +192,11 @@ namespace InfinityCode.UltimateEditorEnhancer.ProjectTools
                 this.path = path;
 
                 Object obj = AssetDatabase.LoadAssetAtPath<Object>(path);
+#if UNITY_6000_7_OR_NEWER
+                instanceID = obj != null ? obj.GetEntityId() : EntityId.None;
+#else
                 instanceID = obj.GetInstanceID();
+#endif
             }
 
             public void SetDirty()

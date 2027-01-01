@@ -570,7 +570,7 @@ namespace InfinityCode.UltimateEditorEnhancer
                     {
                         Object asset = AssetDatabase.LoadMainAssetAtPath(assetPath);
                         Selection.activeObject = asset;
-                        EditorGUIUtility.PingObject(asset.GetInstanceID());
+                        EditorGUIUtility.PingObject(asset);
                         EditorMenu.Close();
                     });
                 }

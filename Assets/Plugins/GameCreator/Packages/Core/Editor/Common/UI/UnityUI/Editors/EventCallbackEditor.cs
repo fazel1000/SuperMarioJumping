@@ -1,4 +1,4 @@
-using GameCreator.Runtime.Common.UnityUI;
+using EventCallback = GameCreator.Runtime.Common.UnityUI.EventCallback;
 using UnityEditor;
 using UnityEngine.UIElements;
 

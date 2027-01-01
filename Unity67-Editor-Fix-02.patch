@@ -1,0 +1,180 @@
+diff --git a/Assets/Plugins/GameCreator/Packages/Core/Editor/Common/UI/UnityUI/Editors/EventCallbackEditor.cs b/Assets/Plugins/GameCreator/Packages/Core/Editor/Common/UI/UnityUI/Editors/EventCallbackEditor.cs
+index 73101a4..065e6d1 100644
+--- a/Assets/Plugins/GameCreator/Packages/Core/Editor/Common/UI/UnityUI/Editors/EventCallbackEditor.cs
++++ b/Assets/Plugins/GameCreator/Packages/Core/Editor/Common/UI/UnityUI/Editors/EventCallbackEditor.cs
+@@ -1,4 +1,4 @@
+-using GameCreator.Runtime.Common.UnityUI;
++using EventCallback = GameCreator.Runtime.Common.UnityUI.EventCallback;
+ using UnityEditor;
+ using UnityEngine.UIElements;
+ 
+diff --git a/Assets/Plugins/GameCreator/Packages/Core/Editor/VisualScripting/Generators/TScriptGenerator.cs b/Assets/Plugins/GameCreator/Packages/Core/Editor/VisualScripting/Generators/TScriptGenerator.cs
+index 9c8c955..4cbf55b 100644
+--- a/Assets/Plugins/GameCreator/Packages/Core/Editor/VisualScripting/Generators/TScriptGenerator.cs
++++ b/Assets/Plugins/GameCreator/Packages/Core/Editor/VisualScripting/Generators/TScriptGenerator.cs
+@@ -43,7 +43,11 @@ namespace GameCreator.Editor.VisualScripting
+                 : string.Empty;
+             
+             ProjectWindowUtil.StartNameEditingIfProjectWindowExists(
++#if UNITY_6000_7_OR_NEWER
++                EntityId.None, nameEditScript, fileName,
++#else
+                 0, nameEditScript, fileName,
++#endif
+                 icon, templatePath
+             );
+ 
+@@ -69,11 +73,19 @@ namespace GameCreator.Editor.VisualScripting
+         
+         // EDIT NAME CLASS: -----------------------------------------------------------------------
+ 
++#if UNITY_6000_7_OR_NEWER
++        internal class NameEditScript : AssetCreationEndAction
++#else
+         internal class NameEditScript : EndNameEditAction
++#endif
+         {
+             public string Namespace { private get; set; } = string.Empty;
+             
++#if UNITY_6000_7_OR_NEWER
++            public override void Action(EntityId entityId, string filePath, string resourceFilePath)
++#else
+             public override void Action(int instanceId, string filePath, string resourceFilePath)
++#endif
+             {
+                 string fullFilePath = Path.GetFullPath(filePath);
+                 string content = File.ReadAllText(PathUtils.PathForOS(resourceFilePath));
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Interceptors/TreeViewControllerUserInputChangedExpandedState.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Interceptors/TreeViewControllerUserInputChangedExpandedState.cs
+index c1714f7..7499f91 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Interceptors/TreeViewControllerUserInputChangedExpandedState.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Interceptors/TreeViewControllerUserInputChangedExpandedState.cs	
+@@ -4,6 +4,9 @@
+ using System.Reflection;
+ using InfinityCode.UltimateEditorEnhancer.UnityTypes;
+ using UnityEditor.IMGUI.Controls;
++#if UNITY_6000_7_OR_NEWER
++using TreeViewItem = UnityEditor.IMGUI.Controls.TreeViewItem<UnityEngine.EntityId>;
++#endif
+ using UnityEngine;
+ 
+ namespace InfinityCode.UltimateEditorEnhancer.Interceptors
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Project/ProjectFolderIconDrawer.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Project/ProjectFolderIconDrawer.cs
+index c701ae4..8c084b6 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Project/ProjectFolderIconDrawer.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Project/ProjectFolderIconDrawer.cs	
+@@ -7,6 +7,9 @@ using System.IO;
+ using InfinityCode.UltimateEditorEnhancer.UnityTypes;
+ using UnityEditor;
+ using UnityEditor.IMGUI.Controls;
++#if UNITY_6000_7_OR_NEWER
++using TreeViewState = UnityEditor.IMGUI.Controls.TreeViewState<UnityEngine.EntityId>;
++#endif
+ using UnityEngine;
+ using Object = UnityEngine.Object;
+ 
+@@ -142,7 +145,11 @@ namespace InfinityCode.UltimateEditorEnhancer.ProjectTools
+         internal class FolderItem
+         {
+             public string path;
++#if UNITY_6000_7_OR_NEWER
++            public EntityId instanceID;
++#else
+             public int instanceID;
++#endif
+ 
+             private bool _isEmpty;
+             private ProjectFolderRule _rule;
+@@ -157,6 +164,7 @@ namespace InfinityCode.UltimateEditorEnhancer.ProjectTools
+                     if (EditorApplication.timeSinceStartup - lastCheckContentTime > CheckContentTime)
+                     {
+                         if (!Directory.Exists(path)) path = AssetDatabase.GetAssetPath(instanceID);
++                        if (!Directory.Exists(path)) return true;
+                         
+                         _isEmpty = Directory.GetDirectories(path).Length == 0 && Directory.GetFiles(path).Length == 0;
+                         lastCheckContentTime = EditorApplication.timeSinceStartup;
+@@ -184,7 +192,11 @@ namespace InfinityCode.UltimateEditorEnhancer.ProjectTools
+                 this.path = path;
+ 
+                 Object obj = AssetDatabase.LoadAssetAtPath<Object>(path);
++#if UNITY_6000_7_OR_NEWER
++                instanceID = obj != null ? obj.GetEntityId() : EntityId.None;
++#else
+                 instanceID = obj.GetInstanceID();
++#endif
+             }
+ 
+             public void SetDirty()
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/UnityTypes/ProjectBrowserRef.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/UnityTypes/ProjectBrowserRef.cs
+index bcb922f..e329749 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/UnityTypes/ProjectBrowserRef.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/UnityTypes/ProjectBrowserRef.cs	
+@@ -4,6 +4,9 @@
+ using System;
+ using System.Reflection;
+ using UnityEditor.IMGUI.Controls;
++#if UNITY_6000_7_OR_NEWER
++using TreeViewState = UnityEditor.IMGUI.Controls.TreeViewState<UnityEngine.EntityId>;
++#endif
+ using Object = UnityEngine.Object;
+ 
+ namespace InfinityCode.UltimateEditorEnhancer.UnityTypes
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/UnityTypes/TreeViewControllerRef.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/UnityTypes/TreeViewControllerRef.cs
+index 50f06b6..ce8c58c 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/UnityTypes/TreeViewControllerRef.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/UnityTypes/TreeViewControllerRef.cs	
+@@ -4,6 +4,9 @@
+ using System;
+ using System.Reflection;
+ using UnityEditor.IMGUI.Controls;
++#if UNITY_6000_7_OR_NEWER
++using TreeViewItem = UnityEditor.IMGUI.Controls.TreeViewItem<UnityEngine.EntityId>;
++#endif
+ using UnityEngine;
+ 
+ namespace InfinityCode.UltimateEditorEnhancer.UnityTypes
+@@ -77,7 +80,13 @@ namespace InfinityCode.UltimateEditorEnhancer.UnityTypes
+         {
+             get
+             {
++#if UNITY_6000_7_OR_NEWER
++                if (_type == null) _type = typeof(TreeViewItem).Assembly
++                    .GetType("UnityEditor.IMGUI.Controls.TreeViewController`1", true)
++                    .MakeGenericType(typeof(EntityId));
++#else
+                 if (_type == null) _type = Reflection.GetEditorType("IMGUI.Controls.TreeViewController");
++#endif
+                 return _type;
+             }
+         }
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Windows/FlatSmartSelectionWindow.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Windows/FlatSmartSelectionWindow.cs
+index 0e9c92d..5df0b4c 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Windows/FlatSmartSelectionWindow.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Windows/FlatSmartSelectionWindow.cs	
+@@ -9,6 +9,11 @@ using InfinityCode.UltimateEditorEnhancer.UnityTypes;
+ using InfinityCode.UltimateEditorEnhancer.Windows;
+ using UnityEditor;
+ using UnityEditor.IMGUI.Controls;
++#if UNITY_6000_7_OR_NEWER
++using TreeView = UnityEditor.IMGUI.Controls.TreeView<int>;
++using TreeViewState = UnityEditor.IMGUI.Controls.TreeViewState<int>;
++using TreeViewItem = UnityEditor.IMGUI.Controls.TreeViewItem<int>;
++#endif
+ using UnityEngine;
+ 
+ namespace InfinityCode.UltimateEditorEnhancer.Tools
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Windows/GettingStarted.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Windows/GettingStarted.cs
+index 1881f55..488d381 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Windows/GettingStarted.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Windows/GettingStarted.cs	
+@@ -10,6 +10,11 @@ using System.Text;
+ using InfinityCode.UltimateEditorEnhancer.JSON;
+ using UnityEditor;
+ using UnityEditor.IMGUI.Controls;
++#if UNITY_6000_7_OR_NEWER
++using TreeView = UnityEditor.IMGUI.Controls.TreeView<int>;
++using TreeViewState = UnityEditor.IMGUI.Controls.TreeViewState<int>;
++using TreeViewItem = UnityEditor.IMGUI.Controls.TreeViewItem<int>;
++#endif
+ using UnityEngine;
+ 
+ namespace InfinityCode.UltimateEditorEnhancer.Windows

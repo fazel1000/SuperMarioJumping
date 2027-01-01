@@ -6,6 +6,12 @@ using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
+#if UNITY_6000_7_OR_NEWER
+using SelectionObjectId = UnityEngine.EntityId;
+#else
+using SelectionObjectId = System.Int32;
+#endif
+
 namespace InfinityCode.UltimateEditorEnhancer.Behaviors
 {
     [InitializeOnLoad]
@@ -27,6 +33,17 @@ namespace InfinityCode.UltimateEditorEnhancer.Behaviors
             get { return index; }
         }
 
+        private static SelectionObjectId[] SelectedIds
+        {
+#if UNITY_6000_7_OR_NEWER
+            get => Selection.entityIds;
+            set => Selection.entityIds = value;
+#else
+            get => Selection.instanceIDs;
+            set => Selection.instanceIDs = value;
+#endif
+        }
+
         static SelectionHistory()
         {
             Selection.selectionChanged += SelectionChanged;
@@ -40,10 +57,11 @@ namespace InfinityCode.UltimateEditorEnhancer.Behaviors
             nextBinding.OnPress += Next;
 
             _records = new List<SelectionRecord>();
-            if (Selection.instanceIDs.Length > 0) Add(Selection.instanceIDs);
+            var initialSelection = SelectedIds;
+            if (initialSelection.Length > 0) Add(initialSelection);
         }
 
-        public static void Add(params int[] ids)
+        public static void Add(params SelectionObjectId[] ids)
         {
             if (ignoreNextAdd)
             {
@@ -65,7 +83,11 @@ namespace InfinityCode.UltimateEditorEnhancer.Behaviors
             r.ids = ids;
             r.names = ids.Select(id =>
             {
+#if UNITY_6000_7_OR_NEWER
+                Object obj = EditorUtility.EntityIdToObject(id);
+#else
                 Object obj = EditorUtility.InstanceIDToObject(id);
+#endif
                 return obj != null ? obj.name : null;
             }).ToArray();
             _records.Add(r);
@@ -85,7 +107,7 @@ namespace InfinityCode.UltimateEditorEnhancer.Behaviors
             index++;
             ignoreNextAdd = true;
 
-            Selection.instanceIDs = _records[index].ids;
+            SelectedIds = _records[index].ids;
 
             Event.current.Use();
         }
@@ -97,14 +119,14 @@ namespace InfinityCode.UltimateEditorEnhancer.Behaviors
             index--;
             ignoreNextAdd = true;
 
-            Selection.instanceIDs = _records[index].ids;
+            SelectedIds = _records[index].ids;
 
             Event.current.Use();
         }
 
         private static void SelectionChanged()
         {
-            if (Prefs.selectionHistory) Add(Selection.instanceIDs);
+            if (Prefs.selectionHistory) Add(SelectedIds);
         }
 
         public static void SetIndex(int newIndex)
@@ -114,7 +136,7 @@ namespace InfinityCode.UltimateEditorEnhancer.Behaviors
             ignoreNextAdd = true;
 
             index = newIndex;
-            Selection.instanceIDs = _records[index].ids;
+            SelectedIds = _records[index].ids;
         }
 
         private static bool ValidateNext()
@@ -133,7 +155,7 @@ namespace InfinityCode.UltimateEditorEnhancer.Behaviors
 
         public class SelectionRecord
         {
-            public int[] ids;
+            public SelectionObjectId[] ids;
             public string[] names;
 
             public string GetShortNames()

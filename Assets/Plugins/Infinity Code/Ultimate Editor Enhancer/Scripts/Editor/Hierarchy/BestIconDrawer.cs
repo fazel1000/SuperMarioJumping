@@ -68,7 +68,8 @@ namespace InfinityCode.UltimateEditorEnhancer.HierarchyTools
             if (e.type == EventType.Layout)
             {
                 EditorWindow lastHierarchyWindow = SceneHierarchyWindowRef.GetLastInteractedHierarchy();
-                int wid = lastHierarchyWindow.GetInstanceID();
+                if (lastHierarchyWindow == null) return;
+                int wid = UEEObjectIds.Key(lastHierarchyWindow);
                 if (!hierarchyWindows.Contains(wid)) InitWindow(lastHierarchyWindow, wid);
                 return;
             }
@@ -85,12 +86,6 @@ namespace InfinityCode.UltimateEditorEnhancer.HierarchyTools
             Rect iconRect = new Rect(rect) {width = iconSize, height = iconSize};
             iconRect.y += (rect.height - iconSize) / 2;
             GUI.DrawTexture(iconRect, texture, ScaleMode.ScaleToFit);
-        }
-
-        private static void FirstInit(int id, Rect rect)
-        {
-            EditorApplication.hierarchyWindowItemOnGUI -= FirstInit;
-            Init();
         }
 
         private static Component GetBestComponent(GameObject go)
@@ -179,7 +174,7 @@ namespace InfinityCode.UltimateEditorEnhancer.HierarchyTools
             Object[] windows = UnityEngine.Resources.FindObjectsOfTypeAll(SceneHierarchyWindowRef.type);
             foreach (EditorWindow window in windows)
             {
-                int wid = window.GetInstanceID();
+                int wid = UEEObjectIds.Key(window);
                 if (!hierarchyWindows.Contains(wid))
                 {
                     InitWindow(window, wid);
@@ -192,7 +187,7 @@ namespace InfinityCode.UltimateEditorEnhancer.HierarchyTools
             try
             {
                 IMGUIContainer container = window.rootVisualElement.parent.Query<IMGUIContainer>().First();
-                container.onGUIHandler = (() => OnGUIBefore(wid)) + container.onGUIHandler;
+                container.onGUIHandler = (() => OnGUIBefore(window)) + container.onGUIHandler;
                 HierarchyHelper.SetDefaultIconsSize(window);
                 hierarchyWindows.Add(wid);
             }
@@ -202,12 +197,11 @@ namespace InfinityCode.UltimateEditorEnhancer.HierarchyTools
             }
         }
 
-        private static void OnGUIBefore(int wid)
+        private static void OnGUIBefore(EditorWindow w)
         {
             if (!Prefs.hierarchyOverrideMainIcon) return;
             if (Event.current.type != EventType.Layout) return;
 
-            EditorWindow w = EditorUtility.InstanceIDToObject(wid) as EditorWindow;
             if (w != null) HierarchyHelper.SetDefaultIconsSize(w);
         }
         

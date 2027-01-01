@@ -162,7 +162,7 @@ namespace InfinityCode.UltimateEditorEnhancer.JSON
 #if UNITY_EDITOR
                 if (t.IsSubclassOf(typeof(UnityEngine.Object)))
                 {
-                    return UnityEditor.EditorUtility.InstanceIDToObject((int) (long) _value);
+                    return UEEObjectIds.Decode((long)_value);
                 }
 #endif
 

@@ -5,6 +5,12 @@ using System;
 using System.Reflection;
 using UnityEditor;
 
+#if UNITY_6000_7_OR_NEWER
+using HierarchyObjectId = UnityEngine.EntityId;
+#else
+using HierarchyObjectId = System.Int32;
+#endif
+
 namespace InfinityCode.UltimateEditorEnhancer.UnityTypes
 {
     public static class SceneHierarchyWindowRef
@@ -59,7 +65,7 @@ namespace InfinityCode.UltimateEditorEnhancer.UnityTypes
         {
             get
             {
-                if (_setExpandedRecursiveMethod == null) _setExpandedRecursiveMethod = type.GetMethod("SetExpandedRecursive", Reflection.InstanceLookup, null, new[] { typeof(int), typeof(bool) }, null);
+                if (_setExpandedRecursiveMethod == null) _setExpandedRecursiveMethod = type.GetMethod("SetExpandedRecursive", Reflection.InstanceLookup, null, new[] { typeof(HierarchyObjectId), typeof(bool) }, null);
                 return _setExpandedRecursiveMethod;
             }
         }
@@ -112,7 +118,7 @@ namespace InfinityCode.UltimateEditorEnhancer.UnityTypes
 
         public static string GetSearchFilter(EditorWindow instance)
         {
-            return searchFilterField.GetValue(instance) as string;
+            return instance == null ? string.Empty : (searchFilterField?.GetValue(instance) as string ?? string.Empty);
         }
 
         public static int GetSearchMode(EditorWindow instance)
@@ -130,9 +136,10 @@ namespace InfinityCode.UltimateEditorEnhancer.UnityTypes
             searchFieldGUIMethod.Invoke(instance, null);
         }
 
-        public static void SetExpandedRecursive(object instance, int id, bool expand)
+        public static void SetExpandedRecursive(object instance, HierarchyObjectId id, bool expand)
         {
-            setExpandedRecursiveMethod.Invoke(instance, new object[] {id, expand});
+            if (instance != null && type.IsInstanceOfType(instance))
+                setExpandedRecursiveMethod?.Invoke(instance, new object[] {id, expand});
         }
 
         public static void SetSearchFilter(EditorWindow instance, string value, int mode = -1)

@@ -47,7 +47,7 @@ namespace InfinityCode.UltimateEditorEnhancer.InspectorTools
             if (!ReorderableListInterceptor.insideList)
             {
                 bool disallow;
-                int id = property.serializedObject.targetObject.GetInstanceID() ^ property.propertyPath.GetHashCode();
+                int id = UEEObjectIds.Key(property.serializedObject.targetObject) ^ property.propertyPath.GetHashCode();
 
                 if (!disallowCache.TryGetValue(id, out disallow))
                 {

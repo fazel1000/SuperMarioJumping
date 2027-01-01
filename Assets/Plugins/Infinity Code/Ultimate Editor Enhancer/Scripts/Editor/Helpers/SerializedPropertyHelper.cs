@@ -198,7 +198,7 @@ namespace InfinityCode.UltimateEditorEnhancer
                     prop.colorValue = json.Deserialize<Color>();
                     break;
                 case SerializedPropertyType.ObjectReference:
-                    prop.objectReferenceValue = json.Value<int>() != 0 ? EditorUtility.InstanceIDToObject(json.Value<int>()) : null;
+                    prop.objectReferenceValue = UEEObjectIds.Decode(json.Value<long>());
                     break;
                 case SerializedPropertyType.LayerMask:
                     prop.intValue = json.Value<int>();
@@ -241,7 +241,7 @@ namespace InfinityCode.UltimateEditorEnhancer
                     prop.quaternionValue = json.Deserialize<Quaternion>();
                     break;
                 case SerializedPropertyType.ExposedReference:
-                    prop.exposedReferenceValue = json.Value<int>() != 0 ? EditorUtility.InstanceIDToObject(json.Value<int>()) : null;
+                    prop.exposedReferenceValue = UEEObjectIds.Decode(json.Value<long>());
                     break;
                 case SerializedPropertyType.Vector2Int:
                     prop.vector2IntValue = json.Deserialize<Vector2Int>();
@@ -466,7 +466,7 @@ namespace InfinityCode.UltimateEditorEnhancer
                     return Json.Serialize(prop.colorValue);
                 case SerializedPropertyType.ObjectReference:
                     if (prop.objectReferenceValue == null) return new JsonValue(null);
-                    return new JsonValue(prop.objectReferenceValue.GetInstanceID());
+                    return new JsonValue(UEEObjectIds.Encode(prop.objectReferenceValue));
                 case SerializedPropertyType.LayerMask:
                     return new JsonValue(prop.intValue);
                 case SerializedPropertyType.Vector2:
@@ -500,7 +500,7 @@ namespace InfinityCode.UltimateEditorEnhancer
                     return Json.Serialize(prop.quaternionValue);
                 case SerializedPropertyType.ExposedReference:
                     if (prop.exposedReferenceValue == null) return new JsonValue(null);
-                    return new JsonValue(prop.exposedReferenceValue.GetInstanceID());
+                    return new JsonValue(UEEObjectIds.Encode(prop.exposedReferenceValue));
                 case SerializedPropertyType.Vector2Int:
                     return Json.Serialize(prop.vector2IntValue);
                 case SerializedPropertyType.Vector3Int:

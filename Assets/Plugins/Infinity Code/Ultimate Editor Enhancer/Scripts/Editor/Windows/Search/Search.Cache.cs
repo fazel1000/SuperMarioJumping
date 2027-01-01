@@ -20,12 +20,12 @@ namespace InfinityCode.UltimateEditorEnhancer.Windows
     {
         private static void CachePrefabWithComponents(Dictionary<int, Record> tempRecords, GameObject go)
         {
-            tempRecords.Add(go.GetInstanceID(), new GameObjectRecord(go));
+            tempRecords.Add(UEEObjectIds.Key(go), new GameObjectRecord(go));
             Component[] components = go.GetComponents<Component>();
             for (int i = 0; i < components.Length; i++)
             {
                 Component c = components[i];
-                tempRecords.Add(c.GetInstanceID(), new ComponentRecord(c));
+                tempRecords.Add(UEEObjectIds.Key(c), new ComponentRecord(c));
             }
 
             Transform t = go.transform;
@@ -34,7 +34,7 @@ namespace InfinityCode.UltimateEditorEnhancer.Windows
 
         private static void CachePrefabWithoutComponents(Dictionary<int, Record> tempRecords, GameObject go)
         {
-            tempRecords.Add(go.GetInstanceID(), new GameObjectRecord(go));
+            tempRecords.Add(UEEObjectIds.Key(go), new GameObjectRecord(go));
             Transform t = go.transform;
             for (int i = 0; i < t.childCount; i++) CachePrefabWithoutComponents(tempRecords, t.GetChild(i).gameObject);
         }
@@ -153,7 +153,7 @@ namespace InfinityCode.UltimateEditorEnhancer.Windows
             for (int i = 0; i < transforms.Length; i++)
             {
                 GameObject go = transforms[i].gameObject;
-                int key = go.GetInstanceID();
+                int key = UEEObjectIds.Key(go);
 
                 Record r;
 
@@ -183,7 +183,7 @@ namespace InfinityCode.UltimateEditorEnhancer.Windows
             for (int i = 0; i < components.Length; i++)
             {
                 Component c = components[i];
-                int key = c.GetInstanceID();
+                int key = UEEObjectIds.Key(c);
                 Record r = null;
                 if (sceneRecords == null || !sceneRecords.TryGetValue(key, out r)) r = new ComponentRecord(c);
                 else r.UpdateGameObjectName(c.gameObject);
@@ -192,7 +192,7 @@ namespace InfinityCode.UltimateEditorEnhancer.Windows
                 tempRecords.Add(key, r);
 
                 GameObject go = c.gameObject;
-                key = go.GetInstanceID();
+                key = UEEObjectIds.Key(go);
 
                 if (!tempRecords.ContainsKey(key))
                 {

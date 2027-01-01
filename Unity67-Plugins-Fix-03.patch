@@ -1,0 +1,721 @@
+diff --git a/Assets/Plugins/GameCreator/Packages/Core/Editor/Characters/Features/Skeleton/Editors/SkeletonEditor.cs b/Assets/Plugins/GameCreator/Packages/Core/Editor/Characters/Features/Skeleton/Editors/SkeletonEditor.cs
+index 6dc0cb7..174750b 100644
+--- a/Assets/Plugins/GameCreator/Packages/Core/Editor/Characters/Features/Skeleton/Editors/SkeletonEditor.cs
++++ b/Assets/Plugins/GameCreator/Packages/Core/Editor/Characters/Features/Skeleton/Editors/SkeletonEditor.cs
+@@ -49,9 +49,17 @@ namespace GameCreator.Editor.Characters
+         }
+ 
+         [OnOpenAsset]
++#if UNITY_6000_7_OR_NEWER
++        public static bool OpenSkeletonExecute(EntityId instanceID, int line)
++#else
+         public static bool OpenSkeletonExecute(int instanceID, int line)
++#endif
+         {
++#if UNITY_6000_7_OR_NEWER
++            Skeleton skeleton = EditorUtility.EntityIdToObject(instanceID) as Skeleton;
++#else
+             Skeleton skeleton = EditorUtility.InstanceIDToObject(instanceID) as Skeleton;
++#endif
+             if (skeleton == null) return false;
+ 
+             if (SkeletonConfigurationStage.InStage) StageUtility.GoToMainStage();
+diff --git a/Assets/Plugins/GameCreator/Packages/Core/Editor/Common/Polymorphism/Lists/Tools/TPolymorphicItemTool.cs b/Assets/Plugins/GameCreator/Packages/Core/Editor/Common/Polymorphism/Lists/Tools/TPolymorphicItemTool.cs
+index 78a48a5..bbdb162 100644
+--- a/Assets/Plugins/GameCreator/Packages/Core/Editor/Common/Polymorphism/Lists/Tools/TPolymorphicItemTool.cs
++++ b/Assets/Plugins/GameCreator/Packages/Core/Editor/Common/Polymorphism/Lists/Tools/TPolymorphicItemTool.cs
+@@ -628,7 +628,11 @@ namespace GameCreator.Editor.Common
+             
+             return string.Format(
+                 KEY_EXPANDED, 
++#if UNITY_6000_7_OR_NEWER
++                property.serializedObject.targetObject.GetEntityId(),
++#else
+                 property.serializedObject.targetObject.GetInstanceID(),
++#endif
+                 property.propertyPath
+             );
+         }
+diff --git a/Assets/Plugins/GameCreator/Packages/Core/Editor/Common/UI/Templates/PropertyEditor.cs b/Assets/Plugins/GameCreator/Packages/Core/Editor/Common/UI/Templates/PropertyEditor.cs
+index 84a1ac4..1a71e9e 100644
+--- a/Assets/Plugins/GameCreator/Packages/Core/Editor/Common/UI/Templates/PropertyEditor.cs
++++ b/Assets/Plugins/GameCreator/Packages/Core/Editor/Common/UI/Templates/PropertyEditor.cs
+@@ -4,24 +4,34 @@ using UnityEditor;
+ using UnityEngine;
+ using UnityEngine.UIElements;
+ 
++#if UNITY_6000_7_OR_NEWER
++using PropertyTargetId = UnityEngine.EntityId;
++#else
++using PropertyTargetId = System.Int32;
++#endif
++
+ namespace GameCreator.Editor.Common
+ {
+     public abstract class PropertyEditor : PropertyDrawer
+     {
+         public struct PropertyKey : IEqualityComparer<PropertyKey> 
+         {
+-            private readonly int instanceId;
++            private readonly PropertyTargetId instanceId;
+             private readonly string propertyPath;
+             
+             // CONSTRUCTORS: ----------------------------------------------------------------------
+ 
+             public PropertyKey(SerializedProperty property)
+             {
++#if UNITY_6000_7_OR_NEWER
++                this.instanceId = property.serializedObject.targetObject.GetEntityId();
++#else
+                 this.instanceId = property.serializedObject.targetObject.GetInstanceID();
++#endif
+                 this.propertyPath = property.propertyPath;
+             }
+ 
+-            public PropertyKey(int instanceId, string propertyPath)
++            public PropertyKey(PropertyTargetId instanceId, string propertyPath)
+             {
+                 this.instanceId = instanceId;
+                 this.propertyPath = propertyPath;
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Behaviours/SelectionHistory.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Behaviours/SelectionHistory.cs
+index 5de9bbe..0233a2d 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Behaviours/SelectionHistory.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Behaviours/SelectionHistory.cs	
+@@ -6,6 +6,12 @@ using System.Linq;
+ using UnityEditor;
+ using UnityEngine;
+ 
++#if UNITY_6000_7_OR_NEWER
++using SelectionObjectId = UnityEngine.EntityId;
++#else
++using SelectionObjectId = System.Int32;
++#endif
++
+ namespace InfinityCode.UltimateEditorEnhancer.Behaviors
+ {
+     [InitializeOnLoad]
+@@ -27,6 +33,17 @@ namespace InfinityCode.UltimateEditorEnhancer.Behaviors
+             get { return index; }
+         }
+ 
++        private static SelectionObjectId[] SelectedIds
++        {
++#if UNITY_6000_7_OR_NEWER
++            get => Selection.entityIds;
++            set => Selection.entityIds = value;
++#else
++            get => Selection.instanceIDs;
++            set => Selection.instanceIDs = value;
++#endif
++        }
++
+         static SelectionHistory()
+         {
+             Selection.selectionChanged += SelectionChanged;
+@@ -40,10 +57,11 @@ namespace InfinityCode.UltimateEditorEnhancer.Behaviors
+             nextBinding.OnPress += Next;
+ 
+             _records = new List<SelectionRecord>();
+-            if (Selection.instanceIDs.Length > 0) Add(Selection.instanceIDs);
++            var initialSelection = SelectedIds;
++            if (initialSelection.Length > 0) Add(initialSelection);
+         }
+ 
+-        public static void Add(params int[] ids)
++        public static void Add(params SelectionObjectId[] ids)
+         {
+             if (ignoreNextAdd)
+             {
+@@ -65,7 +83,11 @@ namespace InfinityCode.UltimateEditorEnhancer.Behaviors
+             r.ids = ids;
+             r.names = ids.Select(id =>
+             {
++#if UNITY_6000_7_OR_NEWER
++                Object obj = EditorUtility.EntityIdToObject(id);
++#else
+                 Object obj = EditorUtility.InstanceIDToObject(id);
++#endif
+                 return obj != null ? obj.name : null;
+             }).ToArray();
+             _records.Add(r);
+@@ -85,7 +107,7 @@ namespace InfinityCode.UltimateEditorEnhancer.Behaviors
+             index++;
+             ignoreNextAdd = true;
+ 
+-            Selection.instanceIDs = _records[index].ids;
++            SelectedIds = _records[index].ids;
+ 
+             Event.current.Use();
+         }
+@@ -97,14 +119,14 @@ namespace InfinityCode.UltimateEditorEnhancer.Behaviors
+             index--;
+             ignoreNextAdd = true;
+ 
+-            Selection.instanceIDs = _records[index].ids;
++            SelectedIds = _records[index].ids;
+ 
+             Event.current.Use();
+         }
+ 
+         private static void SelectionChanged()
+         {
+-            if (Prefs.selectionHistory) Add(Selection.instanceIDs);
++            if (Prefs.selectionHistory) Add(SelectedIds);
+         }
+ 
+         public static void SetIndex(int newIndex)
+@@ -114,7 +136,7 @@ namespace InfinityCode.UltimateEditorEnhancer.Behaviors
+             ignoreNextAdd = true;
+ 
+             index = newIndex;
+-            Selection.instanceIDs = _records[index].ids;
++            SelectedIds = _records[index].ids;
+         }
+ 
+         private static bool ValidateNext()
+@@ -133,7 +155,7 @@ namespace InfinityCode.UltimateEditorEnhancer.Behaviors
+ 
+         public class SelectionRecord
+         {
+-            public int[] ids;
++            public SelectionObjectId[] ids;
+             public string[] names;
+ 
+             public string GetShortNames()
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/ComponentHeaderItems/RuntimeSaveButton.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/ComponentHeaderItems/RuntimeSaveButton.cs
+index 4f1fc60..73a8245 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/ComponentHeaderItems/RuntimeSaveButton.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/ComponentHeaderItems/RuntimeSaveButton.cs	
+@@ -80,7 +80,7 @@ namespace InfinityCode.UltimateEditorEnhancer.ComponentHeader
+             if (target == null) return;
+             if (target.gameObject.scene.name == null) return;
+ 
+-            int instanceID = target.GetInstanceID();
++            long instanceID = UEEObjectIds.Encode(target);
+             string path = property.propertyPath;
+ 
+             SerializedProperty prop = property.Copy();
+@@ -122,15 +122,15 @@ namespace InfinityCode.UltimateEditorEnhancer.ComponentHeader
+             foreach (KeyValuePair<string, object> pair in savedFields)
+             {
+                 string[] parts = pair.Key.Split(new[]{FieldSeparator}, StringSplitOptions.None);
+-                int id;
+-                if (!int.TryParse(parts[0], out id)) continue;
++                if (parts.Length != 2 || !long.TryParse(parts[0], out long id)) continue;
+ 
+-                Object obj = EditorUtility.InstanceIDToObject(id);
++                Object obj = UEEObjectIds.Decode(id);
+                 if (obj == null) continue;
+ 
+                 Undo.RecordObject(obj, "Set saved state");
+                 SerializedObject so = new SerializedObject(obj);
+                 SerializedProperty prop = so.FindProperty(parts[1]);
++                if (prop == null) continue;
+                 so.Update();
+                 SerializedPropertyHelper.SetBoxedValue(prop, pair.Value);
+                 so.ApplyModifiedProperties();
+@@ -149,7 +149,7 @@ namespace InfinityCode.UltimateEditorEnhancer.ComponentHeader
+             {
+                 do
+                 {
+-                    savedFields[component.GetInstanceID() + FieldSeparator + p.propertyPath] = SerializedPropertyHelper.GetBoxedValue(p.Copy());
++                    savedFields[UEEObjectIds.Encode(component) + FieldSeparator + p.propertyPath] = SerializedPropertyHelper.GetBoxedValue(p.Copy());
+                 } while (p.NextVisible(true));
+             }
+ 
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Helpers/GameObjectUtils.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Helpers/GameObjectUtils.cs
+index 7d086a2..c2765c4 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Helpers/GameObjectUtils.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Helpers/GameObjectUtils.cs	
+@@ -570,7 +570,7 @@ namespace InfinityCode.UltimateEditorEnhancer
+                     {
+                         Object asset = AssetDatabase.LoadMainAssetAtPath(assetPath);
+                         Selection.activeObject = asset;
+-                        EditorGUIUtility.PingObject(asset.GetInstanceID());
++                        EditorGUIUtility.PingObject(asset);
+                         EditorMenu.Close();
+                     });
+                 }
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Helpers/HierarchyHelper.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Helpers/HierarchyHelper.cs
+index 6d41458..814e22e 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Helpers/HierarchyHelper.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Helpers/HierarchyHelper.cs	
+@@ -15,7 +15,11 @@ namespace InfinityCode.UltimateEditorEnhancer
+         {
+             if (selection != null)
+             {
++#if UNITY_6000_7_OR_NEWER
++                SceneHierarchyWindowRef.SetExpandedRecursive(window, selection.GetEntityId(), true);
++#else
+                 SceneHierarchyWindowRef.SetExpandedRecursive(window, selection.GetInstanceID(), true);
++#endif
+             }
+             else
+             {
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Helpers/SerializedPropertyHelper.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Helpers/SerializedPropertyHelper.cs
+index eb5d3e7..e4d6b6b 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Helpers/SerializedPropertyHelper.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Helpers/SerializedPropertyHelper.cs	
+@@ -198,7 +198,7 @@ namespace InfinityCode.UltimateEditorEnhancer
+                     prop.colorValue = json.Deserialize<Color>();
+                     break;
+                 case SerializedPropertyType.ObjectReference:
+-                    prop.objectReferenceValue = json.Value<int>() != 0 ? EditorUtility.InstanceIDToObject(json.Value<int>()) : null;
++                    prop.objectReferenceValue = UEEObjectIds.Decode(json.Value<long>());
+                     break;
+                 case SerializedPropertyType.LayerMask:
+                     prop.intValue = json.Value<int>();
+@@ -241,7 +241,7 @@ namespace InfinityCode.UltimateEditorEnhancer
+                     prop.quaternionValue = json.Deserialize<Quaternion>();
+                     break;
+                 case SerializedPropertyType.ExposedReference:
+-                    prop.exposedReferenceValue = json.Value<int>() != 0 ? EditorUtility.InstanceIDToObject(json.Value<int>()) : null;
++                    prop.exposedReferenceValue = UEEObjectIds.Decode(json.Value<long>());
+                     break;
+                 case SerializedPropertyType.Vector2Int:
+                     prop.vector2IntValue = json.Deserialize<Vector2Int>();
+@@ -466,7 +466,7 @@ namespace InfinityCode.UltimateEditorEnhancer
+                     return Json.Serialize(prop.colorValue);
+                 case SerializedPropertyType.ObjectReference:
+                     if (prop.objectReferenceValue == null) return new JsonValue(null);
+-                    return new JsonValue(prop.objectReferenceValue.GetInstanceID());
++                    return new JsonValue(UEEObjectIds.Encode(prop.objectReferenceValue));
+                 case SerializedPropertyType.LayerMask:
+                     return new JsonValue(prop.intValue);
+                 case SerializedPropertyType.Vector2:
+@@ -500,7 +500,7 @@ namespace InfinityCode.UltimateEditorEnhancer
+                     return Json.Serialize(prop.quaternionValue);
+                 case SerializedPropertyType.ExposedReference:
+                     if (prop.exposedReferenceValue == null) return new JsonValue(null);
+-                    return new JsonValue(prop.exposedReferenceValue.GetInstanceID());
++                    return new JsonValue(UEEObjectIds.Encode(prop.exposedReferenceValue));
+                 case SerializedPropertyType.Vector2Int:
+                     return Json.Serialize(prop.vector2IntValue);
+                 case SerializedPropertyType.Vector3Int:
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Hierarchy/ComponentIconDrawer.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Hierarchy/ComponentIconDrawer.cs
+index a920960..d7a9e08 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Hierarchy/ComponentIconDrawer.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Hierarchy/ComponentIconDrawer.cs	
+@@ -138,10 +138,10 @@ namespace InfinityCode.UltimateEditorEnhancer.HierarchyTools
+ 
+             List<Item> cachedItems;
+             if (cache == null) cache = new Dictionary<int, List<Item>>();
+-            else if (cache.TryGetValue(target.GetInstanceID(), out cachedItems)) return cachedItems;
++            else if (cache.TryGetValue(UEEObjectIds.Key(target), out cachedItems)) return cachedItems;
+             cachedItems = new List<Item>();
+             UpdateItems(rect, target, cachedItems);
+-            cache.Add(target.GetInstanceID(), cachedItems);
++            cache.Add(UEEObjectIds.Key(target), cachedItems);
+             return cachedItems;
+         }
+ 
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Inspector/InspectorBar.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Inspector/InspectorBar.cs
+index 3c31cd7..73da0b8 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Inspector/InspectorBar.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Inspector/InspectorBar.cs	
+@@ -198,7 +198,7 @@ namespace InfinityCode.UltimateEditorEnhancer.InspectorTools
+             if (editor == null || editor.target == null) return;
+             if (!Prefs.inspectorBarShowMaterials && editor.target is Material) return;
+ 
+-            int id = editor.target.GetInstanceID();
++            int id = UEEObjectIds.Key(editor.target);
+             ContentWrapper wrapper;
+ 
+             GUIStyle normalStyle = EditorStyles.toolbarButton;
+@@ -338,7 +338,7 @@ namespace InfinityCode.UltimateEditorEnhancer.InspectorTools
+             else s.x = 25;
+ 
+             wrapper.width = s.x;
+-            contentCache.Add(editor.target.GetInstanceID(), wrapper);
++            contentCache.Add(UEEObjectIds.Key(editor.target), wrapper);
+             return wrapper;
+         }
+ 
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Inspector/NestedEditor.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Inspector/NestedEditor.cs
+index 2104cb3..62d6d97 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Inspector/NestedEditor.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Inspector/NestedEditor.cs	
+@@ -47,7 +47,7 @@ namespace InfinityCode.UltimateEditorEnhancer.InspectorTools
+             if (!ReorderableListInterceptor.insideList)
+             {
+                 bool disallow;
+-                int id = property.serializedObject.targetObject.GetInstanceID() ^ property.propertyPath.GetHashCode();
++                int id = UEEObjectIds.Key(property.serializedObject.targetObject) ^ property.propertyPath.GetHashCode();
+ 
+                 if (!disallowCache.TryGetValue(id, out disallow))
+                 {
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Managers/LogManager.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Managers/LogManager.cs
+index a98993d..3c402c3 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Managers/LogManager.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Managers/LogManager.cs	
+@@ -88,11 +88,15 @@ namespace InfinityCode.UltimateEditorEnhancer
+                         mode != ExceptionMode && mode != ExceptionMode2) continue;
+ 
+                     
+-                    int instanceID = LogEntryRef.GetInstanceID(nativeEntry);
+-                    if (instanceID == 0) continue;
++                    var instanceID = LogEntryRef.GetObjectId(nativeEntry);
++                    if (instanceID == default) continue;
+ 
+                     Entry entry = new Entry(nativeEntry, i);
++#if UNITY_6000_7_OR_NEWER
++                    Object reference = EditorUtility.EntityIdToObject(instanceID);
++#else
+                     Object reference = EditorUtility.InstanceIDToObject(instanceID);
++#endif
+                     if (reference == null) continue;
+ 
+                     GameObject target = reference as GameObject;
+@@ -105,7 +109,7 @@ namespace InfinityCode.UltimateEditorEnhancer
+                     }
+ 
+                     List<Entry> localEntries;
+-                    int id = target.GetInstanceID();
++                    int id = UEEObjectIds.Key(target);
+                     if (entries.TryGetValue(id, out localEntries)) localEntries.Add(entry);
+                     else entries.Add(id, new List<Entry> {entry});
+                 }
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Managers/SceneViewManager.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Managers/SceneViewManager.cs
+index dfcdf7e..91e13ff 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Managers/SceneViewManager.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Managers/SceneViewManager.cs	
+@@ -81,7 +81,7 @@ namespace InfinityCode.UltimateEditorEnhancer
+             return rect;
+ #else
+ 
+-            int id = view.GetInstanceID();
++            int id = UEEObjectIds.Key(view);
+             VisualElement el;
+             if (rectElements.TryGetValue(id, out el)) return el.contentRect;
+ 
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Managers/SelectionBoundsManager.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Managers/SelectionBoundsManager.cs
+index 8cf7deb..b71b066 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Managers/SelectionBoundsManager.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Managers/SelectionBoundsManager.cs	
+@@ -125,14 +125,10 @@ namespace InfinityCode.UltimateEditorEnhancer
+             rectTransforms.Clear();
+             hasBounds = false;
+ 
+-            int[] instanceIDs = Selection.instanceIDs;
+-
+             bool isFirst = true;
+ 
+-            foreach (int instanceID in instanceIDs)
++            foreach (GameObject gameObject in Selection.gameObjects)
+             {
+-                GameObject gameObject = EditorUtility.InstanceIDToObject(instanceID) as GameObject;
+-
+                 if (gameObject == null || gameObject.scene.name == null) continue;
+ 
+                 Renderer[] rs = gameObject.GetComponentsInChildren<Renderer>();
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Scene View/FloatToolbars/FloatToolbarManager.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Scene View/FloatToolbars/FloatToolbarManager.cs
+index 081f716..674af66 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Scene View/FloatToolbars/FloatToolbarManager.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Scene View/FloatToolbars/FloatToolbarManager.cs	
+@@ -39,7 +39,7 @@ namespace InfinityCode.UltimateEditorEnhancer.SceneTools
+             bool sizeChanged = false;
+             if (Event.current.type == EventType.Layout && DragAndDrop.objectReferences.Length == 0)
+             {
+-                int id = sceneView.GetInstanceID();
++                int id = UEEObjectIds.Key(sceneView);
+                 Rect viewRect = SceneViewManager.GetRect(sceneView);
+ 
+                 Rect rect;
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Scene View/ToolValues.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Scene View/ToolValues.cs
+index b650636..9da5a4b 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Scene View/ToolValues.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Scene View/ToolValues.cs	
+@@ -227,11 +227,11 @@ namespace InfinityCode.UltimateEditorEnhancer.SceneTools
+ 
+             samePositionX = samePositionY = samePositionZ = sameRotationX = sameRotationY = sameRotationZ = sameScaleX = sameScaleY = sameScaleZ = true;
+ 
+-            int[] instanceIDs = Selection.instanceIDs;
++            GameObject[] selectedObjects = Selection.gameObjects;
+ 
+-            for (int i = 0; i < instanceIDs.Length; i++)
++            for (int i = 0; i < selectedObjects.Length; i++)
+             {
+-                GameObject go = EditorUtility.InstanceIDToObject(instanceIDs[i]) as GameObject;
++                GameObject go = selectedObjects[i];
+                 if (go == null || go.scene.name == null) continue;
+ 
+                 if (firstTransform == null)
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Scene View/Waila.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Scene View/Waila.cs
+index acd9a46..2d23f18 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Scene View/Waila.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Scene View/Waila.cs	
+@@ -86,7 +86,7 @@ namespace InfinityCode.UltimateEditorEnhancer.SceneTools
+             if (view == null) return null;
+             
+             SceneViewItem r;
+-            return sceneViewItems.TryGetValue(view.GetInstanceID(), out r) ? r : null;
++            return sceneViewItems.TryGetValue(UEEObjectIds.Key(view), out r) ? r : null;
+         }
+ 
+         public static void Highlight(GameObject go)
+@@ -116,7 +116,7 @@ namespace InfinityCode.UltimateEditorEnhancer.SceneTools
+         private static void OnSceneGUI(SceneView view)
+         {
+             SceneViewItem sceneViewItem = null;
+-            sceneViewItems.TryGetValue(view.GetInstanceID(), out sceneViewItem);
++            sceneViewItems.TryGetValue(UEEObjectIds.Key(view), out sceneViewItem);
+ 
+             if (sceneViewItem != null && WindowsHelper.mouseOverWindow != view)
+             {
+@@ -135,7 +135,7 @@ namespace InfinityCode.UltimateEditorEnhancer.SceneTools
+             if (sceneViewItem == null)
+             {
+                 sceneViewItem = new SceneViewItem();
+-                sceneViewItems.Add(view.GetInstanceID(), sceneViewItem);
++                sceneViewItems.Add(UEEObjectIds.Key(view), sceneViewItem);
+             }
+ 
+             Event e = Event.current;
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Toolbar/Windows/ToolbarWindows.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Toolbar/Windows/ToolbarWindows.cs
+index 18a8b7e..d8bb124 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Toolbar/Windows/ToolbarWindows.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Toolbar/Windows/ToolbarWindows.cs	
+@@ -109,7 +109,11 @@ namespace InfinityCode.UltimateEditorEnhancer.Tools
+                             {
+                                 if (Selection.activeGameObject != null)
+                                 {
++#if UNITY_6000_7_OR_NEWER
++                                    SceneHierarchyWindowRef.SetExpandedRecursive(newWindow, Selection.activeGameObject.GetEntityId(), true);
++#else
+                                     SceneHierarchyWindowRef.SetExpandedRecursive(newWindow, Selection.activeGameObject.GetInstanceID(), true);
++#endif
+                                 }
+                                 else
+                                 {
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/UnityTypes/LogEntryRef.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/UnityTypes/LogEntryRef.cs
+index 50074be..862dbc5 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/UnityTypes/LogEntryRef.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/UnityTypes/LogEntryRef.cs	
+@@ -4,6 +4,12 @@
+ using System;
+ using System.Reflection;
+ 
++#if UNITY_6000_7_OR_NEWER
++using LogObjectId = UnityEngine.EntityId;
++#else
++using LogObjectId = System.Int32;
++#endif
++
+ namespace InfinityCode.UltimateEditorEnhancer.UnityTypes
+ {
+     public static class LogEntryRef
+@@ -17,7 +23,11 @@ namespace InfinityCode.UltimateEditorEnhancer.UnityTypes
+         {
+             get
+             {
++#if UNITY_6000_7_OR_NEWER
++                if (_instanceIDField == null) _instanceIDField = type.GetField("entityId", Reflection.InstanceLookup);
++#else
+                 if (_instanceIDField == null) _instanceIDField = type.GetField("instanceID", Reflection.InstanceLookup);
++#endif
+                 return _instanceIDField;
+             }
+         }
+@@ -58,9 +68,9 @@ namespace InfinityCode.UltimateEditorEnhancer.UnityTypes
+             return (int)modeField.GetValue(instance);
+         }
+ 
+-        public static int GetInstanceID(object instance)
++        public static LogObjectId GetObjectId(object instance)
+         {
+-            return (int)instanceIDField.GetValue(instance);
++            return (LogObjectId)instanceIDField.GetValue(instance);
+         }
+ 
+         public static string GetMessage(object instance)
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/UnityTypes/SceneHierarchyWindowRef.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/UnityTypes/SceneHierarchyWindowRef.cs
+index d6cb793..df6c621 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/UnityTypes/SceneHierarchyWindowRef.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/UnityTypes/SceneHierarchyWindowRef.cs	
+@@ -5,6 +5,12 @@ using System;
+ using System.Reflection;
+ using UnityEditor;
+ 
++#if UNITY_6000_7_OR_NEWER
++using HierarchyObjectId = UnityEngine.EntityId;
++#else
++using HierarchyObjectId = System.Int32;
++#endif
++
+ namespace InfinityCode.UltimateEditorEnhancer.UnityTypes
+ {
+     public static class SceneHierarchyWindowRef
+@@ -59,7 +65,7 @@ namespace InfinityCode.UltimateEditorEnhancer.UnityTypes
+         {
+             get
+             {
+-                if (_setExpandedRecursiveMethod == null) _setExpandedRecursiveMethod = type.GetMethod("SetExpandedRecursive", Reflection.InstanceLookup, null, new[] { typeof(int), typeof(bool) }, null);
++                if (_setExpandedRecursiveMethod == null) _setExpandedRecursiveMethod = type.GetMethod("SetExpandedRecursive", Reflection.InstanceLookup, null, new[] { typeof(HierarchyObjectId), typeof(bool) }, null);
+                 return _setExpandedRecursiveMethod;
+             }
+         }
+@@ -112,7 +118,7 @@ namespace InfinityCode.UltimateEditorEnhancer.UnityTypes
+ 
+         public static string GetSearchFilter(EditorWindow instance)
+         {
+-            return searchFilterField.GetValue(instance) as string;
++            return instance == null ? string.Empty : (searchFilterField?.GetValue(instance) as string ?? string.Empty);
+         }
+ 
+         public static int GetSearchMode(EditorWindow instance)
+@@ -130,9 +136,10 @@ namespace InfinityCode.UltimateEditorEnhancer.UnityTypes
+             searchFieldGUIMethod.Invoke(instance, null);
+         }
+ 
+-        public static void SetExpandedRecursive(object instance, int id, bool expand)
++        public static void SetExpandedRecursive(object instance, HierarchyObjectId id, bool expand)
+         {
+-            setExpandedRecursiveMethod.Invoke(instance, new object[] {id, expand});
++            if (instance != null && type.IsInstanceOfType(instance))
++                setExpandedRecursiveMethod?.Invoke(instance, new object[] {id, expand});
+         }
+ 
+         public static void SetSearchFilter(EditorWindow instance, string value, int mode = -1)
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/UnityTypes/TerrainInspectorRef.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/UnityTypes/TerrainInspectorRef.cs
+index 894df3e..de45acb 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/UnityTypes/TerrainInspectorRef.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/UnityTypes/TerrainInspectorRef.cs	
+@@ -126,7 +126,11 @@ namespace InfinityCode.UltimateEditorEnhancer.UnityTypes
+             activeTerrainInspectorInstanceField.SetValue(null, editor);
+         }
+ 
++#if UNITY_6000_7_OR_NEWER
++        public static void SetActiveTerrainInspector(UnityEngine.EntityId id)
++#else
+         public static void SetActiveTerrainInspector(int id)
++#endif
+         {
+             activeTerrainInspectorField.SetValue(null, id);
+         }
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Windows/Bookmarks/Bookmarks.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Windows/Bookmarks/Bookmarks.cs
+index 2be01cb..7940d31 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Windows/Bookmarks/Bookmarks.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Windows/Bookmarks/Bookmarks.cs	
+@@ -468,7 +468,11 @@ namespace InfinityCode.UltimateEditorEnhancer.Windows
+             {
+                 if (item.target is GameObject)
+                 {
++#if UNITY_6000_7_OR_NEWER
++                    bool isLoading = AssetPreview.IsLoadingAssetPreview(item.target.GetEntityId());
++#else
+                     bool isLoading = AssetPreview.IsLoadingAssetPreview(item.target.GetInstanceID());
++#endif
+                     if (isLoading)
+                     {
+                         item.preview = EditorResources.prefabTexture;
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Windows/ComponentWindow.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Windows/ComponentWindow.cs
+index 541eeb4..5a2d2ac 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Windows/ComponentWindow.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Windows/ComponentWindow.cs	
+@@ -274,7 +274,11 @@ namespace InfinityCode.UltimateEditorEnhancer.Windows
+         {
+             Rect r1 = new Rect(r.x + 6, r.y + 6, 32, 32);
+ 
++#if UNITY_6000_7_OR_NEWER
++            bool isLoadingAssetPreview = AssetPreview.IsLoadingAssetPreview(component.GetEntityId());
++#else
+             bool isLoadingAssetPreview = AssetPreview.IsLoadingAssetPreview(component.GetInstanceID());
++#endif
+             Texture2D texture2D = AssetPreview.GetAssetPreview(component);
+             if (texture2D == null)
+             {
+@@ -345,7 +349,11 @@ namespace InfinityCode.UltimateEditorEnhancer.Windows
+                     destroyAnyway = true;
+                     editor = Editor.CreateEditor(component);
+                     TerrainInspectorRef.SetActiveTerrainInspectorInstance(editor);
++#if UNITY_6000_7_OR_NEWER
++                    TerrainInspectorRef.SetActiveTerrainInspector(editor.GetEntityId());
++#else
+                     TerrainInspectorRef.SetActiveTerrainInspector(editor.GetInstanceID());
++#endif
+                 }
+             }
+             else
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Windows/CreateBrowser/CreateBrowser.PrefabItem.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Windows/CreateBrowser/CreateBrowser.PrefabItem.cs
+index e77bf8b..6691388 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Windows/CreateBrowser/CreateBrowser.PrefabItem.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Windows/CreateBrowser/CreateBrowser.PrefabItem.cs	
+@@ -75,7 +75,11 @@ namespace InfinityCode.UltimateEditorEnhancer.Windows
+ 
+                     if (asset != null)
+                     {
++#if UNITY_6000_7_OR_NEWER
++                        if (AssetPreview.IsLoadingAssetPreview(asset.GetEntityId()))
++#else
+                         if (AssetPreview.IsLoadingAssetPreview(asset.GetInstanceID()))
++#endif
+                         {
+                             content.image = EditorResources.prefabTexture;
+                             GUI.changed = true;
+@@ -83,7 +87,11 @@ namespace InfinityCode.UltimateEditorEnhancer.Windows
+                         else
+                         {
+                             content.image = AssetPreview.GetAssetPreview(asset);
++#if UNITY_6000_7_OR_NEWER
++                            if (!AssetPreview.IsLoadingAssetPreview(asset.GetEntityId()))
++#else
+                             if (!AssetPreview.IsLoadingAssetPreview(asset.GetInstanceID()))
++#endif
+                             {
+                                 if (content.image == null)
+                                 {
+diff --git a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Windows/Search/Search.Cache.cs b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Windows/Search/Search.Cache.cs
+index c4b90b2..9e140c4 100644
+--- a/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Windows/Search/Search.Cache.cs	
++++ b/Assets/Plugins/Infinity Code/Ultimate Editor Enhancer/Scripts/Editor/Windows/Search/Search.Cache.cs	
+@@ -20,12 +20,12 @@ namespace InfinityCode.UltimateEditorEnhancer.Windows
+     {
+         private static void CachePrefabWithComponents(Dictionary<int, Record> tempRecords, GameObject go)
+         {
+-            tempRecords.Add(go.GetInstanceID(), new GameObjectRecord(go));
++            tempRecords.Add(UEEObjectIds.Key(go), new GameObjectRecord(go));
+             Component[] components = go.GetComponents<Component>();
+             for (int i = 0; i < components.Length; i++)
+             {
+                 Component c = components[i];
+-                tempRecords.Add(c.GetInstanceID(), new ComponentRecord(c));
++                tempRecords.Add(UEEObjectIds.Key(c), new ComponentRecord(c));
+             }
+ 
+             Transform t = go.transform;
+@@ -34,7 +34,7 @@ namespace InfinityCode.UltimateEditorEnhancer.Windows
+ 
+         private static void CachePrefabWithoutComponents(Dictionary<int, Record> tempRecords, GameObject go)
+         {
+-            tempRecords.Add(go.GetInstanceID(), new GameObjectRecord(go));
++            tempRecords.Add(UEEObjectIds.Key(go), new GameObjectRecord(go));
+             Transform t = go.transform;
+             for (int i = 0; i < t.childCount; i++) CachePrefabWithoutComponents(tempRecords, t.GetChild(i).gameObject);
+         }
+@@ -153,7 +153,7 @@ namespace InfinityCode.UltimateEditorEnhancer.Windows
+             for (int i = 0; i < transforms.Length; i++)
+             {
+                 GameObject go = transforms[i].gameObject;
+-                int key = go.GetInstanceID();
++                int key = UEEObjectIds.Key(go);
+ 
+                 Record r;
+ 
+@@ -183,7 +183,7 @@ namespace InfinityCode.UltimateEditorEnhancer.Windows
+             for (int i = 0; i < components.Length; i++)
+             {
+                 Component c = components[i];
+-                int key = c.GetInstanceID();
++                int key = UEEObjectIds.Key(c);
+                 Record r = null;
+                 if (sceneRecords == null || !sceneRecords.TryGetValue(key, out r)) r = new ComponentRecord(c);
+                 else r.UpdateGameObjectName(c.gameObject);
+@@ -192,7 +192,7 @@ namespace InfinityCode.UltimateEditorEnhancer.Windows
+                 tempRecords.Add(key, r);
+ 
+                 GameObject go = c.gameObject;
+-                key = go.GetInstanceID();
++                key = UEEObjectIds.Key(go);
+ 
+                 if (!tempRecords.ContainsKey(key))
+                 {

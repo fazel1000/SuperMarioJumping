@@ -15,7 +15,11 @@ namespace InfinityCode.UltimateEditorEnhancer
         {
             if (selection != null)
             {
+#if UNITY_6000_7_OR_NEWER
+                SceneHierarchyWindowRef.SetExpandedRecursive(window, selection.GetEntityId(), true);
+#else
                 SceneHierarchyWindowRef.SetExpandedRecursive(window, selection.GetInstanceID(), true);
+#endif
             }
             else
             {

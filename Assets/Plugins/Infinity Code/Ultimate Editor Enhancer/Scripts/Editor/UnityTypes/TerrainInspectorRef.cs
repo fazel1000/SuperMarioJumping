@@ -126,7 +126,11 @@ namespace InfinityCode.UltimateEditorEnhancer.UnityTypes
             activeTerrainInspectorInstanceField.SetValue(null, editor);
         }
 
+#if UNITY_6000_7_OR_NEWER
+        public static void SetActiveTerrainInspector(UnityEngine.EntityId id)
+#else
         public static void SetActiveTerrainInspector(int id)
+#endif
         {
             activeTerrainInspectorField.SetValue(null, id);
         }

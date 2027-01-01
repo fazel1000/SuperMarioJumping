@@ -41,7 +41,7 @@ internal static class PlayRoomProbeLighting
                 if (r.shadowCastingMode == ShadowCastingMode.ShadowsOnly ||
                     r.lightProbeUsage != LightProbeUsage.Off ||
                     r.GetComponentInParent<Canvas>(true)) continue;
-                if (GameObjectUtility.AreStaticEditorFlagsSet(r.gameObject, StaticEditorFlags.ContributeGI))
+                if (GameObjectUtility.AnyStaticEditorFlagsSet(r.gameObject, StaticEditorFlags.ContributeGI))
                     continue;
                 receivers.Add(r);
             }

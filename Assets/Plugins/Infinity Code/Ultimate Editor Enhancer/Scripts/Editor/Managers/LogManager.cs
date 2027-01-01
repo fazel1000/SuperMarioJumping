@@ -88,11 +88,15 @@ namespace InfinityCode.UltimateEditorEnhancer
                         mode != ExceptionMode && mode != ExceptionMode2) continue;
 
                     
-                    int instanceID = LogEntryRef.GetInstanceID(nativeEntry);
-                    if (instanceID == 0) continue;
+                    var instanceID = LogEntryRef.GetObjectId(nativeEntry);
+                    if (instanceID == default) continue;
 
                     Entry entry = new Entry(nativeEntry, i);
+#if UNITY_6000_7_OR_NEWER
+                    Object reference = EditorUtility.EntityIdToObject(instanceID);
+#else
                     Object reference = EditorUtility.InstanceIDToObject(instanceID);
+#endif
                     if (reference == null) continue;
 
                     GameObject target = reference as GameObject;
@@ -105,7 +109,7 @@ namespace InfinityCode.UltimateEditorEnhancer
                     }
 
                     List<Entry> localEntries;
-                    int id = target.GetInstanceID();
+                    int id = UEEObjectIds.Key(target);
                     if (entries.TryGetValue(id, out localEntries)) localEntries.Add(entry);
                     else entries.Add(id, new List<Entry> {entry});
                 }

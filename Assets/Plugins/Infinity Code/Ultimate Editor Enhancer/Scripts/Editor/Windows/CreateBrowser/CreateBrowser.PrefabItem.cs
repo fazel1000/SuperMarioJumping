@@ -75,7 +75,11 @@ namespace InfinityCode.UltimateEditorEnhancer.Windows
 
                     if (asset != null)
                     {
+#if UNITY_6000_7_OR_NEWER
+                        if (AssetPreview.IsLoadingAssetPreview(asset.GetEntityId()))
+#else
                         if (AssetPreview.IsLoadingAssetPreview(asset.GetInstanceID()))
+#endif
                         {
                             content.image = EditorResources.prefabTexture;
                             GUI.changed = true;
@@ -83,7 +87,11 @@ namespace InfinityCode.UltimateEditorEnhancer.Windows
                         else
                         {
                             content.image = AssetPreview.GetAssetPreview(asset);
+#if UNITY_6000_7_OR_NEWER
+                            if (!AssetPreview.IsLoadingAssetPreview(asset.GetEntityId()))
+#else
                             if (!AssetPreview.IsLoadingAssetPreview(asset.GetInstanceID()))
+#endif
                             {
                                 if (content.image == null)
                                 {
