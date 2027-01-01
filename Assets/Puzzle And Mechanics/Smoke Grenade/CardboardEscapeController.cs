@@ -644,6 +644,14 @@ public sealed class CardboardEscapeController : MonoBehaviour
             hatchPanel.SetPositionAndRotation(hinge+delta*(startPosition-hinge),delta*startRotation);
             yield return null;
         }
+        string movie=System.IO.Path.Combine(Application.streamingAssetsPath,"Shrek-Play-Room-Part-II-Teaser.mp4");
+        if(System.IO.File.Exists(movie))
+            yield return PlayTeaser(movie);
+        if(teaserFinished)
+        {
+            fade=1f;complete=true;Cursor.visible=true;Cursor.lockState=CursorLockMode.None;
+            yield break;
+        }
         if(finalTimeline && finalTimeline.playableAsset)
         {
             finalTimeline.gameObject.SetActive(true);finalTimeline.time=0;finalTimeline.Play();
@@ -666,6 +674,70 @@ public sealed class CardboardEscapeController : MonoBehaviour
         }
         else yield return FallbackCinematic(center);
         fade=1f;complete=true;Cursor.visible=true;Cursor.lockState=CursorLockMode.None;
+    }
+
+    VideoPlayer teaser;
+    bool teaserFinished, previousAudioPause;
+
+    IEnumerator PlayTeaser(string path)
+    {
+        var host=new GameObject("Hatch 2 - Part II");
+        host.transform.SetParent(transform,false);
+        previousAudioPause=AudioListener.pause;
+        AudioListener.pause=true;
+        var sound=host.AddComponent<AudioSource>();
+        sound.playOnAwake=false;
+        sound.ignoreListenerPause=true;
+        sound.spatialBlend=0f;
+        teaser=host.AddComponent<VideoPlayer>();
+        teaser.playOnAwake=false;
+        teaser.isLooping=false;
+        teaser.waitForFirstFrame=true;
+        teaser.source=VideoSource.Url;
+        teaser.url=new Uri(path).AbsoluteUri;
+        teaser.renderMode=VideoRenderMode.APIOnly;
+        teaser.timeUpdateMode=VideoTimeUpdateMode.UnscaledGameTime;
+        teaser.audioOutputMode=VideoAudioOutputMode.AudioSource;
+        teaser.controlledAudioTrackCount=1;
+        teaser.EnableAudioTrack(0,true);
+        teaser.SetTargetAudioSource(0,sound);
+
+        string error=null;
+        teaser.errorReceived+=(player,message)=>error=message;
+        teaser.loopPointReached+=player=>teaserFinished=true;
+        try
+        {
+            float deadline=Time.realtimeSinceStartup+10f;
+            teaser.Prepare();
+            while(teaser && !teaser.isPrepared && error==null && Time.realtimeSinceStartup<deadline)
+                yield return null;
+            if(teaser && teaser.isPrepared && error==null)
+            {
+                deadline=Time.realtimeSinceStartup+Mathf.Clamp((float)teaser.length+10f,35f,180f);
+                teaser.Play();
+                while(teaser && !teaserFinished && error==null && Time.realtimeSinceStartup<deadline)
+                {
+                    if(Input.GetKeyDown(KeyCode.Escape))
+                    {
+                        teaserFinished=true;
+                        break;
+                    }
+                    yield return null;
+                }
+            }
+            if(!teaserFinished)
+                Debug.LogWarning("Hatch 2 movie failed: "+(error ?? "timeout")+". Using original ending.",this);
+        }
+        finally { ReleaseTeaser(); }
+    }
+
+    void ReleaseTeaser()
+    {
+        if(!teaser)return;
+        AudioListener.pause=previousAudioPause;
+        teaser.Stop();
+        Destroy(teaser.gameObject);
+        teaser=null;
     }
 
     IEnumerator FallbackCinematic(Vector3 hatchCenter)
@@ -693,7 +765,7 @@ public sealed class CardboardEscapeController : MonoBehaviour
         SceneManager.LoadScene(gameObject.scene.name);
     }
     void OnDisable(){SetConcealed(false);}
-    void OnDestroy(){if(active==this)active=null;if(ending)EndingInProgress=false;}
+    void OnDestroy(){ReleaseTeaser();if(active==this)active=null;if(ending)EndingInProgress=false;}
     void OnGUI()
     {
         if(!ending && !string.IsNullOrEmpty(prompt) && Event.current.type==EventType.Repaint)
@@ -703,13 +775,27 @@ public sealed class CardboardEscapeController : MonoBehaviour
             float width=h*9.5f;GUI.Box(new Rect((Screen.width-width)/2,Screen.height*.55f,width,h*1.6f),prompt,hintStyle);
         }
         if(!ending)return;
+        if(teaser)
+        {
+            if(Event.current.type!=EventType.Repaint)return;
+            int oldDepth=GUI.depth;
+            Color oldColor=GUI.color;
+            GUI.depth=-32000;
+            GUI.color=Color.white;
+            var screen=new Rect(0,0,Screen.width,Screen.height);
+            GUI.DrawTexture(screen,Texture2D.blackTexture);
+            if(teaser.texture)GUI.DrawTexture(screen,teaser.texture,ScaleMode.ScaleToFit,false);
+            GUI.color=oldColor;
+            GUI.depth=oldDepth;
+            return;
+        }
         var prior=GUI.color;
         if(fade>0)
         {GUI.color=new Color(0,0,0,fade);GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);GUI.color=prior;}
         if(!complete)return;
         if(endStyle==null)endStyle=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
         endStyle.fontSize=Mathf.Clamp(Screen.height/13,36,92);endStyle.normal.textColor=Color.white;
-        GUI.Label(new Rect(0,Screen.height*.35f,Screen.width,Screen.height*.15f),"YOU ESCAPED",endStyle);
+        GUI.Label(new Rect(0,Screen.height*.35f,Screen.width,Screen.height*.15f),teaserFinished?"TO BE CONTINUED":"YOU ESCAPED",endStyle);
         float w=Mathf.Min(320,Screen.width*.7f);
         if(GUI.Button(new Rect((Screen.width-w)/2,Screen.height*.60f,w,46),"RETURN TO MAIN MENU"))Restart();
     }
